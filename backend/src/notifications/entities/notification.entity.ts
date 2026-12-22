@@ -25,6 +25,9 @@ export enum NotificationStatus {
   PENDING = 'pending',
   SENT = 'sent',
   FAILED = 'failed',
+  // Estado terminal: se agotaron los reintentos. Distinto de FAILED (que todavía
+  // puede reintentarse) para que quede claro que requiere revisión manual.
+  FAILED_PERMANENT = 'failed_permanent',
   CANCELLED = 'cancelled',
 }
 
@@ -65,4 +68,10 @@ export class Notification {
 
   @Column({ name: 'sent_at', type: 'timestamptz', nullable: true })
   sentAt: Date | null;
+
+  @Column({ name: 'retry_count', type: 'int', default: 0 })
+  retryCount: number;
+
+  @Column({ name: 'next_retry_at', type: 'timestamptz', nullable: true })
+  nextRetryAt: Date | null;
 }

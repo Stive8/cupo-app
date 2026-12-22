@@ -13,6 +13,8 @@ import {
 import { buildWompiEvent } from './utils/wompi';
 import {
   Notification,
+  NotificationChannel,
+  NotificationStatus,
   NotificationType,
 } from '../src/notifications/entities/notification.entity';
 
@@ -114,5 +116,44 @@ describe('Notifications (e2e)', () => {
       notifications.every((n) => n.type === NotificationType.CANCELLATION),
     ).toBe(true);
     expect(notifications.every((n) => n.userId === owner.userId)).toBe(true);
+  });
+
+  it('drops notifications waiting for a retry when the booking is cancelled', async () => {
+    const owner = await registerAndLogin(app, 'business_owner');
+    const businessId = await createActiveBusiness(app, owner.token);
+    const serviceId = await createService(app, owner.token, businessId);
+    const customer = await registerAndLogin(app, 'customer');
+    const slotId = await createSlot(
+      app,
+      owner.token,
+      businessId,
+      serviceId,
+      '2037-05-03T10:00:00.000Z',
+      '2037-05-03T11:00:00.000Z',
+    );
+    const booking = await createBooking(app, customer.token, slotId);
+    const waiting = await notificationsRepository.save(
+      notificationsRepository.create({
+        userId: customer.userId,
+        bookingId: booking.id,
+        channel: NotificationChannel.EMAIL,
+        type: NotificationType.CONFIRMATION,
+        status: NotificationStatus.FAILED,
+        scheduledAt: new Date(),
+        retryCount: 1,
+        nextRetryAt: new Date('2037-05-01T10:00:00.000Z'),
+      }),
+    );
+
+    await request(app.getHttpServer())
+      .post(`/bookings/${booking.id}/cancel`)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .expect(201);
+
+    const after = await notificationsRepository.findOneByOrFail({
+      id: waiting.id,
+    });
+    expect(after.status).toBe(NotificationStatus.CANCELLED);
+    expect(after.nextRetryAt).toBeNull();
   });
 });

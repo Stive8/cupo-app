@@ -2,7 +2,11 @@ const path = require('path');
 const { execSync } = require('child_process');
 const { Client } = require('pg');
 
-require('dotenv').config({ path: path.join(__dirname, '..', '.env.test'), override: true });
+require('dotenv').config({
+  path: path.join(__dirname, '..', '.env.test'),
+  override: true,
+  quiet: true, // evita el mensaje "injected env" con tips promocionales de dotenv
+});
 
 const TABLES_TO_TRUNCATE = [
   'notifications',

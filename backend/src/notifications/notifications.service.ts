@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, LessThanOrEqual, Repository } from 'typeorm';
+import { EntityManager, IsNull, LessThanOrEqual, Not, Repository } from 'typeorm';
 import { Resend } from 'resend';
 import { Twilio } from 'twilio';
 import { APP_TIME_ZONE } from '../common/constants';
@@ -18,6 +18,13 @@ import {
 const REMINDER_24H_MS = 24 * 60 * 60 * 1000;
 const REMINDER_1H_MS = 60 * 60 * 1000;
 const DISPATCH_BATCH_SIZE = 50;
+
+// Máximo 3 intentos de envío en total. RETRY_BACKOFF_MS[i] es la espera antes
+// del intento (i+2)-ésimo, es decir el gap tras la i-ésima falla: 1 min antes
+// del 2do intento, 5 min antes del 3ro. Al agotar el 3er intento se marca
+// FAILED_PERMANENT y no se vuelve a programar.
+const MAX_SEND_ATTEMPTS = 3;
+const RETRY_BACKOFF_MS = [60 * 1000, 5 * 60 * 1000];
 
 @Injectable()
 export class NotificationsService {
@@ -109,6 +116,16 @@ export class NotificationsService {
       { bookingId, status: NotificationStatus.PENDING },
       { status: NotificationStatus.CANCELLED },
     );
+    // Las fallidas en espera de reintento tampoco deben salir ya.
+    await manager.update(
+      Notification,
+      {
+        bookingId,
+        status: NotificationStatus.FAILED,
+        nextRetryAt: Not(IsNull()),
+      },
+      { status: NotificationStatus.CANCELLED, nextRetryAt: null },
+    );
   }
 
   private async createForBothChannels(
@@ -139,11 +156,23 @@ export class NotificationsService {
     if (this.dispatching) return;
     this.dispatching = true;
     try {
+      const now = new Date();
+      // OR de dos condiciones independientes: notificaciones nuevas (PENDING, ya
+      // llegó su scheduledAt) y notificaciones en reintento (FAILED, ya llegó su
+      // nextRetryAt). Al filtrar por tiempo dentro del WHERE, las que todavía están
+      // esperando su ventana de retry no entran en el resultado y no ocupan cupo
+      // del batch de 50.
       const pending = await this.notificationsRepository.find({
-        where: {
-          status: NotificationStatus.PENDING,
-          scheduledAt: LessThanOrEqual(new Date()),
-        },
+        where: [
+          {
+            status: NotificationStatus.PENDING,
+            scheduledAt: LessThanOrEqual(now),
+          },
+          {
+            status: NotificationStatus.FAILED,
+            nextRetryAt: LessThanOrEqual(now),
+          },
+        ],
         order: { scheduledAt: 'ASC' },
         take: DISPATCH_BATCH_SIZE,
       });
@@ -214,11 +243,24 @@ export class NotificationsService {
 
       notification.status = NotificationStatus.SENT;
       notification.sentAt = new Date();
+      notification.nextRetryAt = null;
     } catch (error) {
       this.logger.warn(
         `No se pudo enviar la notificación ${notification.id}: ${(error as Error).message}`,
       );
-      notification.status = NotificationStatus.FAILED;
+      notification.retryCount += 1;
+
+      if (notification.retryCount >= MAX_SEND_ATTEMPTS) {
+        notification.status = NotificationStatus.FAILED_PERMANENT;
+        notification.nextRetryAt = null;
+        this.logger.warn(
+          `Notificación ${notification.id} agotó sus ${MAX_SEND_ATTEMPTS} intentos, requiere revisión manual`,
+        );
+      } else {
+        notification.status = NotificationStatus.FAILED;
+        const backoffMs = RETRY_BACKOFF_MS[notification.retryCount - 1];
+        notification.nextRetryAt = new Date(Date.now() + backoffMs);
+      }
     }
 
     await this.notificationsRepository.save(notification);
