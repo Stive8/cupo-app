@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -42,7 +43,7 @@ export class BusinessesController {
 
   @Public()
   @Get(':id')
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.businessesService.findOnePublic(id);
   }
 
@@ -50,7 +51,7 @@ export class BusinessesController {
   @Patch(':id')
   update(
     @CurrentUser() user: JwtPayload,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateBusinessDto,
   ) {
     return this.businessesService.update(id, user.sub, dto);
@@ -58,13 +59,19 @@ export class BusinessesController {
 
   @Roles(UserRole.BUSINESS_OWNER)
   @Post(':id/publish')
-  publish(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+  publish(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.businessesService.publish(id, user.sub);
   }
 
   @Roles(UserRole.BUSINESS_OWNER)
   @Delete(':id')
-  remove(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+  remove(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.businessesService.remove(id, user.sub);
   }
 }

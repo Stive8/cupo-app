@@ -56,6 +56,13 @@ backend/src/
 - Al cancelar reserva, slot vuelve a 'available' automáticamente
 - Recordatorios se programan al CONFIRMAR reserva, no al crearla
 - Reseñas solo si la reserva está en estado 'completed'
+- Una reserva sin pagar vence a los 15 minutos y libera el slot; máximo 3 sin pagar por cliente
+- El cliente cancela una reserva pagada hasta 24h antes; una sin pagar, siempre. El dueño, hasta que empiece
+- Al cancelar una reserva pagada, el pago pasa a 'refund_pending' hasta que el dueño marca la devolución
+- Un servicio equivale a una cancha: sus slots duran lo mismo que el servicio y no se cruzan
+- Las reservas confirmadas pasan a 'completed' cuando termina el slot
+- Todas las horas se guardan con zona (timestamptz) y se muestran en America/Bogota
+- Pagos sin Wompi: `PAYMENTS_SIMULATED=true` en el .env del backend (se ignora en producción)
 
 ## Respuesta API estándar
 Todos los endpoints retornan:
@@ -130,31 +137,32 @@ role VARCHAR, is_active BOOL
 ### availability_slots
 id UUID PK, business_id FK, service_id FK,
 staff_member_id FK NULLABLE,  ← null en canchas, requerido en barbería
-start_time TIMESTAMP, end_time TIMESTAMP,
+start_time TIMESTAMPTZ, end_time TIMESTAMPTZ,
 status ENUM('available','booked','blocked'),
-capacity INT DEFAULT 1, booked_count INT DEFAULT 0
+capacity INT DEFAULT 1, booked_count INT DEFAULT 0, deleted_at
 
 ### bookings
 id UUID PK, user_id FK, business_id FK,
 slot_id FK, service_id FK,
 status ENUM('pending','confirmed','cancelled','completed'),
 total_cents INT, deposit_cents INT,
-notes TEXT, created_at, cancelled_at
+notes TEXT, created_at, cancelled_at,
+cancellation_reason ENUM('customer','business','expired','payment_rejected')
 
 ### payments
 id UUID PK, booking_id FK,
 provider VARCHAR DEFAULT 'wompi',
 provider_reference VARCHAR,  ← ID que da Wompi, nunca datos de tarjeta
 amount_cents INT, currency VARCHAR(3),
-status ENUM('pending','approved','rejected','refunded'),
+status ENUM('pending','approved','rejected','refund_pending','refunded'),
 created_at
 
 ### notifications
 id UUID PK, user_id FK, booking_id FK,
 channel ENUM('whatsapp','email','push'),
 type ENUM('confirmation','reminder_24h','reminder_1h','cancellation'),
-status ENUM('pending','sent','failed'),
-scheduled_at TIMESTAMP, sent_at TIMESTAMP
+status ENUM('pending','sent','failed','cancelled'),
+scheduled_at TIMESTAMPTZ, sent_at TIMESTAMPTZ
 
 ### reviews
 id UUID PK, booking_id FK, user_id FK, business_id FK,

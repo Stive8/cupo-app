@@ -1,7 +1,11 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { createTestApp } from './utils/test-app';
-import { createActiveBusiness, createService, registerAndLogin } from './utils/fixtures';
+import {
+  createActiveBusiness,
+  createService,
+  registerAndLogin,
+} from './utils/fixtures';
 
 describe('Slots (e2e)', () => {
   let app: INestApplication;
@@ -30,8 +34,8 @@ describe('Slots (e2e)', () => {
       .send({
         businessId,
         serviceId,
-        startTime: '2027-01-10T10:00:00.000Z',
-        endTime: '2027-01-10T11:00:00.000Z',
+        startTime: '2037-01-10T10:00:00.000Z',
+        endTime: '2037-01-10T11:00:00.000Z',
       })
       .expect(201);
 
@@ -41,7 +45,9 @@ describe('Slots (e2e)', () => {
       .get(`/slots/business/${businessId}`)
       .expect(200);
 
-    expect(list.body.data.some((s: { id: string }) => s.id === res.body.data.id)).toBe(true);
+    expect(
+      list.body.data.some((s: { id: string }) => s.id === res.body.data.id),
+    ).toBe(true);
   });
 
   it('rejects a slot where endTime is before startTime', async () => {
@@ -53,8 +59,8 @@ describe('Slots (e2e)', () => {
       .send({
         businessId,
         serviceId,
-        startTime: '2027-01-10T12:00:00.000Z',
-        endTime: '2027-01-10T11:00:00.000Z',
+        startTime: '2037-01-10T12:00:00.000Z',
+        endTime: '2037-01-10T11:00:00.000Z',
       })
       .expect(400);
   });
@@ -68,8 +74,8 @@ describe('Slots (e2e)', () => {
       .send({
         businessId,
         serviceId,
-        startTime: '2027-01-15T10:00:00.000Z',
-        endTime: '2027-01-15T11:00:00.000Z',
+        startTime: '2037-01-15T10:00:00.000Z',
+        endTime: '2037-01-15T11:00:00.000Z',
       })
       .expect(201);
     const slotId = createRes.body.data.id;
@@ -82,7 +88,9 @@ describe('Slots (e2e)', () => {
     const afterBlock = await request(app.getHttpServer())
       .get(`/slots/business/${businessId}`)
       .expect(200);
-    expect(afterBlock.body.data.some((s: { id: string }) => s.id === slotId)).toBe(false);
+    expect(
+      afterBlock.body.data.some((s: { id: string }) => s.id === slotId),
+    ).toBe(false);
 
     await request(app.getHttpServer())
       .post(`/slots/${slotId}/unblock`)
@@ -92,7 +100,9 @@ describe('Slots (e2e)', () => {
     const afterUnblock = await request(app.getHttpServer())
       .get(`/slots/business/${businessId}`)
       .expect(200);
-    expect(afterUnblock.body.data.some((s: { id: string }) => s.id === slotId)).toBe(true);
+    expect(
+      afterUnblock.body.data.some((s: { id: string }) => s.id === slotId),
+    ).toBe(true);
   });
 
   it('lets the owner manage all of their slots regardless of status (available/blocked)', async () => {
@@ -103,8 +113,8 @@ describe('Slots (e2e)', () => {
       .send({
         businessId,
         serviceId,
-        startTime: '2027-01-25T10:00:00.000Z',
-        endTime: '2027-01-25T11:00:00.000Z',
+        startTime: '2037-01-25T10:00:00.000Z',
+        endTime: '2037-01-25T11:00:00.000Z',
       })
       .expect(201);
     const slotId = createRes.body.data.id;
@@ -118,7 +128,9 @@ describe('Slots (e2e)', () => {
       .get(`/slots/business/${businessId}/manage`)
       .set('Authorization', `Bearer ${owner.token}`)
       .expect(200);
-    const found = manageList.body.data.find((s: { id: string }) => s.id === slotId);
+    const found = manageList.body.data.find(
+      (s: { id: string }) => s.id === slotId,
+    );
     expect(found).toBeDefined();
     expect(found.status).toBe('blocked');
 
@@ -137,8 +149,8 @@ describe('Slots (e2e)', () => {
       .send({
         businessId,
         serviceId,
-        startTime: '2027-01-20T10:00:00.000Z',
-        endTime: '2027-01-20T11:00:00.000Z',
+        startTime: '2037-01-20T10:00:00.000Z',
+        endTime: '2037-01-20T11:00:00.000Z',
       })
       .expect(201);
 

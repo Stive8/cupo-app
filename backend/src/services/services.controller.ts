@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
 } from '@nestjs/common';
@@ -28,7 +29,7 @@ export class ServicesController {
 
   @Public()
   @Get('business/:businessId')
-  findAllByBusiness(@Param('businessId') businessId: string) {
+  findAllByBusiness(@Param('businessId', ParseUUIDPipe) businessId: string) {
     return this.servicesService.findAllByBusiness(businessId);
   }
 
@@ -36,7 +37,7 @@ export class ServicesController {
   @Patch(':id')
   update(
     @CurrentUser() user: JwtPayload,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateServiceDto,
   ) {
     return this.servicesService.update(id, user.sub, dto);
@@ -44,7 +45,10 @@ export class ServicesController {
 
   @Roles(UserRole.BUSINESS_OWNER)
   @Delete(':id')
-  remove(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+  remove(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.servicesService.remove(id, user.sub);
   }
 }

@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -15,6 +16,7 @@ import { UserRole } from '../users/entities/user.entity';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy';
 import { SlotsService } from './slots.service';
 import { CreateSlotDto } from './dto/create-slot.dto';
+import { CreateSlotsBulkDto } from './dto/create-slots-bulk.dto';
 import { UpdateSlotDto } from './dto/update-slot.dto';
 import { ListSlotsQueryDto } from './dto/list-slots-query.dto';
 
@@ -28,10 +30,16 @@ export class SlotsController {
     return this.slotsService.create(user.sub, dto);
   }
 
+  @Roles(UserRole.BUSINESS_OWNER)
+  @Post('bulk')
+  createBulk(@CurrentUser() user: JwtPayload, @Body() dto: CreateSlotsBulkDto) {
+    return this.slotsService.createBulk(user.sub, dto);
+  }
+
   @Public()
   @Get('business/:businessId')
   findAvailableByBusiness(
-    @Param('businessId') businessId: string,
+    @Param('businessId', ParseUUIDPipe) businessId: string,
     @Query() query: ListSlotsQueryDto,
   ) {
     return this.slotsService.findAvailableByBusiness(businessId, query);
@@ -41,7 +49,7 @@ export class SlotsController {
   @Get('business/:businessId/manage')
   findAllByBusiness(
     @CurrentUser() user: JwtPayload,
-    @Param('businessId') businessId: string,
+    @Param('businessId', ParseUUIDPipe) businessId: string,
   ) {
     return this.slotsService.findAllByBusiness(businessId, user.sub);
   }
@@ -50,7 +58,7 @@ export class SlotsController {
   @Patch(':id')
   update(
     @CurrentUser() user: JwtPayload,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateSlotDto,
   ) {
     return this.slotsService.update(id, user.sub, dto);
@@ -58,19 +66,28 @@ export class SlotsController {
 
   @Roles(UserRole.BUSINESS_OWNER)
   @Post(':id/block')
-  block(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+  block(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.slotsService.block(id, user.sub);
   }
 
   @Roles(UserRole.BUSINESS_OWNER)
   @Post(':id/unblock')
-  unblock(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+  unblock(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.slotsService.unblock(id, user.sub);
   }
 
   @Roles(UserRole.BUSINESS_OWNER)
   @Delete(':id')
-  remove(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+  remove(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.slotsService.remove(id, user.sub);
   }
 }

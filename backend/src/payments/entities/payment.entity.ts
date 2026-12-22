@@ -12,6 +12,8 @@ export enum PaymentStatus {
   PENDING = 'pending',
   APPROVED = 'approved',
   REJECTED = 'rejected',
+  /** Pagado, pero la reserva no sigue en pie: hay que devolver el dinero. */
+  REFUND_PENDING = 'refund_pending',
   REFUNDED = 'refunded',
 }
 
@@ -45,6 +47,6 @@ export class Payment {
   @Column({ type: 'enum', enum: PaymentStatus, default: PaymentStatus.PENDING })
   status: PaymentStatus;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 }

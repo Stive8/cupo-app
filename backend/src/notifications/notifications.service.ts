@@ -2,10 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThanOrEqual, Repository } from 'typeorm';
+import { EntityManager, LessThanOrEqual, Repository } from 'typeorm';
 import { Resend } from 'resend';
 import { Twilio } from 'twilio';
-import { Booking } from '../bookings/entities/booking.entity';
+import { APP_TIME_ZONE } from '../common/constants';
+import { Booking, BookingStatus } from '../bookings/entities/booking.entity';
 import { User } from '../users/entities/user.entity';
 import {
   Notification,
@@ -23,6 +24,7 @@ export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
   private readonly twilioClient: Twilio | null;
   private readonly resendClient: Resend | null;
+  private dispatching = false;
 
   constructor(
     private readonly config: ConfigService,
@@ -35,13 +37,20 @@ export class NotificationsService {
   ) {
     const twilioSid = this.config.get<string>('TWILIO_ACCOUNT_SID');
     const twilioToken = this.config.get<string>('TWILIO_AUTH_TOKEN');
-    this.twilioClient = twilioSid && twilioToken ? new Twilio(twilioSid, twilioToken) : null;
+    this.twilioClient =
+      twilioSid && twilioToken ? new Twilio(twilioSid, twilioToken) : null;
 
     const resendApiKey = this.config.get<string>('RESEND_API_KEY');
     this.resendClient = resendApiKey ? new Resend(resendApiKey) : null;
   }
 
-  async scheduleBookingConfirmed(userId: string, bookingId: string, slotStartTime: Date): Promise<void> {
+  /** Avisa al cliente (con recordatorios) y al dueño del negocio. */
+  async scheduleBookingConfirmed(
+    recipients: { customerId: string; ownerId: string },
+    bookingId: string,
+    slotStartTime: Date,
+    manager: EntityManager,
+  ): Promise<void> {
     const now = new Date();
     const entries: { type: NotificationType; scheduledAt: Date }[] = [
       { type: NotificationType.CONFIRMATION, scheduledAt: now },
@@ -49,31 +58,68 @@ export class NotificationsService {
 
     const reminder24h = new Date(slotStartTime.getTime() - REMINDER_24H_MS);
     if (reminder24h > now) {
-      entries.push({ type: NotificationType.REMINDER_24H, scheduledAt: reminder24h });
+      entries.push({
+        type: NotificationType.REMINDER_24H,
+        scheduledAt: reminder24h,
+      });
     }
 
     const reminder1h = new Date(slotStartTime.getTime() - REMINDER_1H_MS);
     if (reminder1h > now) {
-      entries.push({ type: NotificationType.REMINDER_1H, scheduledAt: reminder1h });
+      entries.push({
+        type: NotificationType.REMINDER_1H,
+        scheduledAt: reminder1h,
+      });
     }
 
-    await this.createForBothChannels(userId, bookingId, entries);
+    await this.createForBothChannels(
+      recipients.customerId,
+      bookingId,
+      entries,
+      manager,
+    );
+    await this.createForBothChannels(
+      recipients.ownerId,
+      bookingId,
+      [{ type: NotificationType.CONFIRMATION, scheduledAt: now }],
+      manager,
+    );
   }
 
-  async scheduleBookingCancelled(userId: string, bookingId: string): Promise<void> {
-    await this.createForBothChannels(userId, bookingId, [
-      { type: NotificationType.CANCELLATION, scheduledAt: new Date() },
-    ]);
+  async scheduleBookingCancelled(
+    userId: string,
+    bookingId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    await this.createForBothChannels(
+      userId,
+      bookingId,
+      [{ type: NotificationType.CANCELLATION, scheduledAt: new Date() }],
+      manager,
+    );
+  }
+
+  /** Anula los avisos que aún no salen, por ejemplo recordatorios de una reserva cancelada. */
+  async cancelPending(
+    bookingId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager.update(
+      Notification,
+      { bookingId, status: NotificationStatus.PENDING },
+      { status: NotificationStatus.CANCELLED },
+    );
   }
 
   private async createForBothChannels(
     userId: string,
     bookingId: string,
     entries: { type: NotificationType; scheduledAt: Date }[],
+    manager: EntityManager,
   ): Promise<void> {
     const rows = entries.flatMap((entry) =>
       [NotificationChannel.WHATSAPP, NotificationChannel.EMAIL].map((channel) =>
-        this.notificationsRepository.create({
+        manager.create(Notification, {
           userId,
           bookingId,
           channel,
@@ -84,18 +130,28 @@ export class NotificationsService {
         }),
       ),
     );
-    await this.notificationsRepository.save(rows);
+    await manager.save(rows);
   }
 
   @Cron(CronExpression.EVERY_MINUTE)
   async dispatchPending(): Promise<void> {
-    const pending = await this.notificationsRepository.find({
-      where: { status: NotificationStatus.PENDING, scheduledAt: LessThanOrEqual(new Date()) },
-      take: DISPATCH_BATCH_SIZE,
-    });
-
-    for (const notification of pending) {
-      await this.send(notification);
+    // Un lote lento no debe solaparse con el siguiente y enviar dos veces.
+    if (this.dispatching) return;
+    this.dispatching = true;
+    try {
+      const pending = await this.notificationsRepository.find({
+        where: {
+          status: NotificationStatus.PENDING,
+          scheduledAt: LessThanOrEqual(new Date()),
+        },
+        order: { scheduledAt: 'ASC' },
+        take: DISPATCH_BATCH_SIZE,
+      });
+      for (const notification of pending) {
+        await this.send(notification);
+      }
+    } finally {
+      this.dispatching = false;
     }
   }
 
@@ -104,7 +160,8 @@ export class NotificationsService {
       const [booking, recipient] = await Promise.all([
         this.bookingsRepository.findOne({
           where: { id: notification.bookingId },
-          relations: { business: true, service: true, slot: true },
+          relations: { business: true, service: true, slot: true, user: true },
+          withDeleted: true,
         }),
         this.usersRepository.findOne({ where: { id: notification.userId } }),
       ]);
@@ -113,11 +170,23 @@ export class NotificationsService {
         throw new Error('Booking o destinatario no encontrado');
       }
 
-      const message = this.buildMessage(notification.type, booking);
+      const isReminder =
+        notification.type === NotificationType.REMINDER_24H ||
+        notification.type === NotificationType.REMINDER_1H;
+      if (isReminder && booking.status !== BookingStatus.CONFIRMED) {
+        notification.status = NotificationStatus.CANCELLED;
+        await this.notificationsRepository.save(notification);
+        return;
+      }
+
+      const forOwner = recipient.id === booking.business.ownerId;
+      const message = this.buildMessage(notification.type, booking, forOwner);
 
       if (notification.channel === NotificationChannel.WHATSAPP) {
         if (!this.twilioClient) {
-          throw new Error('Twilio no está configurado (TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN)');
+          throw new Error(
+            'Twilio no está configurado (TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN)',
+          );
         }
         if (!recipient.phone) {
           throw new Error('El destinatario no tiene teléfono registrado');
@@ -131,12 +200,16 @@ export class NotificationsService {
         if (!this.resendClient) {
           throw new Error('Resend no está configurado (RESEND_API_KEY)');
         }
-        await this.resendClient.emails.send({
+        // Resend no lanza excepciones: devuelve el error en la respuesta.
+        const { error } = await this.resendClient.emails.send({
           from: this.config.get<string>('RESEND_FROM_EMAIL') ?? '',
           to: recipient.email,
-          subject: this.buildSubject(notification.type),
+          subject: this.buildSubject(notification.type, forOwner),
           text: message,
         });
+        if (error) {
+          throw new Error(`Resend: ${error.message}`);
+        }
       }
 
       notification.status = NotificationStatus.SENT;
@@ -151,10 +224,12 @@ export class NotificationsService {
     await this.notificationsRepository.save(notification);
   }
 
-  private buildSubject(type: NotificationType): string {
+  private buildSubject(type: NotificationType, forOwner: boolean): string {
     switch (type) {
       case NotificationType.CONFIRMATION:
-        return 'Tu reserva fue confirmada';
+        return forOwner
+          ? 'Tienes una nueva reserva'
+          : 'Tu reserva fue confirmada';
       case NotificationType.REMINDER_24H:
       case NotificationType.REMINDER_1H:
         return 'Recordatorio de tu reserva';
@@ -163,20 +238,34 @@ export class NotificationsService {
     }
   }
 
-  private buildMessage(type: NotificationType, booking: Booking): string {
+  private buildMessage(
+    type: NotificationType,
+    booking: Booking,
+    forOwner: boolean,
+  ): string {
     const businessName = booking.business.name;
     const serviceName = booking.service.name;
-    const startTime = booking.slot.startTime.toLocaleString('es-CO');
+    const startTime = booking.slot.startTime.toLocaleString('es-CO', {
+      timeZone: APP_TIME_ZONE,
+      dateStyle: 'full',
+      timeStyle: 'short',
+    });
 
     switch (type) {
       case NotificationType.CONFIRMATION:
+        if (forOwner) {
+          const contact = [booking.user.fullName, booking.user.phone]
+            .filter(Boolean)
+            .join(', ');
+          return `Nueva reserva de "${serviceName}" en ${businessName} para el ${startTime}. Cliente: ${contact}.`;
+        }
         return `Tu reserva de "${serviceName}" en ${businessName} para el ${startTime} fue confirmada.`;
       case NotificationType.REMINDER_24H:
         return `Recordatorio: tu reserva de "${serviceName}" en ${businessName} es en 24 horas (${startTime}).`;
       case NotificationType.REMINDER_1H:
         return `Recordatorio: tu reserva de "${serviceName}" en ${businessName} es en 1 hora (${startTime}).`;
       case NotificationType.CANCELLATION:
-        return `Una reserva de "${serviceName}" para el ${startTime} fue cancelada.`;
+        return `${forOwner ? 'Una' : 'Tu'} reserva de "${serviceName}" en ${businessName} para el ${startTime} fue cancelada.`;
     }
   }
 }

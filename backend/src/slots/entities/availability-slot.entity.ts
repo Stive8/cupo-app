@@ -1,5 +1,6 @@
 import {
   Column,
+  DeleteDateColumn,
   Entity,
   JoinColumn,
   ManyToOne,
@@ -41,10 +42,10 @@ export class AvailabilitySlot {
   @JoinColumn({ name: 'staff_member_id' })
   staffMember: StaffMember | null;
 
-  @Column({ name: 'start_time', type: 'timestamp' })
+  @Column({ name: 'start_time', type: 'timestamptz' })
   startTime: Date;
 
-  @Column({ name: 'end_time', type: 'timestamp' })
+  @Column({ name: 'end_time', type: 'timestamptz' })
   endTime: Date;
 
   @Column({ type: 'enum', enum: SlotStatus, default: SlotStatus.AVAILABLE })
@@ -55,4 +56,7 @@ export class AvailabilitySlot {
 
   @Column({ name: 'booked_count', type: 'int', default: 0 })
   bookedCount: number;
+
+  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz' })
+  deletedAt: Date | null;
 }

@@ -3,7 +3,7 @@ import { Module, Provider } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -16,6 +16,7 @@ import { BookingsModule } from './bookings/bookings.module';
 import { PaymentsModule } from './payments/payments.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { ClientThrottlerGuard } from './common/guards/client-throttler.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 
 const guardProviders: Provider[] = [
@@ -25,7 +26,10 @@ const guardProviders: Provider[] = [
 // El rate limiting se desactiva en e2e: los tests registran muchos usuarios
 // en pocos segundos y no representan un intento de fuerza bruta real.
 if (process.env.NODE_ENV !== 'test') {
-  guardProviders.unshift({ provide: APP_GUARD, useClass: ThrottlerGuard });
+  guardProviders.unshift({
+    provide: APP_GUARD,
+    useClass: ClientThrottlerGuard,
+  });
 }
 
 @Module({
@@ -36,7 +40,7 @@ if (process.env.NODE_ENV !== 'test') {
     }),
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot({
-      throttlers: [{ ttl: 60_000, limit: 60 }],
+      throttlers: [{ ttl: 60_000, limit: 120 }],
     }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],

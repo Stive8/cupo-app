@@ -6,6 +6,7 @@ import {
   createService,
   createSlot,
   registerAndLogin,
+  simulatePayment,
 } from './utils/fixtures';
 
 describe('Bookings (e2e)', () => {
@@ -21,8 +22,12 @@ describe('Bookings (e2e)', () => {
 
   async function setup(depositPercentage?: number) {
     const owner = await registerAndLogin(app, 'business_owner');
-    const businessId = await createActiveBusiness(app, owner.token, { depositPercentage });
-    const serviceId = await createService(app, owner.token, businessId, { priceCents: 5_000_000 });
+    const businessId = await createActiveBusiness(app, owner.token, {
+      depositPercentage,
+    });
+    const serviceId = await createService(app, owner.token, businessId, {
+      priceCents: 5_000_000,
+    });
     const customer = await registerAndLogin(app, 'customer');
     return { owner, businessId, serviceId, customer };
   }
@@ -34,8 +39,8 @@ describe('Bookings (e2e)', () => {
       owner.token,
       businessId,
       serviceId,
-      '2027-03-01T10:00:00.000Z',
-      '2027-03-01T11:00:00.000Z',
+      '2037-03-01T10:00:00.000Z',
+      '2037-03-01T11:00:00.000Z',
     );
 
     const res = await request(app.getHttpServer())
@@ -56,8 +61,8 @@ describe('Bookings (e2e)', () => {
       owner.token,
       businessId,
       serviceId,
-      '2027-03-02T10:00:00.000Z',
-      '2027-03-02T11:00:00.000Z',
+      '2037-03-02T10:00:00.000Z',
+      '2037-03-02T11:00:00.000Z',
     );
 
     await request(app.getHttpServer())
@@ -81,8 +86,8 @@ describe('Bookings (e2e)', () => {
       owner.token,
       businessId,
       serviceId,
-      '2027-03-03T10:00:00.000Z',
-      '2027-03-03T11:00:00.000Z',
+      '2037-03-03T10:00:00.000Z',
+      '2037-03-03T11:00:00.000Z',
     );
 
     await request(app.getHttpServer())
@@ -99,8 +104,8 @@ describe('Bookings (e2e)', () => {
       owner.token,
       businessId,
       serviceId,
-      '2027-03-04T10:00:00.000Z',
-      '2027-03-04T11:00:00.000Z',
+      '2037-03-04T10:00:00.000Z',
+      '2037-03-04T11:00:00.000Z',
     );
     const booking = await request(app.getHttpServer())
       .post('/bookings')
@@ -117,10 +122,12 @@ describe('Bookings (e2e)', () => {
     const slots = await request(app.getHttpServer())
       .get(`/slots/business/${businessId}`)
       .expect(200);
-    expect(slots.body.data.some((s: { id: string }) => s.id === slotId)).toBe(true);
+    expect(slots.body.data.some((s: { id: string }) => s.id === slotId)).toBe(
+      true,
+    );
   });
 
-  it('rejects cancelling a booking inside the 24h window', async () => {
+  it('rejects cancelling a paid booking inside the 24h window', async () => {
     const { businessId, serviceId, customer, owner } = await setup();
     const soon = new Date(Date.now() + 2 * 60 * 60 * 1000);
     const soonEnd = new Date(soon.getTime() + 60 * 60 * 1000);
@@ -138,6 +145,8 @@ describe('Bookings (e2e)', () => {
       .send({ slotId })
       .expect(201);
 
+    await simulatePayment(app, customer.token, booking.body.data.id);
+
     await request(app.getHttpServer())
       .post(`/bookings/${booking.body.data.id}/cancel`)
       .set('Authorization', `Bearer ${customer.token}`)
@@ -151,8 +160,8 @@ describe('Bookings (e2e)', () => {
       owner.token,
       businessId,
       serviceId,
-      '2027-03-05T10:00:00.000Z',
-      '2027-03-05T11:00:00.000Z',
+      '2037-03-05T10:00:00.000Z',
+      '2037-03-05T11:00:00.000Z',
     );
     const booking = await request(app.getHttpServer())
       .post('/bookings')
