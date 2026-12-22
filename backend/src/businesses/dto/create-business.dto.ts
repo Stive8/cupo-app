@@ -2,25 +2,40 @@ import {
   IsInt,
   IsLatitude,
   IsLongitude,
+  IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
+import { OptionalNotNull } from '../../common/decorators/optional-not-null.decorator';
+import { Trim } from '../../common/transforms';
 
 export class CreateBusinessDto {
+  @Trim()
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
   name: string;
 
   @IsOptional()
+  @Trim()
   @IsString()
-  description?: string;
+  @MaxLength(2000)
+  description?: string | null;
 
+  @Trim()
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
   address: string;
 
+  @Trim()
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
   city: string;
 
   @IsOptional()
@@ -35,7 +50,7 @@ export class CreateBusinessDto {
   @IsObject()
   metadata?: Record<string, unknown>;
 
-  @IsOptional()
+  @OptionalNotNull()
   @IsInt()
   @Min(1)
   @Max(100)

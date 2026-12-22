@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import { User } from './entities/user.entity';
 
 @Injectable()
@@ -18,8 +18,19 @@ export class UsersService {
     return this.usersRepository.findOne({ where: { id } });
   }
 
-  create(data: Partial<User>): Promise<User> {
+  async create(data: Partial<User>): Promise<User> {
     const user = this.usersRepository.create(data);
-    return this.usersRepository.save(user);
+    try {
+      return await this.usersRepository.save(user);
+    } catch (error) {
+      // Dos registros simultáneos con el mismo correo: gana el primero.
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string }).code === '23505'
+      ) {
+        throw new ConflictException('El email ya está registrado');
+      }
+      throw error;
+    }
   }
 }

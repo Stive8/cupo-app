@@ -35,6 +35,6 @@ export class Service {
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 
-  @DeleteDateColumn({ name: 'deleted_at' })
+  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz' })
   deletedAt: Date | null;
 }

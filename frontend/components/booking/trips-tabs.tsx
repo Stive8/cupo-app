@@ -2,20 +2,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { formatCents, formatDateTime } from '@/lib/format';
+import { formatCents, formatDateTime, formatTime } from '@/lib/format';
+import { placeholderListing } from '@/lib/placeholder-listing';
 import { Button } from '@/components/ui/button';
-import type { Booking, BookingStatus } from '@/lib/types/api';
-
-export interface TripBusiness {
-  name: string;
-  city: string;
-  photo: string;
-  categoryLabel: string;
-}
+import type { BookingStatus, BookingView } from '@/lib/types/api';
 
 interface TripsTabsProps {
-  bookings: Booking[];
-  businesses: Record<string, TripBusiness>;
+  bookings: BookingView[];
   cancelBookingAction: (bookingId: string, formData: FormData) => void;
 }
 
@@ -26,6 +19,15 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
   completed: 'Completada',
 };
 
+function cancelledNote(booking: BookingView): string | null {
+  if (booking.paymentStatus === 'refund_pending') return 'El negocio debe devolverte el depósito.';
+  if (booking.paymentStatus === 'refunded') return 'Depósito devuelto.';
+  if (booking.cancellationReason === 'business') return 'La canceló el negocio.';
+  if (booking.cancellationReason === 'expired') return 'Venció por falta de pago.';
+  if (booking.cancellationReason === 'payment_rejected') return 'El pago fue rechazado.';
+  return null;
+}
+
 const TABS = [
   { id: 'up', label: 'Próximas' },
   { id: 'past', label: 'Historial' },
@@ -34,11 +36,15 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]['id'];
 
-export function TripsTabs({ bookings, businesses, cancelBookingAction }: TripsTabsProps) {
+export function TripsTabs({ bookings, cancelBookingAction }: TripsTabsProps) {
   const [tab, setTab] = useState<TabId>('up');
 
-  const upcoming = bookings.filter((b) => b.status === 'pending' || b.status === 'confirmed');
-  const past = bookings.filter((b) => b.status === 'completed' || b.status === 'cancelled');
+  const upcoming = bookings
+    .filter((b) => b.status === 'pending' || b.status === 'confirmed')
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const past = bookings
+    .filter((b) => b.status === 'completed' || b.status === 'cancelled')
+    .sort((a, b) => b.startTime.localeCompare(a.startTime));
   const list = tab === 'up' ? upcoming : tab === 'past' ? past : [];
 
   return (
@@ -80,7 +86,6 @@ export function TripsTabs({ bookings, businesses, cancelBookingAction }: TripsTa
       ) : (
         <div className="space-y-3.5">
           {list.map((booking) => {
-            const business = businesses[booking.businessId];
             const isUpcoming = booking.status === 'pending' || booking.status === 'confirmed';
             return (
               <article
@@ -89,7 +94,7 @@ export function TripsTabs({ bookings, businesses, cancelBookingAction }: TripsTa
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={business?.photo}
+                  src={placeholderListing(booking.businessId, 0).photo}
                   alt=""
                   className="h-27 w-27 shrink-0 rounded-xl bg-muted object-cover"
                 />
@@ -97,10 +102,10 @@ export function TripsTabs({ bookings, businesses, cancelBookingAction }: TripsTa
                   <div className="flex items-start justify-between gap-2.5">
                     <div>
                       <div className="text-[11.5px] font-semibold text-primary">
-                        {business?.categoryLabel}
+                        {booking.serviceName}
                       </div>
                       <h3 className="mt-0.5 text-[17px] font-semibold tracking-tight">
-                        {business?.name}
+                        {booking.businessName}
                       </h3>
                     </div>
                     <span
@@ -123,10 +128,9 @@ export function TripsTabs({ bookings, businesses, cancelBookingAction }: TripsTa
                           strokeLinecap="round"
                         />
                       </svg>
-                      {formatDateTime(booking.createdAt)}
+                      {formatDateTime(booking.startTime)}
                     </span>
                     <span>Depósito: {formatCents(booking.depositCents)}</span>
-                    {business && (
                       <span className="flex items-center gap-1.5">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
                           <path
@@ -136,10 +140,17 @@ export function TripsTabs({ bookings, businesses, cancelBookingAction }: TripsTa
                           />
                           <circle cx="12" cy="10" r="2.4" stroke="currentColor" strokeWidth="1.8" />
                         </svg>
-                        {business.city}
+                        {booking.businessAddress}, {booking.businessCity}
                       </span>
-                    )}
                   </div>
+                  {booking.expiresAt && (
+                    <p className="mt-2 text-sm text-primary">
+                      Paga antes de las {formatTime(booking.expiresAt)} para no perder la hora.
+                    </p>
+                  )}
+                  {booking.status === 'cancelled' && cancelledNote(booking) && (
+                    <p className="mt-2 text-sm text-muted-foreground">{cancelledNote(booking)}</p>
+                  )}
                   <div className="mt-3.5 flex flex-wrap gap-2">
                     {booking.status === 'pending' && (
                       <Button

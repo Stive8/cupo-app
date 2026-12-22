@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { formatCents } from '@/lib/format';
+import { formatCents, formatDayParts, formatTime, groupByDay } from '@/lib/format';
 import type { AvailabilitySlot, Service } from '@/lib/types/api';
 
 interface SlotPickerProps {
@@ -11,35 +11,9 @@ interface SlotPickerProps {
   businessId: string;
 }
 
-function dateKey(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function dayLabel(iso: string): { dow: string; num: string } {
-  const date = new Date(iso);
-  return {
-    dow: date.toLocaleDateString('es-CO', { weekday: 'short' }).replace('.', ''),
-    num: String(date.getDate()),
-  };
-}
-
-function timeLabel(iso: string): string {
-  return new Date(iso).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
-}
-
 export function SlotPicker({ slots, services, businessId }: SlotPickerProps) {
-  const available = [...slots]
-    .filter((slot) => slot.status === 'available')
-    .sort((a, b) => a.startTime.localeCompare(b.startTime));
-
-  const groups = new Map<string, AvailabilitySlot[]>();
-  for (const slot of available) {
-    const key = dateKey(slot.startTime);
-    const arr = groups.get(key) ?? [];
-    arr.push(slot);
-    groups.set(key, arr);
-  }
+  const available = slots.filter((slot) => slot.status === 'available');
+  const groups = new Map(groupByDay(available));
   const days = Array.from(groups.keys());
 
   const [selectedDay, setSelectedDay] = useState<string | null>(days[0] ?? null);
@@ -55,7 +29,7 @@ export function SlotPicker({ slots, services, businessId }: SlotPickerProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
         {days.map((day) => {
-          const { dow, num } = dayLabel(groups.get(day)![0].startTime);
+          const { weekday, day: dayNumber } = formatDayParts(groups.get(day)![0].startTime);
           const active = day === (selectedDay ?? days[0]);
           return (
             <button
@@ -69,8 +43,8 @@ export function SlotPicker({ slots, services, businessId }: SlotPickerProps) {
                   : 'border-border bg-background text-foreground hover:bg-muted')
               }
             >
-              <span className="uppercase opacity-70">{dow}</span>
-              <span className="font-heading text-base">{num}</span>
+              <span className="uppercase opacity-70">{weekday}</span>
+              <span className="font-heading text-base">{dayNumber}</span>
             </button>
           );
         })}
@@ -85,7 +59,7 @@ export function SlotPicker({ slots, services, businessId }: SlotPickerProps) {
               href={`/reservar/${slot.id}?businessId=${businessId}`}
               className="flex flex-col items-start gap-0.5 rounded-xl border border-border bg-background px-3.5 py-2 text-sm transition-colors hover:border-primary hover:bg-accent"
             >
-              <span className="font-medium">{timeLabel(slot.startTime)}</span>
+              <span className="font-medium">{formatTime(slot.startTime)}</span>
               {service && (
                 <span className="text-xs text-muted-foreground">
                   {service.name} · {formatCents(service.priceCents, service.currency)}

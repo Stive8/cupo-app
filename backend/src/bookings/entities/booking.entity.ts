@@ -18,6 +18,13 @@ export enum BookingStatus {
   COMPLETED = 'completed',
 }
 
+export enum CancellationReason {
+  CUSTOMER = 'customer',
+  BUSINESS = 'business',
+  EXPIRED = 'expired',
+  PAYMENT_REJECTED = 'payment_rejected',
+}
+
 @Entity('bookings')
 export class Booking {
   @PrimaryGeneratedColumn('uuid')
@@ -63,9 +70,17 @@ export class Booking {
   @Column({ type: 'text', nullable: true })
   notes: string | null;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 
-  @Column({ name: 'cancelled_at', type: 'timestamp', nullable: true })
+  @Column({ name: 'cancelled_at', type: 'timestamptz', nullable: true })
   cancelledAt: Date | null;
+
+  @Column({
+    name: 'cancellation_reason',
+    type: 'enum',
+    enum: CancellationReason,
+    nullable: true,
+  })
+  cancellationReason: CancellationReason | null;
 }

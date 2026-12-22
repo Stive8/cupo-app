@@ -67,7 +67,7 @@ export default async function BusinessPage({
   try {
     business = await apiFetch<Business>(`/businesses/${businessId}`);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) notFound();
+    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) notFound();
     throw error;
   }
 

@@ -56,6 +56,19 @@ export async function createActiveBusiness(
 
   const businessId = createRes.body.data.id;
 
+  // Publicar exige un servicio con al menos un horario futuro.
+  const serviceId = await createService(app, ownerToken, businessId, {
+    name: 'Servicio inicial',
+  });
+  await createSlot(
+    app,
+    ownerToken,
+    businessId,
+    serviceId,
+    '2036-01-01T10:00:00.000Z',
+    '2036-01-01T11:00:00.000Z',
+  );
+
   await request(app.getHttpServer())
     .post(`/businesses/${businessId}/publish`)
     .set('Authorization', `Bearer ${ownerToken}`)
@@ -68,7 +81,11 @@ export async function createService(
   app: INestApplication,
   ownerToken: string,
   businessId: string,
-  overrides: { name?: string; priceCents?: number; durationMinutes?: number } = {},
+  overrides: {
+    name?: string;
+    priceCents?: number;
+    durationMinutes?: number;
+  } = {},
 ): Promise<string> {
   const res = await request(app.getHttpServer())
     .post('/services')
@@ -99,6 +116,20 @@ export async function createSlot(
     .expect(201);
 
   return res.body.data.id;
+}
+
+/** Paga el depósito con el modo simulado. */
+export async function simulatePayment(
+  app: INestApplication,
+  customerToken: string,
+  bookingId: string,
+  outcome: 'approved' | 'rejected' = 'approved',
+): Promise<void> {
+  await request(app.getHttpServer())
+    .post(`/payments/booking/${bookingId}/simulate`)
+    .set('Authorization', `Bearer ${customerToken}`)
+    .send({ outcome })
+    .expect(201);
 }
 
 export async function createBooking(

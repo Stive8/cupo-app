@@ -58,15 +58,19 @@ export class Business {
   @Column({ type: 'jsonb', nullable: true })
   metadata: Record<string, unknown> | null;
 
-  @Column({ type: 'enum', enum: BusinessStatus, default: BusinessStatus.PENDING })
+  @Column({
+    type: 'enum',
+    enum: BusinessStatus,
+    default: BusinessStatus.PENDING,
+  })
   status: BusinessStatus;
 
   @Column({ name: 'deposit_percentage', type: 'int', default: 30 })
   depositPercentage: number;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 
-  @DeleteDateColumn({ name: 'deleted_at' })
+  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz' })
   deletedAt: Date | null;
 }

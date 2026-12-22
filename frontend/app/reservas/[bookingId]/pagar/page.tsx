@@ -4,8 +4,10 @@ import { requireRole } from '@/lib/server/session';
 import { apiFetch, ApiError } from '@/lib/server/api';
 import { formatCents } from '@/lib/format';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { WompiCheckoutButton } from '@/components/booking/wompi-checkout-button';
 import type { InitiatePaymentResult } from '@/lib/types/api';
+import { simulatePaymentAction } from './actions';
 
 export default async function PayBookingPage({
   params,
@@ -29,14 +31,13 @@ export default async function PayBookingPage({
         <div className="mx-auto max-w-lg px-4 py-10">
           <Card>
             <CardHeader>
-              <CardTitle>Esta reserva ya está pagada</CardTitle>
+              <CardTitle>No se puede pagar esta reserva</CardTitle>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
-              Puedes ver el estado en{' '}
+              {error.message}.{' '}
               <Link href={`/reservas/${bookingId}/estado`} className="underline">
-                el estado de tu reserva
+                Ver el estado de la reserva
               </Link>
-              .
             </CardContent>
           </Card>
         </div>
@@ -58,7 +59,23 @@ export default async function PayBookingPage({
             Depósito a pagar:{' '}
             <span className="font-medium">{formatCents(payment.amountCents, payment.currency)}</span>
           </p>
-          {payment.publicKey ? (
+          {payment.simulated ? (
+            <div className="space-y-3 rounded-xl border border-dashed p-4">
+              <p className="text-sm text-muted-foreground">
+                Modo de pruebas: elige el resultado del pago. No se cobra nada.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <form action={simulatePaymentAction.bind(null, bookingId, 'approved')}>
+                  <Button type="submit">Simular pago aprobado</Button>
+                </form>
+                <form action={simulatePaymentAction.bind(null, bookingId, 'rejected')}>
+                  <Button type="submit" variant="outline">
+                    Simular rechazo
+                  </Button>
+                </form>
+              </div>
+            </div>
+          ) : payment.publicKey ? (
             <WompiCheckoutButton
               publicKey={payment.publicKey}
               currency={payment.currency}

@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { apiFetch } from '@/lib/server/api';
+import Link from 'next/link';
 import { formatCents, formatDateTime } from '@/lib/format';
 import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
@@ -22,7 +23,23 @@ export default async function ConfirmBookingPage({
 
   const slots = await apiFetch<AvailabilitySlot[]>(`/slots/business/${businessId}`);
   const slot = slots.find((s) => s.id === slotId);
-  if (!slot) notFound();
+  if (!slot) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-10">
+        <Card>
+          <CardHeader>
+            <CardTitle>Este horario ya no está disponible</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm text-muted-foreground">
+            <p>{error ?? 'Otra persona lo reservó o ya pasó la hora.'}</p>
+            <Link href={`/negocios/${businessId}`} className="underline">
+              Ver otros horarios
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   const services = await apiFetch<Service[]>(`/services/business/${businessId}`);
   const service = services.find((s) => s.id === slot.serviceId);
@@ -53,6 +70,9 @@ export default async function ConfirmBookingPage({
             <Button type="submit" className="w-full">
               Confirmar y reservar
             </Button>
+            <p className="text-center text-xs text-muted-foreground">
+              Guardamos la hora por 15 minutos mientras pagas el depósito.
+            </p>
           </form>
         </CardContent>
       </Card>

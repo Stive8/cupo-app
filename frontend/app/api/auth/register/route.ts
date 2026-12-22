@@ -7,11 +7,7 @@ export async function POST(request: Request) {
   const body = await request.json();
 
   try {
-    await apiFetch('/auth/register', { method: 'POST', body });
-    const result = await apiFetch<LoginResult>('/auth/login', {
-      method: 'POST',
-      body: { email: body.email, password: body.password },
-    });
+    const result = await apiFetch<LoginResult>('/auth/register', { method: 'POST', body });
 
     const response = NextResponse.json({ success: true, user: result.user });
     response.cookies.set(SESSION_COOKIE, result.accessToken, {

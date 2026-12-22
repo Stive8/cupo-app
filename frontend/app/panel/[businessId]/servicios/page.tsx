@@ -106,8 +106,8 @@ export default async function ServicesPage({
                 id="priceCop"
                 name="priceCop"
                 type="number"
-                min={0}
-                step="0.01"
+                min={1000}
+                step="1"
                 placeholder="50000"
                 required
               />
