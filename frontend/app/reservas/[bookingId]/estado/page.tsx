@@ -1,17 +1,26 @@
 import Link from 'next/link';
 import { requireRole } from '@/lib/server/session';
-import { apiFetch, ApiError } from '@/lib/server/api';
-import { formatCents } from '@/lib/format';
+import { notFound } from 'next/navigation';
+import { apiFetch } from '@/lib/server/api';
+import { formatCents, formatDateTime } from '@/lib/format';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import type { Payment, PaymentStatus } from '@/lib/types/api';
+import type { BookingView } from '@/lib/types/api';
 
-const STATUS_LABEL: Record<PaymentStatus, string> = {
-  pending: 'Esperando confirmación del pago...',
-  approved: '¡Reserva confirmada!',
-  rejected: 'El pago fue rechazado. Tu reserva fue cancelada.',
-  refunded: 'El pago fue reembolsado.',
-};
+function statusTitle(booking: BookingView): string {
+  if (booking.status === 'pending') return 'Esperando confirmación del pago...';
+  if (booking.paymentStatus === 'refund_pending') {
+    return 'Tu reserva fue cancelada. El negocio debe devolverte el depósito.';
+  }
+  if (booking.paymentStatus === 'refunded') return 'Tu depósito fue devuelto.';
+  if (booking.cancellationReason === 'payment_rejected') {
+    return 'El pago fue rechazado y la hora quedó libre.';
+  }
+  if (booking.cancellationReason === 'expired') {
+    return 'La reserva venció porque no recibimos el pago a tiempo.';
+  }
+  return 'Esta reserva fue cancelada.';
+}
 
 export default async function BookingStatusPage({
   params,
@@ -21,17 +30,11 @@ export default async function BookingStatusPage({
   const { bookingId } = await params;
   const session = await requireRole('customer');
 
-  let payment: Payment | null = null;
-  try {
-    payment = await apiFetch<Payment>(`/payments/booking/${bookingId}`, { token: session.token });
-  } catch (error) {
-    if (!(error instanceof ApiError && error.status === 404)) throw error;
-  }
+  const bookings = await apiFetch<BookingView[]>('/bookings/me', { token: session.token });
+  const booking = bookings.find((b) => b.id === bookingId);
+  if (!booking) notFound();
 
-  const status = payment?.status ?? 'pending';
-  const approved = status === 'approved';
-
-  if (approved) {
+  if (booking.status === 'confirmed' || booking.status === 'completed') {
     return (
       <div className="mx-auto max-w-lg px-4 py-14 text-center">
         <div className="relative mx-auto mb-6 h-24 w-24">
@@ -54,7 +57,11 @@ export default async function BookingStatusPage({
         </p>
         <Card className="mb-6 text-left">
           <CardContent className="pt-6 text-sm text-muted-foreground">
-            Depósito pagado: {formatCents(payment!.amountCents, payment!.currency)}
+            <p className="font-medium text-foreground">
+              {booking.serviceName} en {booking.businessName}
+            </p>
+            <p>{formatDateTime(booking.startTime)}</p>
+            <p>Depósito pagado: {formatCents(booking.depositCents)}</p>
           </CardContent>
         </Card>
         <div className="flex gap-3">
@@ -72,15 +79,21 @@ export default async function BookingStatusPage({
 
   return (
     <div className="mx-auto max-w-lg px-4 py-10">
-      {status === 'pending' && <meta httpEquiv="refresh" content="3" />}
+      {booking.status === 'pending' && <meta httpEquiv="refresh" content="3" />}
       <Card>
         <CardHeader>
-          <CardTitle className="text-2xl">{STATUS_LABEL[status]}</CardTitle>
+          <CardTitle className="text-2xl">{statusTitle(booking)}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {payment && (
-            <p className="text-sm text-muted-foreground">
-              Depósito: {formatCents(payment.amountCents, payment.currency)}
+          <p className="text-sm text-muted-foreground">
+            {booking.serviceName}, {formatDateTime(booking.startTime)}. Depósito:{' '}
+            {formatCents(booking.depositCents)}
+          </p>
+          {booking.status === 'cancelled' && (
+            <p>
+              <Link href={`/negocios/${booking.businessId}`} className="text-sm underline">
+                Elegir otro horario
+              </Link>
             </p>
           )}
           <Link href="/reservas" className="text-sm underline">

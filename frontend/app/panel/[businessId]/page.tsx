@@ -4,11 +4,7 @@ import { getOwnedBusinessOrNotFound } from '@/lib/server/businesses';
 import { apiFetch } from '@/lib/server/api';
 import { formatCents, formatDateTime } from '@/lib/format';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import type { AvailabilitySlot, Booking } from '@/lib/types/api';
-
-function currentTimeMs(): number {
-  return Date.now();
-}
+import type { BusinessStats } from '@/lib/types/api';
 
 export default async function BusinessDashboardPage({
   params,
@@ -19,29 +15,9 @@ export default async function BusinessDashboardPage({
   const session = await requireRole('business_owner');
   const business = await getOwnedBusinessOrNotFound(session.token, businessId);
 
-  const [bookings, slots] = await Promise.all([
-    apiFetch<Booking[]>(`/bookings/business/${businessId}`, { token: session.token }),
-    apiFetch<AvailabilitySlot[]>(`/slots/business/${businessId}/manage`, { token: session.token }),
-  ]);
-
-  const slotsById = new Map(slots.map((slot) => [slot.id, slot]));
-  const confirmedCount = bookings.filter((b) => b.status === 'confirmed').length;
-  const pendingCount = bookings.filter((b) => b.status === 'pending').length;
-  const completedCount = bookings.filter((b) => b.status === 'completed').length;
-  const revenueCents = bookings
-    .filter((b) => b.status === 'confirmed' || b.status === 'completed')
-    .reduce((sum, b) => sum + b.depositCents, 0);
-
-  const now = currentTimeMs();
-  const upcoming = bookings
-    .filter((b) => b.status === 'confirmed')
-    .map((b) => ({ booking: b, slot: slotsById.get(b.slotId) }))
-    .filter(
-      (x): x is { booking: Booking; slot: AvailabilitySlot } =>
-        x.slot !== undefined && new Date(x.slot.startTime).getTime() > now,
-    )
-    .sort((a, b) => a.slot.startTime.localeCompare(b.slot.startTime))
-    .slice(0, 5);
+  const stats = await apiFetch<BusinessStats>(`/bookings/business/${businessId}/stats`, {
+    token: session.token,
+  });
 
   return (
     <div className="space-y-6">
@@ -66,42 +42,61 @@ export default async function BusinessDashboardPage({
           <CardHeader>
             <CardTitle className="text-sm text-muted-foreground">Confirmadas</CardTitle>
           </CardHeader>
-          <CardContent className="font-heading text-3xl font-semibold">{confirmedCount}</CardContent>
+          <CardContent className="font-heading text-3xl font-semibold">{stats.confirmed}</CardContent>
         </Card>
         <Card>
           <CardHeader>
             <CardTitle className="text-sm text-muted-foreground">Pendientes de pago</CardTitle>
           </CardHeader>
-          <CardContent className="font-heading text-3xl font-semibold">{pendingCount}</CardContent>
+          <CardContent className="font-heading text-3xl font-semibold">{stats.pending}</CardContent>
         </Card>
         <Card>
           <CardHeader>
             <CardTitle className="text-sm text-muted-foreground">Completadas</CardTitle>
           </CardHeader>
-          <CardContent className="font-heading text-3xl font-semibold">{completedCount}</CardContent>
+          <CardContent className="font-heading text-3xl font-semibold">{stats.completed}</CardContent>
         </Card>
         <Card>
           <CardHeader>
             <CardTitle className="text-sm text-muted-foreground">Ingresos por depósitos</CardTitle>
           </CardHeader>
           <CardContent className="font-heading text-3xl font-semibold">
-            {formatCents(revenueCents)}
+            {formatCents(stats.depositCents)}
           </CardContent>
         </Card>
       </div>
 
+      {stats.refundPendingCents > 0 && (
+        <Card className="border-primary/40 bg-accent">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6 text-sm">
+            <span>
+              Tienes {formatCents(stats.refundPendingCents)} en depósitos por devolver de reservas
+              canceladas.
+            </span>
+            <Link
+              href={`/panel/${businessId}/reservas`}
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Ver reservas →
+            </Link>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
-          <CardTitle>Próximas reservas</CardTitle>
+          <CardTitle>Próximas reservas ({stats.today} para hoy)</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
-          {upcoming.length === 0 ? (
+          {stats.upcoming.length === 0 ? (
             <p className="text-sm text-muted-foreground">No tienes reservas confirmadas próximas.</p>
           ) : (
-            upcoming.map(({ booking, slot }) => (
+            stats.upcoming.map((booking) => (
               <div key={booking.id} className="flex items-center justify-between text-sm">
-                <span>{formatDateTime(slot.startTime)}</span>
-                <span className="text-muted-foreground">{formatCents(booking.depositCents)}</span>
+                <span>{formatDateTime(booking.startTime)}</span>
+                <span className="text-muted-foreground">
+                  {booking.customer?.fullName} · {booking.serviceName}
+                </span>
               </div>
             ))
           )}

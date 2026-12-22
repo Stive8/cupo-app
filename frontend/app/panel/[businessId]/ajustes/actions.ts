@@ -18,7 +18,7 @@ export async function updateBusinessAction(businessId: string, formData: FormDat
         name: formData.get('name'),
         address: formData.get('address'),
         city: formData.get('city'),
-        description: formData.get('description') || undefined,
+        description: formData.get('description') || null,
         depositPercentage: depositRaw ? Number(depositRaw) : undefined,
       },
     });

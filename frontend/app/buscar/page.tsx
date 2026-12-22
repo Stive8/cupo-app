@@ -4,7 +4,7 @@ import { formatCents } from '@/lib/format';
 import { placeholderListing, placeholderMapPosition } from '@/lib/placeholder-listing';
 import { SearchFilters } from '@/components/marketplace/search-filters';
 import { FavoriteButton } from '@/components/marketplace/favorite-button';
-import type { Business, Service } from '@/lib/types/api';
+import type { BusinessWithServices } from '@/lib/types/api';
 
 const SORTS = ['Recomendados', 'Mejor valorados', 'Precio'];
 
@@ -14,12 +14,7 @@ export default async function SearchResultsPage({
   searchParams: Promise<{ city?: string }>;
 }) {
   const { city } = await searchParams;
-  const businesses = await apiFetch<Business[]>('/businesses', { query: { city } });
-  const services = await Promise.all(
-    businesses.map((business) =>
-      apiFetch<Service[]>(`/services/business/${business.id}`).catch(() => []),
-    ),
-  );
+  const businesses = await apiFetch<BusinessWithServices[]>('/businesses', { query: { city } });
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-7">
@@ -62,7 +57,7 @@ export default async function SearchResultsPage({
           ) : (
             businesses.map((business, index) => {
               const placeholder = placeholderListing(business.id, index);
-              const price = services[index]?.[0];
+              const price = business.services[0];
               return (
                 <Link
                   key={business.id}
@@ -136,7 +131,7 @@ export default async function SearchResultsPage({
           />
           {businesses.map((business, index) => {
             const { x, y } = placeholderMapPosition(index);
-            const price = services[index]?.[0];
+            const price = business.services[0];
             return (
               <Link
                 key={business.id}

@@ -4,6 +4,8 @@ import { useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { safeRedirect } from '@/lib/safe-redirect';
+import { FormError } from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,7 +14,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get('redirect');
+  const redirectTo = safeRedirect(searchParams.get('redirect'));
+  const expired = searchParams.has('expired');
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -27,12 +30,12 @@ export function LoginForm() {
         email: formData.get('email'),
         password: formData.get('password'),
       }),
-    });
-    const json = await res.json();
-    setLoading(false);
+    }).catch(() => null);
+    const json = await res?.json().catch(() => null);
 
-    if (!res.ok || !json.success) {
-      toast.error(json.message ?? 'No se pudo iniciar sesión');
+    if (!res?.ok || !json?.success) {
+      setLoading(false);
+      toast.error(json?.message ?? 'No se pudo iniciar sesión');
       return;
     }
 
@@ -48,6 +51,7 @@ export function LoginForm() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
+          <FormError message={expired ? 'Tu sesión terminó. Inicia sesión de nuevo.' : undefined} />
           <div className="space-y-2">
             <Label htmlFor="email">Correo</Label>
             <Input id="email" name="email" type="email" required />

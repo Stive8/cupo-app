@@ -38,12 +38,12 @@ export default function RegisterPage() {
         phone: phone || undefined,
         role,
       }),
-    });
-    const json = await res.json();
-    setLoading(false);
+    }).catch(() => null);
+    const json = await res?.json().catch(() => null);
 
-    if (!res.ok || !json.success) {
-      toast.error(json.message ?? 'No se pudo crear la cuenta');
+    if (!res?.ok || !json?.success) {
+      setLoading(false);
+      toast.error(json?.message ?? 'No se pudo crear la cuenta');
       return;
     }
 

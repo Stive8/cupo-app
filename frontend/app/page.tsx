@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { CategoryPills } from '@/components/marketplace/category-pills';
 import { FavoriteButton } from '@/components/marketplace/favorite-button';
-import type { Business, Service } from '@/lib/types/api';
+import type { BusinessWithServices } from '@/lib/types/api';
 
 export default async function HomePage({
   searchParams,
@@ -14,13 +14,7 @@ export default async function HomePage({
   searchParams: Promise<{ city?: string }>;
 }) {
   const { city } = await searchParams;
-  const businesses = await apiFetch<Business[]>('/businesses', { query: { city } });
-
-  const services = await Promise.all(
-    businesses.map((business) =>
-      apiFetch<Service[]>(`/services/business/${business.id}`).catch(() => []),
-    ),
-  );
+  const businesses = await apiFetch<BusinessWithServices[]>('/businesses', { query: { city } });
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-7">
@@ -64,7 +58,7 @@ export default async function HomePage({
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {businesses.map((business, index) => {
             const placeholder = placeholderListing(business.id, index);
-            const price = services[index]?.[0];
+            const price = business.services[0];
             return (
               <Link key={business.id} href={`/negocios/${business.id}`} className="group">
                 <div className="relative aspect-square overflow-hidden rounded-2xl bg-muted shadow-sm">

@@ -4,7 +4,8 @@ export type BusinessVertical = 'sports_field' | 'barbershop' | 'beauty_center' |
 export type BusinessStatus = 'pending' | 'active' | 'suspended';
 export type SlotStatus = 'available' | 'booked' | 'blocked';
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed';
-export type PaymentStatus = 'pending' | 'approved' | 'rejected' | 'refunded';
+export type PaymentStatus = 'pending' | 'approved' | 'rejected' | 'refund_pending' | 'refunded';
+export type CancellationReason = 'customer' | 'business' | 'expired' | 'payment_rejected';
 
 export interface ApiResponse<T> {
   success: boolean;
@@ -61,6 +62,10 @@ export interface Service {
   deletedAt: string | null;
 }
 
+export interface BusinessWithServices extends Business {
+  services: Service[];
+}
+
 export interface AvailabilitySlot {
   id: string;
   businessId: string;
@@ -87,6 +92,31 @@ export interface Booking {
   cancelledAt: string | null;
 }
 
+export interface BookingView extends Booking {
+  cancellationReason: CancellationReason | null;
+  expiresAt: string | null;
+  startTime: string;
+  endTime: string;
+  serviceName: string;
+  businessName: string;
+  businessCity: string;
+  businessAddress: string;
+  paymentStatus: PaymentStatus | null;
+  /** Solo llega en las consultas del dueño del negocio. */
+  customer?: { fullName: string; email: string; phone: string | null };
+}
+
+export interface BusinessStats {
+  pending: number;
+  confirmed: number;
+  completed: number;
+  cancelled: number;
+  today: number;
+  depositCents: number;
+  refundPendingCents: number;
+  upcoming: BookingView[];
+}
+
 export interface Payment {
   id: string;
   bookingId: string;
@@ -106,4 +136,6 @@ export interface InitiatePaymentResult {
   currency: string;
   publicKey: string | null;
   integritySignature: string;
+  /** El backend permite aprobar el pago sin Wompi (modo de pruebas). */
+  simulated: boolean;
 }
