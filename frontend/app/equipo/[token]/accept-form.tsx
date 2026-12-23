@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Action, ErrorText, TextField } from '@/components/kit';
+import { AcceptTerms } from '@/components/nav/accept-terms';
 import { goAfterAuth } from '@/lib/safe-redirect';
 
 export function AcceptForm({ token }: { token: string }) {
@@ -39,6 +40,7 @@ export function AcceptForm({ token }: { token: string }) {
         minLength={8}
         required
       />
+      <AcceptTerms when="Al entrar" />
       <ErrorText>{error}</ErrorText>
       <Action type="submit" disabled={loading}>
         {loading ? 'Entrando…' : 'Entrar a la agenda'}

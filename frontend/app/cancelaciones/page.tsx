@@ -1,0 +1,71 @@
+import type { Metadata } from 'next';
+import { InfoList, InfoPage, InfoSection, TextLink } from '@/components/info';
+import { Note } from '@/components/kit';
+import { IS_TRIAL } from '@/lib/server/site';
+
+export const metadata: Metadata = {
+  title: 'Cancelaciones y devoluciones | Cupo',
+  description: 'Cuándo te devuelven el anticipo y cómo cambiar o cancelar una reserva.',
+};
+
+const CASES = [
+  ['Cancelas con más de 24 horas', 'Te devuelven todo el anticipo'],
+  ['Cancelas con 24 horas o menos', 'El negocio se queda con el anticipo'],
+  ['Cancela el negocio, por lluvia u otra razón', 'Te devuelven todo el anticipo'],
+  ['No llegas', 'El negocio se queda con el anticipo'],
+  ['No pagas en 15 minutos', 'La hora queda libre y no debes nada'],
+  ['Tu pago es rechazado', 'La hora queda libre y no debes nada'],
+  ['Tu pago entra tarde y la hora ya se ocupó', 'Te devuelven todo el anticipo'],
+];
+
+export default function CancellationsPage() {
+  return (
+    <InfoPage
+      title="Cancelaciones y devoluciones"
+      intro="Puedes cancelar hasta que empiece tu reserva. Que te devuelvan el anticipo depende de cuánto falte."
+    >
+      {IS_TRIAL && (
+        <Note>
+          Cupo está en pruebas y los pagos son simulados. No sale plata de tu cuenta, así que
+          tampoco hay nada que devolver. Estas son las reglas que la página aplica.
+        </Note>
+      )}
+      <dl className="overflow-hidden rounded-[14px] border">
+        {CASES.map(([when, result]) => (
+          <div key={when} className="border-b px-4 py-3 last:border-b-0 sm:grid sm:grid-cols-2 sm:gap-4">
+            <dt>{when}</dt>
+            <dd className="font-semibold">{result}</dd>
+          </div>
+        ))}
+      </dl>
+      <p>
+        Lo que se pierde es solo el anticipo. Si cancelas y ya le habías pagado al negocio el resto,
+        ese resto te lo devuelven siempre.
+      </p>
+      <InfoSection title="Cómo cancelar">
+        <p>
+          Abre tu reserva desde su enlace o entra a <TextLink href="/entrar">Mis reservas</TextLink>{' '}
+          con tu celular, y toca “Cancelar la reserva”. Antes de confirmar, la página te dice cuánto
+          te devuelven.
+        </p>
+      </InfoSection>
+      <InfoSection title="Cómo te llega la devolución">
+        <p>
+          La hace el negocio directamente, por fuera de Cupo, y la marca como hecha en su agenda. En
+          tu reserva puedes ver si todavía te la debe o si ya la hizo.
+        </p>
+      </InfoSection>
+      <InfoSection title="Cambiar la hora en vez de cancelar">
+        <InfoList>
+          <li>Puedes hacerlo tú hasta 24 horas antes. Después, habla con el negocio.</li>
+          <li>Tu anticipo pasa a la nueva hora.</li>
+          <li>
+            Solo puedes pasar a una cancha del mismo tipo, y a una hora que no valga menos de lo que
+            ya pagaste.
+          </li>
+          <li>Si la nueva hora vale más, pagas la diferencia al llegar.</li>
+        </InfoList>
+      </InfoSection>
+    </InfoPage>
+  );
+}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Bricolage_Grotesque, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { SessionNav } from "@/components/nav/session-nav";
+import { SiteFooter } from "@/components/nav/site-footer";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -37,6 +38,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <SessionNav />
         <main className="flex-1">{children}</main>
+        <SiteFooter />
         {/* Por debajo de los paneles (z-50): si no, el aviso tapa sus botones. */}
         <Toaster
           position="bottom-center"
