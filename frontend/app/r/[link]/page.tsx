@@ -21,6 +21,7 @@ import {
 } from '@/lib/format';
 import { getBookingByLink } from '@/lib/server/bookings';
 import { sendsWhatsApp } from '@/lib/server/channels';
+import { IS_TRIAL } from '@/lib/server/site';
 import type { OwnBooking } from '@/lib/types/api';
 import { CancelBooking } from './cancel-booking';
 import { CorrectPhone } from './correct-phone';
@@ -147,6 +148,9 @@ async function Ready({ booking }: { booking: OwnBooking }) {
           booking.depositCents > 0 &&
           `Hasta el ${formatMoment(booking.changeUntil)} puedes cambiarla, o cancelar y que te devuelvan el anticipo.`}
       </p>
+      {IS_TRIAL && booking.paidCents > 0 && (
+        <Note>El pago fue un ensayo: no se te cobró nada.</Note>
+      )}
       {phone && (
         <CorrectPhone link={booking.link} phone={formatPhone(phone)} sendsWhatsApp={whatsapp} />
       )}

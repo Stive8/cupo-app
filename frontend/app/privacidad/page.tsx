@@ -96,9 +96,21 @@ export default function PrivacyPage() {
 
       <InfoSection id="cookies" title="Cookies">
         <p>
-          Usamos una sola cookie, para mantener tu sesión abierta después de entrar. Dura 24 horas y
-          se borra si cierras sesión. No usamos cookies de publicidad ni de estadísticas. Si estás
-          publicando un negocio, tu navegador también guarda el borrador para que no lo pierdas.
+          Solo usamos cookies para que la página funcione. No hay de publicidad ni de estadísticas.
+        </p>
+        <InfoList>
+          <li>
+            Tu sesión, después de entrar. Dura 24 horas y se borra si cierras sesión.
+          </li>
+          <li>
+            Tu última reserva en este navegador, para mostrártela en la portada. Dura 6 meses. La
+            borras con “Quitar de aquí” o al cerrar sesión.
+          </li>
+          <li>Que ya cerraste la ayuda de la primera vez. Dura un año.</li>
+        </InfoList>
+        <p>
+          Si estás publicando un negocio, tu navegador también guarda el borrador para que no lo
+          pierdas.
         </p>
       </InfoSection>
 

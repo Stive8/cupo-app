@@ -81,6 +81,8 @@ backend/src/
 - Dentro de una transacción, toda consulta usa su `manager`: pedir otra conexión ahí bloquea la app con muchas reservas a la vez
 - En canchas, y en barberías con anticipo, el cliente cambia la hora hasta 24h antes; en canchas, solo entre canchas iguales, y nunca a una que valga menos de lo que ya pagó
 - "Mis reservas" se abre con el celular y un código de 6 dígitos (10 minutos, 5 intentos, un solo uso). Solo un celular verificado así muestra sus reservas. Sin Twilio y en modo de pruebas, el código sale en pantalla
+- La portada recuerda la última reserva hecha en ese navegador (`lib/server/last-booking.ts`): guarda el enlace privado en una cookie que el código de la página no puede leer, y se borra con "Quitar de aquí" o al cerrar sesión
+- Las ayudas de la primera vez (`components/guide.tsx`) son de tres pasos, se cierran y no vuelven. La del negocio se va sola con la primera reserva
 - Con correo y contraseña solo se registran los negocios
 - Contraseña olvidada (`/recuperar`): código de 6 dígitos al correo, con los mismos límites que el del celular. Sin correo configurado y en modo de pruebas, sale en pantalla: quien sepa el correo de un negocio puede entrar, así que hay que conectar el correo antes de abrir a desconocidos. Cambiarla cierra las sesiones abiertas
 - Al cancelar una reserva pagada, el pago pasa a 'refund_pending' hasta que el dueño marca la devolución

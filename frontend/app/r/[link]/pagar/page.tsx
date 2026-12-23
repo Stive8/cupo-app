@@ -35,13 +35,17 @@ export default async function PayPage({ params }: { params: Promise<{ link: stri
       <p>Tienes hasta las {formatTime(booking.expiresAt!)} para pagar y no perder la hora.</p>
       {payment.simulated ? (
         <>
-          <Note>Modo de pruebas: elige el resultado del pago. No se cobra nada.</Note>
+          <Note>
+            <strong className="block">Esto es un ensayo: no se cobra nada.</strong>
+            Cuando Cupo abra, aquí pagarás el anticipo de verdad. Por ahora no te pedimos tarjeta ni
+            cuenta: tú decides cómo sale el pago para ver qué pasa.
+          </Note>
           <form action={simulatePayment.bind(null, link, 'approved')} className="flex flex-col">
-            <Action type="submit">Pago aprobado</Action>
+            <Action type="submit">Hacer como si pagara</Action>
           </form>
           <form action={simulatePayment.bind(null, link, 'rejected')} className="flex flex-col">
             <Action type="submit" variant="secondary">
-              Pago rechazado
+              Hacer como si el banco lo rechazara
             </Action>
           </form>
         </>

@@ -15,6 +15,16 @@ export function bookingTitle(booking: OwnBooking): string {
   }
 }
 
+/**
+ * Si todavía viene. Mira la hora además del estado: con el backend dormido, una
+ * reserva que ya pasó o venció puede seguir sin cerrarse.
+ */
+export function isUpcoming({ status, endTime, expiresAt }: OwnBooking): boolean {
+  const now = Date.now();
+  if (status === 'pending') return !!expiresAt && Date.parse(expiresAt) > now;
+  return status === 'confirmed' && Date.parse(endTime) > now;
+}
+
 /** Por qué se canceló y qué pasó con la plata. */
 export function cancelledNote(booking: OwnBooking): string {
   const { refundCents, refundedCents, paidCents } = booking;

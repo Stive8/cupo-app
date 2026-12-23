@@ -16,8 +16,9 @@ import {
 import { apiFetch, ApiError } from '@/lib/server/api';
 import { listCourts } from '@/lib/server/businesses';
 import { sendsWhatsApp } from '@/lib/server/channels';
-import { heldAt } from '@/lib/server/held-booking';
+import { heldAt } from '@/lib/server/last-booking';
 import { getSession } from '@/lib/server/session';
+import { IS_TRIAL } from '@/lib/server/site';
 import {
   appointmentsOf,
   depositOf,
@@ -213,6 +214,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           policy={policy}
           known={known}
           sendsWhatsApp={whatsapp}
+          isTrial={IS_TRIAL}
         >
           <h1 className="letrero-1">Revisa y reserva</h1>
           <div className="my-6 flex items-start justify-between gap-3 rounded-[14px] bg-cupo p-4">

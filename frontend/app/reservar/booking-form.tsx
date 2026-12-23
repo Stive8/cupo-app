@@ -4,7 +4,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { sendCode } from '@/app/entrar/actions';
 import { CodeForm } from '@/components/booking/code-form';
 import { PhoneField } from '@/components/booking/phone-field';
-import { Action, ErrorText, TextField } from '@/components/kit';
+import { Action, ErrorText, Note, TextField } from '@/components/kit';
 import { AcceptTerms } from '@/components/nav/accept-terms';
 import { useSubmit } from '@/components/panel/use-submit';
 import { formatCents, formatPhone, isPhone } from '@/lib/format';
@@ -18,6 +18,7 @@ export function BookingForm({
   policy,
   known,
   sendsWhatsApp,
+  isTrial,
   children,
 }: {
   choice: Pick<NewBooking, 'serviceIds' | 'staffMemberId' | 'startTime' | 'turns'>;
@@ -28,6 +29,8 @@ export function BookingForm({
   /** Los datos de su última reserva, si entró con su celular. */
   known: { name: string; phone: string };
   sendsWhatsApp: boolean;
+  /** Cupo está en pruebas: el pago es un ensayo. */
+  isTrial: boolean;
   /** Lo que se está reservando, encima de los datos. */
   children: ReactNode;
 }) {
@@ -124,6 +127,9 @@ export function BookingForm({
           )}
           <p className="mt-1.5 text-[15px] text-muted-foreground">{policy}</p>
         </div>
+        {isTrial && depositCents > 0 && (
+          <Note>Cupo está en pruebas: el pago es un ensayo y no se te cobra nada.</Note>
+        )}
         <AcceptTerms when="Al reservar" />
         <ErrorText>{error}</ErrorText>
         <Action type="submit" disabled={pending}>

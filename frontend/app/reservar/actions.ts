@@ -3,7 +3,7 @@
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { publicRequest } from '@/lib/server/action';
-import { rememberHeld } from '@/lib/server/held-booking';
+import { rememberBooking } from '@/lib/server/last-booking';
 import type { BookingStatus } from '@/lib/types/api';
 
 export interface NewBooking {
@@ -29,9 +29,8 @@ export async function createBooking(booking: NewBooking) {
   );
   if (result.ok) {
     const { link, status } = result.data;
-    if (status === 'confirmed') redirect(`/r/${link}`);
-    await rememberHeld(link);
-    redirect(`/r/${link}/pagar`);
+    await rememberBooking(link);
+    redirect(status === 'confirmed' ? `/r/${link}` : `/r/${link}/pagar`);
   }
   // Pudo cambiar el precio u ocuparse la hora: que la pantalla lo muestre.
   refresh();
