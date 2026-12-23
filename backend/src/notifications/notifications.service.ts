@@ -13,7 +13,13 @@ import { Resend } from 'resend';
 import { Twilio } from 'twilio';
 import { APP_TIME_ZONE } from '../common/constants';
 import { bookingLink } from '../bookings/booking-link';
-import { Booking, BookingStatus } from '../bookings/entities/booking.entity';
+import {
+  Booking,
+  BookingStatus,
+  CancellationReason,
+} from '../bookings/entities/booking.entity';
+import { formatCents } from '../common/money';
+import { Payment, PaymentStatus } from '../payments/entities/payment.entity';
 import { User } from '../users/entities/user.entity';
 import {
   Notification,
@@ -280,7 +286,11 @@ export class NotificationsService {
       const isReminder =
         notification.type === NotificationType.REMINDER_24H ||
         notification.type === NotificationType.REMINDER_1H;
-      if (isReminder && booking.status !== BookingStatus.CONFIRMED) {
+      // Si el servidor estuvo apagado, un recordatorio puede salir tarde.
+      const isUseless =
+        booking.status !== BookingStatus.CONFIRMED ||
+        booking.startTime <= new Date();
+      if (isReminder && isUseless) {
         notification.status = NotificationStatus.CANCELLED;
         await this.notificationsRepository.save(notification);
         return;
@@ -288,7 +298,17 @@ export class NotificationsService {
 
       const forOwner = recipient?.id === booking.business.ownerId;
       const phone = recipient ? recipient.phone : booking.customerPhone;
-      const message = this.buildMessage(notification.type, booking, forOwner);
+      const refundCents =
+        (await this.bookingsRepository.manager.sum(Payment, 'amountCents', {
+          bookingId: booking.id,
+          status: PaymentStatus.REFUND_PENDING,
+        })) ?? 0;
+      const message = this.buildMessage(
+        notification.type,
+        booking,
+        forOwner,
+        refundCents,
+      );
 
       if (notification.channel === NotificationChannel.WHATSAPP) {
         if (!phone) {
@@ -361,6 +381,7 @@ export class NotificationsService {
     type: NotificationType,
     booking: Booking,
     forOwner: boolean,
+    refundCents: number,
   ): string {
     const businessName = booking.business.name;
     const serviceName = booking.service.name;
@@ -387,15 +408,38 @@ export class NotificationsService {
         }
         return `Tu reserva de "${serviceName}" en ${businessName} para el ${startTime} fue confirmada.${link}`;
       case NotificationType.REMINDER_24H:
-        return `Recordatorio: tu reserva de "${serviceName}" en ${businessName} es en 24 horas (${startTime}).${link}`;
+        return `Recordatorio: tu reserva de "${serviceName}" en ${businessName} es el ${startTime}.${link}`;
       case NotificationType.REMINDER_1H:
-        return `Recordatorio: tu reserva de "${serviceName}" en ${businessName} es en 1 hora (${startTime}).${link}`;
+        return `Recordatorio: tu reserva de "${serviceName}" en ${businessName} es el ${startTime}.${link}`;
       case NotificationType.CANCELLATION:
-        return `${forOwner ? 'Una' : 'Tu'} reserva de "${serviceName}" en ${businessName} para el ${startTime} fue cancelada.`;
+        return [
+          `${forOwner ? 'La' : 'Tu'} reserva de "${serviceName}" en ${businessName} para el ${startTime} fue cancelada${this.whyCancelled(booking)}.`,
+          refundCents > 0 &&
+            (forOwner
+              ? `Debes devolverle ${formatCents(refundCents)} a ${contact}.`
+              : `El negocio te debe devolver ${formatCents(refundCents)}.`),
+        ]
+          .filter(Boolean)
+          .join(' ');
       case NotificationType.RESCHEDULED:
         return forOwner
           ? `Cambió una reserva en ${businessName}: ahora es en "${serviceName}" el ${startTime}. Cliente: ${contact}.`
           : `Tu reserva en ${businessName} cambió: ahora es en "${serviceName}" el ${startTime}.${link}`;
+    }
+  }
+
+  private whyCancelled({ cancellationReason }: Booking): string {
+    switch (cancellationReason) {
+      case CancellationReason.EXPIRED:
+        return ' porque el pago no llegó a tiempo';
+      case CancellationReason.PAYMENT_REJECTED:
+        return ' porque el pago fue rechazado';
+      case CancellationReason.CUSTOMER:
+        return ' por quien reservó';
+      case CancellationReason.BUSINESS:
+        return ' por el negocio';
+      default:
+        return '';
     }
   }
 

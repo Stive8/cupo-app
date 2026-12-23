@@ -49,6 +49,10 @@ export class Business {
   @Column()
   address: string;
 
+  /** Celular al que escribe quien reservó. Es público. */
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  phone: string | null;
+
   @Column()
   city: string;
 

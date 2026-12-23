@@ -37,11 +37,11 @@ export class ClosureDto {
   @IsUUID()
   serviceId?: string;
 
-  @IsDateString()
+  @IsDateString({ strict: true }, { message: 'La hora no es válida' })
   @Matches(HAS_OFFSET, { message: OFFSET_MESSAGE })
   startTime: string;
 
-  @IsDateString()
+  @IsDateString({ strict: true }, { message: 'La hora no es válida' })
   @Matches(HAS_OFFSET, { message: OFFSET_MESSAGE })
   endTime: string;
 }

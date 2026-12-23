@@ -100,7 +100,10 @@ describe('Booking logic (e2e)', () => {
     return res.body.data as { reference: string; amountCents: number };
   };
   const cancel = ({ link }: TestBooking, refundCents = 0) =>
-    api('post', `/bookings/link/${link}/cancel`).send({ refundCents });
+    api('post', `/bookings/link/${link}/cancel`).send({
+      refundCents,
+      keptCents: 0,
+    });
   const sendWebhook = (
     payment: { reference: string; amountCents: number },
     status: 'APPROVED' | 'DECLINED' | 'VOIDED',

@@ -73,7 +73,7 @@ describe('Bookings (e2e)', () => {
 
     const cancelRes = await request(app.getHttpServer())
       .post(`/bookings/link/${booking.body.data.link}/cancel`)
-      .send({ refundCents: 0 })
+      .send({ refundCents: 0, keptCents: 0 })
       .expect(201);
     expect(cancelRes.body.data.status).toBe('cancelled');
 

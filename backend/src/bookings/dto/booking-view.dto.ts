@@ -15,10 +15,16 @@ export interface BookingView {
   depositCents: number;
   /** Lo que ya entró, por la app o cobrado en el sitio. */
   paidCents: number;
+  /** De lo que ya entró, lo que pagó por la app: el anticipo. */
+  appPaidCents: number;
   /** Lo que falta por cobrar; cero si no se va a cobrar. */
   balanceCents: number;
+  /** Lo que pagó de más, si el negocio la pasó a una hora más barata. */
+  creditCents: number;
   /** Lo que el negocio debe devolver. */
   refundCents: number;
+  /** Lo que el negocio ya devolvió. */
+  refundedCents: number;
   notes: string | null;
   createdAt: Date;
   cancelledAt: Date | null;
@@ -32,6 +38,8 @@ export interface BookingView {
   businessName: string;
   businessCity: string;
   businessAddress: string;
+  /** Para que quien reservó le escriba al negocio; null si no lo ha puesto. */
+  businessPhone: string | null;
   paymentStatus: PaymentStatus | null;
   customer: { fullName: string; email: string | null; phone: string | null };
 }
@@ -46,6 +54,8 @@ export interface OwnBookingView extends BookingView {
   canCancel: boolean;
   /** Lo que le devuelven si cancela ahora. */
   cancelRefundCents: number;
+  /** El anticipo que pierde si cancela ahora. */
+  cancelKeptCents: number;
 }
 
 /** Lo que le falta por hacer al negocio. */

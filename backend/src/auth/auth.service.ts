@@ -5,12 +5,15 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
+import { EntityManager } from 'typeorm';
 import { User, UserRole } from '../users/entities/user.entity';
-import { UsersService } from '../users/users.service';
+import { EMAIL_TAKEN, UsersService } from '../users/users.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 
 const PASSWORD_SALT_ROUNDS = 10;
+const WRONG_LOGIN =
+  'El correo o la contraseña no son correctos. Revísalos y prueba otra vez';
 
 @Injectable()
 export class AuthService {
@@ -19,29 +22,32 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
-  async register(dto: RegisterDto) {
-    const existing = await this.usersService.findByEmail(dto.email);
+  async register(dto: RegisterDto, manager?: EntityManager) {
+    const existing = await this.usersService.findByEmail(dto.email, manager);
     if (existing) {
-      throw new ConflictException('El email ya está registrado');
+      throw new ConflictException(EMAIL_TAKEN);
     }
 
     const passwordHash = await bcrypt.hash(dto.password, PASSWORD_SALT_ROUNDS);
-    const user = await this.usersService.create({
-      email: dto.email,
-      passwordHash,
-      fullName: dto.fullName,
-      phone: dto.phone ?? null,
-      role: dto.role,
-    });
+    const user = await this.usersService.create(
+      {
+        email: dto.email,
+        passwordHash,
+        fullName: dto.fullName,
+        phone: dto.phone ?? null,
+        role: dto.role,
+      },
+      manager,
+    );
 
     return this.buildAuthResponse(user);
   }
 
-  async login(dto: LoginDto) {
-    const user = await this.usersService.findByEmail(dto.email);
+  async login(dto: LoginDto, manager?: EntityManager) {
+    const user = await this.usersService.findByEmail(dto.email, manager);
     // Quien entra con su celular no tiene contraseña.
     if (!user?.passwordHash) {
-      throw new UnauthorizedException('Credenciales inválidas');
+      throw new UnauthorizedException(WRONG_LOGIN);
     }
 
     const passwordMatches = await bcrypt.compare(
@@ -49,7 +55,7 @@ export class AuthService {
       user.passwordHash,
     );
     if (!passwordMatches) {
-      throw new UnauthorizedException('Credenciales inválidas');
+      throw new UnauthorizedException(WRONG_LOGIN);
     }
 
     return this.buildAuthResponse(user);
@@ -59,17 +65,20 @@ export class AuthService {
    * Cuenta de un encargado invitado. Si ya es encargado de otro negocio, entra
    * con su contraseña de siempre.
    */
-  async registerOrLoginStaff(dto: LoginDto & { fullName: string }) {
-    const existing = await this.usersService.findByEmail(dto.email);
+  async registerOrLoginStaff(
+    dto: LoginDto & { fullName: string },
+    manager: EntityManager,
+  ) {
+    const existing = await this.usersService.findByEmail(dto.email, manager);
     if (!existing) {
-      return this.register({ ...dto, role: UserRole.BUSINESS_STAFF });
+      return this.register({ ...dto, role: UserRole.BUSINESS_STAFF }, manager);
     }
     if (existing.role !== UserRole.BUSINESS_STAFF) {
       throw new ConflictException(
         'Ese correo ya tiene otra cuenta en Cupo. Usa uno distinto',
       );
     }
-    return this.login(dto);
+    return this.login(dto, manager);
   }
 
   buildAuthResponse({ id, role, email, fullName }: User) {

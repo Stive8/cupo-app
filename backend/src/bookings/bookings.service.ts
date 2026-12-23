@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  OnApplicationBootstrap,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -13,9 +14,11 @@ import {
   EntityManager,
   FindOptionsWhere,
   In,
+  IsNull,
   LessThan,
   LessThanOrEqual,
   MoreThan,
+  Not,
   Repository,
 } from 'typeorm';
 import { AvailabilityService } from '../agenda/availability.service';
@@ -31,8 +34,19 @@ import {
   BusinessStatus,
 } from '../businesses/entities/business.entity';
 import { lockPhone } from '../common/lock-phone';
-import { addDays, atMinute, dayOf, MINUTE_MS } from '../common/time';
-import { Payment, PaymentStatus } from '../payments/entities/payment.entity';
+import {
+  addDays,
+  atMinute,
+  dayOf,
+  lastBookableDay,
+  MINUTE_MS,
+} from '../common/time';
+import { formatCents } from '../common/money';
+import {
+  Payment,
+  PaymentProvider,
+  PaymentStatus,
+} from '../payments/entities/payment.entity';
 import { Service } from '../services/entities/service.entity';
 import { User } from '../users/entities/user.entity';
 import { BusinessesService } from '../businesses/businesses.service';
@@ -66,13 +80,11 @@ const HOLD_MS = PENDING_HOLD_MINUTES * MINUTE_MS;
 const COLLECT_REMINDER_DAYS = 7;
 const PLAYED_OR_BOOKED = [BookingStatus.CONFIRMED, BookingStatus.COMPLETED];
 
-const lastBookableDay = () => addDays(dayOf(new Date()), MAX_ADVANCE_DAYS);
-
 const isSameKind = (a: Service, b: Service) =>
   a.kind === b.kind && a.durationMinutes === b.durationMinutes;
 
 @Injectable()
-export class BookingsService {
+export class BookingsService implements OnApplicationBootstrap {
   private readonly logger = new Logger(BookingsService.name);
 
   constructor(
@@ -116,7 +128,6 @@ export class BookingsService {
         serviceIds,
         dto,
       );
-      this.assertFuture(range.startTime);
 
       const booking = await this.availability.saveBooking(
         manager,
@@ -143,7 +154,7 @@ export class BookingsService {
   private async claimAny(
     manager: EntityManager,
     serviceIds: string[],
-    dto: { startTime: string; turns?: number },
+    dto: { startTime: string; turns?: number; totalCents?: number },
   ) {
     const { businessId } =
       (await manager.findOne(Service, {
@@ -166,6 +177,15 @@ export class BookingsService {
           throw new BadRequestException('Elige canchas de un mismo negocio');
         }
         const range = await this.claimRange(manager, business, service, dto);
+        this.assertFuture(range.startTime);
+        if (
+          dto.totalCents !== undefined &&
+          dto.totalCents !== range.totalCents
+        ) {
+          throw new ConflictException(
+            `El precio de esta hora cambió: ahora vale ${formatCents(range.totalCents)}. Revísalo y confirma otra vez`,
+          );
+        }
         return { business, service, range };
       } catch (error) {
         // Ocupada, o la quitaron mientras tanto: se prueba con la siguiente.
@@ -296,6 +316,7 @@ export class BookingsService {
       const business = await this.businessesService.findOneManaged(
         booking.businessId,
         userId,
+        manager,
       );
       await this.moveLocked(manager, booking, business, dto);
       return booking;
@@ -346,7 +367,11 @@ export class BookingsService {
   ): Promise<Booking> {
     return this.dataSource.transaction(async (manager) => {
       const booking = await this.lockBooking(manager, id);
-      await this.businessesService.findOneManaged(booking.businessId, userId);
+      await this.businessesService.findOneManaged(
+        booking.businessId,
+        userId,
+        manager,
+      );
       if (
         !PLAYED_OR_BOOKED.includes(booking.status) ||
         booking.startTime > new Date()
@@ -384,21 +409,26 @@ export class BookingsService {
 
   async findOneByLink(link: string): Promise<OwnBookingView> {
     const { id } = await this.findByLink(link);
+    // Si ya venció, que no le siga pidiendo pagar mientras pasa el mantenimiento.
+    await this.expirePending([{ id }]);
     const [view] = await this.findViews({ id });
     return this.asOwn(view);
   }
 
   /** Reserva a la que lleva un enlace privado. */
-  private async findByLink(link: string): Promise<Booking> {
+  private async findByLink(
+    link: string,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<Booking> {
     const id = bookingIdOf(link);
     return this.checkLink(
       link,
-      id ? await this.bookingsRepository.findOne({ where: { id } }) : null,
+      id ? await manager.findOne(Booking, { where: { id } }) : null,
     );
   }
 
   async lockByLink(manager: EntityManager, link: string): Promise<Booking> {
-    const { id } = await this.findByLink(link);
+    const { id } = await this.findByLink(link, manager);
     // El celular pudo corregirse mientras esperaba el bloqueo.
     return this.checkLink(link, await this.lockBooking(manager, id));
   }
@@ -428,6 +458,7 @@ export class BookingsService {
     const changeUntil = this.changeUntil(view);
     const inTime = changeUntil > new Date();
     const isConfirmed = view.status === BookingStatus.CONFIRMED;
+    const cancelKeptCents = isConfirmed && !inTime ? view.appPaidCents : 0;
     return {
       ...view,
       link: this.linkOf({ id: view.id, customerPhone }),
@@ -436,7 +467,8 @@ export class BookingsService {
       canCancel:
         view.status === BookingStatus.PENDING ||
         (isConfirmed && view.startTime > new Date()),
-      cancelRefundCents: isConfirmed && inTime ? view.paidCents : 0,
+      cancelRefundCents: isConfirmed ? view.paidCents - cancelKeptCents : 0,
+      cancelKeptCents,
     };
   }
 
@@ -529,11 +561,12 @@ export class BookingsService {
 
   /**
    * Quien reservó cancela hasta que empiece. Con menos de 24 h el negocio se
-   * queda con el anticipo; antes, se lo devuelve.
+   * queda con el anticipo; antes, se lo devuelve. Lo que haya pagado en el sitio
+   * vuelve siempre: la regla solo habla del anticipo.
    */
   cancelByLink(
     link: string,
-    { refundCents }: CancelBookingDto,
+    { refundCents, keptCents }: CancelBookingDto,
   ): Promise<Booking> {
     return this.dataSource.transaction(async (manager) => {
       const booking = await this.lockByLink(manager, link);
@@ -542,9 +575,13 @@ export class BookingsService {
       if (isConfirmed && booking.startTime <= new Date()) {
         throw new ConflictException('Esta reserva ya empezó');
       }
-      const refunds = isConfirmed && this.changeUntil(booking) > new Date();
-      const owed = refunds ? await this.paidCents(manager, booking) : 0;
-      if (owed !== refundCents) {
+      const inTime = this.changeUntil(booking) > new Date();
+      const paid = await this.paidCents(manager, booking);
+      const kept = inTime
+        ? 0
+        : await this.paidCents(manager, booking, PaymentProvider.WOMPI);
+      // Pudo pagar, o pasar el límite de 24 h, mientras miraba la pantalla.
+      if (kept !== keptCents || paid - kept !== refundCents) {
         throw new ConflictException(
           'Cambió lo que te devuelven si cancelas. Revísalo y confirma otra vez',
         );
@@ -554,7 +591,7 @@ export class BookingsService {
         manager,
         booking,
         CancellationReason.CUSTOMER,
-        refunds,
+        inTime,
       );
       await this.notifyOwner(manager, booking, NotificationType.CANCELLATION);
       return booking;
@@ -605,7 +642,7 @@ export class BookingsService {
         );
       }
       const [business, current, paidCents] = [
-        await this.businessesService.findOnePublic(booking.businessId),
+        await this.businessesService.findOnePublic(booking.businessId, manager),
         await this.findService(manager, booking),
         await this.paidCents(manager, booking),
       ];
@@ -655,10 +692,12 @@ export class BookingsService {
   private async paidCents(
     manager: EntityManager,
     booking: Booking,
+    provider?: PaymentProvider,
   ): Promise<number> {
     const paid = await manager.sum(Payment, 'amountCents', {
       bookingId: booking.id,
       status: PaymentStatus.APPROVED,
+      ...(provider && { provider }),
     });
     return paid ?? 0;
   }
@@ -698,7 +737,11 @@ export class BookingsService {
   cancelByBusiness(id: string, userId: string): Promise<Booking> {
     return this.dataSource.transaction(async (manager) => {
       const booking = await this.lockBooking(manager, id);
-      await this.businessesService.findOneManaged(booking.businessId, userId);
+      await this.businessesService.findOneManaged(
+        booking.businessId,
+        userId,
+        manager,
+      );
       this.assertCancellable(booking);
       if (!booking.byBusiness && booking.startTime <= new Date()) {
         throw new BadRequestException(
@@ -719,26 +762,30 @@ export class BookingsService {
   }
 
   /**
-   * Cancela una reserva ya bloqueada: suelta la hora, anula avisos y, salvo que
-   * el negocio se quede con el anticipo, marca la devolución.
+   * Cancela una reserva ya bloqueada: suelta la hora, anula avisos y marca la
+   * devolución de lo pagado, sin el anticipo si el negocio se queda con él.
    */
   async cancelLocked(
     manager: EntityManager,
     booking: Booking,
     reason: CancellationReason,
-    refunds = true,
+    refundsDeposit = true,
   ): Promise<void> {
     booking.status = BookingStatus.CANCELLED;
     booking.cancelledAt = new Date();
     booking.cancellationReason = reason;
     await manager.save(booking);
-    if (refunds) {
-      await manager.update(
-        Payment,
-        { bookingId: booking.id, status: PaymentStatus.APPROVED },
-        { status: PaymentStatus.REFUND_PENDING },
-      );
-    }
+    await manager.update(
+      Payment,
+      {
+        bookingId: booking.id,
+        status: PaymentStatus.APPROVED,
+        // Un cobro borrado por error no se devuelve.
+        deletedAt: IsNull(),
+        ...(!refundsDeposit && { provider: Not(PaymentProvider.WOMPI) }),
+      },
+      { status: PaymentStatus.REFUND_PENDING },
+    );
     await this.notificationsService.cancelPending(booking.id, manager);
   }
 
@@ -761,8 +808,13 @@ export class BookingsService {
       where: { id: booking.serviceId, isActive: true },
       lock: { mode: 'for_no_key_update' },
     });
+    // Si el negocio cerró o lo suspendieron, el pago tardío se devuelve.
+    const isOpen = await manager.exists(Business, {
+      where: { id: booking.businessId, status: BusinessStatus.ACTIVE },
+    });
     if (
       !service ||
+      !isOpen ||
       !(await this.availability.isFree(manager, service.id, booking))
     ) {
       return false;
@@ -785,6 +837,11 @@ export class BookingsService {
 
   isHoldExpired(booking: Booking): boolean {
     return booking.createdAt.getTime() + HOLD_MS <= Date.now();
+  }
+
+  /** Si el servidor estuvo apagado, se pone al día antes de atender. */
+  onApplicationBootstrap(): Promise<void> {
+    return this.runMaintenance();
   }
 
   @Cron(CronExpression.EVERY_MINUTE)
@@ -932,6 +989,13 @@ export class BookingsService {
           .filter((p) => p.status === status)
           .reduce((total, p) => total + p.amountCents, 0);
       const paidCents = sum(PaymentStatus.APPROVED);
+      const appPaidCents = own
+        .filter(
+          (p) =>
+            p.status === PaymentStatus.APPROVED &&
+            p.provider === PaymentProvider.WOMPI,
+        )
+        .reduce((total, p) => total + p.amountCents, 0);
       const refundCents = sum(PaymentStatus.REFUND_PENDING);
       const owes = PLAYED_OR_BOOKED.includes(b.status) && !b.noShowAt;
 
@@ -946,8 +1010,11 @@ export class BookingsService {
         totalCents: b.totalCents,
         depositCents: b.depositCents,
         paidCents,
+        appPaidCents,
         balanceCents: owes ? Math.max(0, b.totalCents - paidCents) : 0,
+        creditCents: owes ? Math.max(0, paidCents - b.totalCents) : 0,
         refundCents,
+        refundedCents: sum(PaymentStatus.REFUNDED),
         notes: b.notes,
         createdAt: b.createdAt,
         cancelledAt: b.cancelledAt,
@@ -963,6 +1030,7 @@ export class BookingsService {
         businessName: b.business.name,
         businessCity: b.business.city,
         businessAddress: b.business.address,
+        businessPhone: b.business.phone,
         paymentStatus: refundCents
           ? PaymentStatus.REFUND_PENDING
           : (own.at(-1)?.status ?? null),

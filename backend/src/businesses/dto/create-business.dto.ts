@@ -16,6 +16,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { IsMobile } from '../../common/decorators/is-mobile.decorator';
 import { OptionalNotNull } from '../../common/decorators/optional-not-null.decorator';
 import { Trim } from '../../common/transforms';
 import { CITIES } from '../../cities/cities';
@@ -28,7 +29,7 @@ const CITY_CODES = CITIES.map((city) => city.code);
 export class CreateBusinessDto {
   @Trim()
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Escribe el nombre del negocio' })
   @MaxLength(120)
   name: string;
 
@@ -40,9 +41,14 @@ export class CreateBusinessDto {
 
   @Trim()
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Escribe la dirección' })
   @MaxLength(200)
   address: string;
+
+  /** Celular al que escribe quien reservó, si necesita hablar con el negocio. */
+  @IsOptional()
+  @IsMobile()
+  phone?: string | null;
 
   /** Código DANE; el nombre de la ciudad sale de la lista. */
   @IsIn(CITY_CODES, { message: 'Elige tu ciudad de la lista' })
