@@ -5,7 +5,7 @@ import { BarberImage } from '@/components/barber-pole';
 import { CourtImage, CourtStrip } from '@/components/court-image';
 import { Chip, Note, Option, RoundButton, SelectField, TextField, Action } from '@/components/kit';
 import { PhoneField } from '@/components/booking/phone-field';
-import { COURT_KINDS, courtKind, nextCourtName } from '@/lib/courts';
+import { COURT_KINDS, courtKind, kindFrom, MAX_KIND_LENGTH, nextCourtName } from '@/lib/courts';
 import {
   formatCents,
   formatDuration,
@@ -193,6 +193,13 @@ export function CourtsStep({ draft, change }: StepProps) {
     change({ courts: [...draft.courts, court] });
   }
 
+  const kinds = [
+    ...new Set([
+      ...Object.keys(COURT_KINDS),
+      ...draft.courts.flatMap(({ kind }) => (kind ? [kind] : [])),
+    ]),
+  ];
+
   function removeLast(kind: string) {
     const last = draft.courts.findLast((court) => court.kind === kind);
     change({ courts: draft.courts.filter((court) => court !== last) });
@@ -204,7 +211,8 @@ export function CourtsStep({ draft, change }: StepProps) {
         Suma una por cada cancha física. Cada una tendrá su propia agenda.
       </Question>
       <div className="grid gap-3 sm:grid-cols-2">
-        {Object.entries(COURT_KINDS).map(([kind, { label }]) => {
+        {kinds.map((kind) => {
+          const { label } = courtKind(kind);
           const count = draft.courts.filter((court) => court.kind === kind).length;
           return (
             <div
@@ -235,7 +243,55 @@ export function CourtsStep({ draft, change }: StepProps) {
           );
         })}
       </div>
+      <OtherKind onAdd={add} />
     </>
+  );
+}
+
+/** Para la cancha que no está en la lista, con el nombre que le diga el negocio. */
+export function OtherKind({ onAdd }: { onAdd: (kind: string) => void }) {
+  const [text, setText] = useState('');
+  const [failed, setFailed] = useState(false);
+
+  function add() {
+    const kind = kindFrom(text);
+    setFailed(!kind);
+    if (!kind) return;
+    onAdd(kind);
+    setText('');
+  }
+
+  return (
+    <div>
+      <div className="flex items-end gap-2.5">
+        <div className="min-w-0 flex-1">
+          <TextField
+            label="¿Tienes de otro tipo?"
+            value={text}
+            onChange={({ target }) => {
+              setText(target.value);
+              setFailed(false);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return;
+              // Que no pase al siguiente paso ni guarde: solo la agrega.
+              event.preventDefault();
+              add();
+            }}
+            placeholder="Ej.: Fútbol 10 o Vóley playa"
+            maxLength={MAX_KIND_LENGTH}
+          />
+        </div>
+        <Action variant="secondary" disabled={!text.trim()} onClick={add}>
+          Agregar
+        </Action>
+      </div>
+      {failed && (
+        <p role="alert" className="mt-1.5 font-semibold text-destructive">
+          Escribe un nombre de al menos 2 letras, sin símbolos.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -750,72 +806,92 @@ export function PriceStep({ draft, change }: StepProps) {
   );
 }
 
-const DEPOSITS = [0, 20, 30, 50];
+const DEPOSITS = [20, 30, 50];
+const USUAL_DEPOSIT = 30;
 
 export function DepositStep({
   draft,
   change,
-  hidesAccount = false,
-}: StepProps & { hidesAccount?: boolean }) {
-  const isBarber = isBarbershop(draft);
-  const service = offeredServices(draft)[0];
-  const price = ((isBarber ? service?.price : draft.courts[0]?.price) ?? 0) * 100;
-  const options = [...new Set([...DEPOSITS, draft.depositPercentage])].sort((a, b) => a - b);
+  forStaff = null,
+}: StepProps & {
+  /** Al encargado no se le muestra la cuenta, solo si el dueño ya la puso. */
+  forStaff?: { hasAccount: boolean } | null;
+}) {
+  const isManual = draft.depositPercentage > 0;
+  const lacksAccount = forStaff !== null && !forStaff.hasAccount;
+  const row = 'gap-1';
 
   return (
     <>
       <Question title="¿Pides anticipo para apartar?">
-        El resto te lo pagan al llegar. Lo puedes cambiar cuando quieras.
+        Lo puedes cambiar cuando quieras.
       </Question>
       <div className="flex flex-col gap-3">
-        {options.map((percentage) => {
-          const deposit = Math.round((price * percentage) / 100);
-          return (
-            <Option
-              key={percentage}
-              selected={percentage === draft.depositPercentage}
-              onClick={() => change({ depositPercentage: percentage })}
-              className="flex-row items-center gap-5"
-            >
-              {percentage === 0 ? (
-                <span>
-                  <span className="block letrero-3">Sin anticipo</span>
-                  <span className="block text-muted-foreground">
-                    Confirma con un código en su celular y paga todo al llegar
-                  </span>
-                </span>
-              ) : (
-                <>
-                  <span className="w-18 letrero-1">{percentage}%</span>
-                  <span>
-                    <span className="block font-semibold">
-                      Paga {formatCents(deposit)} al reservar
-                    </span>
-                    <span className="block text-muted-foreground">
-                      y {formatCents(price - deposit)} al llegar
-                    </span>
-                  </span>
-                </>
-              )}
-            </Option>
-          );
-        })}
+        <Option
+          selected={!isManual}
+          onClick={() => change({ depositPercentage: 0 })}
+          className={row}
+        >
+          <span className="letrero-3">Sin anticipo</span>
+          <span className="text-muted-foreground">
+            Quien reserva confirma con un código en su celular y te paga todo al llegar.
+          </span>
+        </Option>
+        <Option
+          selected={isManual}
+          disabled={lacksAccount}
+          onClick={() => !isManual && change({ depositPercentage: USUAL_DEPOSIT })}
+          className={row}
+        >
+          <span className="letrero-3">Anticipo manual</span>
+          <span className="text-muted-foreground">
+            {lacksAccount
+              ? 'Primero el dueño debe decir a dónde se lo pagan.'
+              : 'Te pagan a tu Nequi o a tu llave, te mandan el comprobante por WhatsApp y tú confirmas si llegó.'}
+          </span>
+        </Option>
+        <Option disabled className={row}>
+          <span className="letrero-3">Cupo se encarga. Próximamente</span>
+          <span className="text-muted-foreground">
+            Pagan dentro de Cupo y la reserva se aprueba sola. No revisas nada ni escribes a nadie.
+          </span>
+        </Option>
       </div>
-      <p className="text-muted-foreground">
-        Ejemplo con{' '}
-        {isBarber ? `${service?.name.toLowerCase()}, que vale` : 'un partido de'}{' '}
-        {formatCents(price)}. Si pides anticipo y no lo paga en 15 minutos,{' '}
-        {isBarber ? 'la hora' : 'el turno'} vuelve a quedar libre.
-      </p>
-      {draft.depositPercentage > 0 && !hidesAccount && (
-        <DirectPaymentFields draft={draft} change={change} />
-      )}
-      {draft.depositPercentage > 0 && hidesAccount && (
+      {isManual && <DepositAmount draft={draft} change={change} />}
+      {isManual && !forStaff && <DirectPaymentFields draft={draft} change={change} />}
+    </>
+  );
+}
+
+function DepositAmount({ draft, change }: StepProps) {
+  const isBarber = isBarbershop(draft);
+  const service = offeredServices(draft)[0];
+  const price = ((isBarber ? service?.price : draft.courts[0]?.price) ?? 0) * 100;
+  const deposit = Math.round((price * draft.depositPercentage) / 100);
+  const options = [...new Set([...DEPOSITS, draft.depositPercentage])].sort((a, b) => a - b);
+
+  return (
+    <section className="flex flex-col gap-3 border-t pt-6">
+      <h2 className="letrero-2">¿Cuánto pides?</h2>
+      <div className="flex flex-wrap gap-2.5">
+        {options.map((percentage) => (
+          <Chip
+            key={percentage}
+            selected={percentage === draft.depositPercentage}
+            onClick={() => change({ depositPercentage: percentage })}
+          >
+            {percentage}%
+          </Chip>
+        ))}
+      </div>
+      {price > 0 && (
         <p className="text-muted-foreground">
-          El anticipo se pide solo si el dueño ya puso a dónde se lo pagan.
+          Por {isBarber ? `${service?.name.toLowerCase()} de` : 'un partido de'}{' '}
+          {formatCents(price)} pagan {formatCents(deposit)} al reservar y{' '}
+          {formatCents(price - deposit)} al llegar.
         </p>
       )}
-    </>
+    </section>
   );
 }
 
@@ -825,8 +901,8 @@ function DirectPaymentFields({ draft, change }: StepProps) {
       <div>
         <h2 className="letrero-2">¿A dónde te pagan el anticipo?</h2>
         <p className="mt-2 text-muted-foreground">
-          Llega directo a tu cuenta, sin pasar por Cupo. Quien reserva te avisa que pagó, y tú
-          confirmas si te llegó. Solo lo ve quien aparta una hora.
+          Escribe tu Nequi, tu llave Bre-B o los dos. Llega directo a tu cuenta, sin pasar por
+          Cupo, y solo lo ve quien aparta una hora.
         </p>
       </div>
       <TextField
@@ -850,8 +926,8 @@ function DirectPaymentFields({ draft, change }: StepProps) {
         spellCheck={false}
       />
       <p className="text-muted-foreground">
-        Con uno de los dos basta. Si dejas todo en blanco, no se pide anticipo: quien reserva
-        confirma con un código y te paga todo al llegar.
+        Guardamos la hora máximo 12 horas mientras confirmas. Si no te llegó, dilo en tu agenda y
+        queda libre de una vez.
       </p>
     </section>
   );
@@ -914,7 +990,7 @@ export function ReviewStep({
     ['Nombre y celular', `${draft.name}, ${draft.phone}`, 'nombre'],
     ['Ubicación', place, 'lugar'],
     ...offer,
-    ['Anticipo', describeDeposit(draft.depositPercentage, !!draft.payHolder), 'anticipo'],
+    ['Anticipo', describeDeposit(draft.depositPercentage, true), 'anticipo'],
   ];
 
   return (

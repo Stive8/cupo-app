@@ -1,19 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { Action, Note } from '@/components/kit';
+import { Action } from '@/components/kit';
 import { notify } from '@/components/panel/use-submit';
 import { formatCents, formatPhone } from '@/lib/format';
 import type { DirectPayment } from '@/lib/types/api';
-import { ReportPayment } from '../report-payment';
 
 /** A dónde pagarle al negocio, con cada dato listo para copiar. */
 export function DirectPay({
-  link,
   account: { holder, nequi, breb },
   amountCents,
 }: {
-  link: string;
   account: DirectPayment;
   amountCents: number;
 }) {
@@ -29,14 +26,9 @@ export function DirectPay({
         </div>
       </div>
       <p>
-        Haz el pago desde la app de tu banco o de Nequi, revisa el nombre antes de enviar y vuelve
-        aquí para avisarle al negocio. La plata le llega a él, no a Cupo.
+        Paga desde la app de tu banco o de Nequi y revisa el nombre antes de enviar. La plata le
+        llega al negocio, no a Cupo. Después mándale el comprobante.
       </p>
-      <Note>
-        Si se te cierra esta página, vuelve a Cupo: tu reserva sale en la portada con el botón “Ya
-        pagué”. Desde otro celular, entra a “Mis reservas”.
-      </Note>
-      <ReportPayment link={link} />
     </>
   );
 }

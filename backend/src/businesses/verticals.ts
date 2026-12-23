@@ -12,7 +12,7 @@ interface VerticalRules {
   hasStaff: boolean;
   /** Con el que nace si el negocio no elige. Cero: se reserva sin pagar nada. */
   defaultDepositPercentage: number;
-  /** Tipos de servicio que se pueden elegir. */
+  /** Tipos de servicio que se pueden elegir, como expresiones regulares. */
   kinds: string[];
 }
 
@@ -21,12 +21,13 @@ const RULES: Record<string, VerticalRules> = {
     hasStaff: false,
     defaultDepositPercentage: 30,
     kinds: [
-      'football_5',
-      'football_8',
-      'football_11',
+      // De cuántos jugadores por equipo lo diga el negocio.
+      'football_([2-9]|1[0-5])',
       'tennis',
       'padel',
       'basketball',
+      // Lo que no está en la lista, con el nombre que le ponga el negocio.
+      "custom:[\\p{L}\\d][\\p{L}\\d .'-]{1,21}",
     ],
   },
   [BusinessVertical.BARBERSHOP]: {
@@ -42,4 +43,9 @@ export const rulesOf = ({
   vertical: BusinessVertical;
 }): VerticalRules => RULES[vertical] ?? RULES[BusinessVertical.SPORTS_FIELD];
 
-export const ALL_KINDS = Object.values(RULES).flatMap(({ kinds }) => kinds);
+export const KIND_PATTERN = new RegExp(
+  `^(${Object.values(RULES)
+    .flatMap(({ kinds }) => kinds)
+    .join('|')})$`,
+  'u',
+);

@@ -210,12 +210,10 @@ export interface BookingView {
   notes: string | null;
   /** Hasta cuándo se guarda la hora sin pago; null si ya no aplica. */
   expiresAt: string | null;
-  /** Cuándo dijo que le pagó directo al negocio; null si no fue así. */
-  paymentReportedAt: string | null;
   /** El negocio debe responder si le llegó, aunque la hora ya se haya perdido. */
   awaitsAnswer: boolean;
   /** El anticipo se le paga al negocio, sin pasar por la app. */
-  hasDirectPayment: boolean;
+  isDirect: boolean;
   startTime: string;
   endTime: string;
   /** Jornada del negocio: la 1 a. m. puede ser del día anterior. */
@@ -300,8 +298,6 @@ export interface OwnBooking extends BookingView {
   changeUntil: string;
   canChange: boolean;
   canCancel: boolean;
-  /** Puede avisar que ya le pagó al negocio, aunque se le pasara el plazo. */
-  canReportPayment: boolean;
   /** Si lo comprobó con un código, el celular no se cambia. */
   canCorrectPhone: boolean;
   /** Lo que le devuelven si cancela ahora. */

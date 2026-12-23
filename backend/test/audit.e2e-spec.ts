@@ -73,7 +73,7 @@ describe('Audit (e2e)', () => {
     });
   const age = (id: string) =>
     db.query(
-      `UPDATE bookings SET created_at = now() - interval '16 minutes' WHERE id = $1`,
+      `UPDATE bookings SET expires_at = now() - interval '1 minute' WHERE id = $1`,
       [id],
     );
   const notificationsOf = (id: string): Promise<{ type: string }[]> =>

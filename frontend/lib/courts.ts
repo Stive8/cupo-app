@@ -9,22 +9,38 @@ export interface CourtKind {
   lines: string;
 }
 
-export const COURT_KINDS: Record<string, CourtKind> = {
-  football_5: {
-    label: 'Fútbol 5',
-    color: '#2A7A4E',
-    lines: `${BORDER}M60 8V72M70 40A10 10 0 1 1 50 40A10 10 0 1 1 70 40M8 24A16 16 0 0 1 8 56M112 24A16 16 0 0 0 112 56`,
-  },
-  football_8: {
-    label: 'Fútbol 8',
-    color: '#1D6240',
-    lines: `${BORDER}M60 8V72M70 40A10 10 0 1 1 50 40A10 10 0 1 1 70 40M8 22H24V58H8M112 22H96V58H112`,
-  },
-  football_11: {
-    label: 'Fútbol 11',
+/** Más jugadores, cancha más grande y de verde más oscuro. */
+function football(players: number): CourtKind {
+  const label = `Fútbol ${players}`;
+  if (players <= 7) {
+    return {
+      label,
+      color: '#2A7A4E',
+      lines: `${BORDER}M60 8V72M70 40A10 10 0 1 1 50 40A10 10 0 1 1 70 40M8 24A16 16 0 0 1 8 56M112 24A16 16 0 0 0 112 56`,
+    };
+  }
+  if (players <= 9) {
+    return {
+      label,
+      color: '#1D6240',
+      lines: `${BORDER}M60 8V72M70 40A10 10 0 1 1 50 40A10 10 0 1 1 70 40M8 22H24V58H8M112 22H96V58H112`,
+    };
+  }
+  return {
+    label,
     color: '#15492F',
     lines: `${BORDER}M60 8V72M69 40A9 9 0 1 1 51 40A9 9 0 1 1 69 40M8 22H24V58H8M112 22H96V58H112M8 32H14V48H8M112 32H106V48H112M24 34A8 8 0 0 1 24 46M96 34A8 8 0 0 0 96 46`,
-  },
+  };
+}
+
+/** Las que se ofrecen de una vez. El negocio puede escribir otra. */
+export const COURT_KINDS: Record<string, CourtKind> = {
+  football_5: football(5),
+  football_6: football(6),
+  football_7: football(7),
+  football_8: football(8),
+  football_9: football(9),
+  football_11: football(11),
   tennis: {
     label: 'Tenis',
     color: '#B0532A',
@@ -44,8 +60,32 @@ export const COURT_KINDS: Record<string, CourtKind> = {
 
 const UNKNOWN: CourtKind = { label: 'Cancha', color: '#1D6240', lines: `${BORDER}M60 8V72` };
 
+const CUSTOM = 'custom:';
+/** Lo que cabe del nombre que escribe el negocio. */
+export const MAX_KIND_LENGTH = 22;
+
 export function courtKind(kind: string | null): CourtKind {
-  return COURT_KINDS[kind ?? ''] ?? UNKNOWN;
+  if (!kind) return UNKNOWN;
+  if (kind.startsWith(CUSTOM)) return { ...UNKNOWN, label: kind.slice(CUSTOM.length) };
+  const players = Number(kind.match(/^football_(\d+)$/)?.[1]);
+  return COURT_KINDS[kind] ?? (players ? football(players) : UNKNOWN);
+}
+
+const plain = (text: string) =>
+  text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/**
+ * El tipo de cancha que escribió el negocio: "futbol 7" es el de la lista, y lo que
+ * no esté queda con su nombre. Null si no sirve como nombre.
+ */
+export function kindFrom(text: string): string | null {
+  const name = text.trim().replace(/\s+/g, ' ');
+  const known = Object.entries(COURT_KINDS).find(([, { label }]) => plain(label) === plain(name));
+  if (known) return known[0];
+  const players = Number(plain(name).match(/^futbol (?:de )?(\d{1,2})$/)?.[1]);
+  if (players >= 2 && players <= 15) return `football_${players}`;
+  if (name.length > MAX_KIND_LENGTH || !/^[\p{L}\d][\p{L}\d .'-]+$/u.test(name)) return null;
+  return `${CUSTOM}${name[0].toUpperCase()}${name.slice(1)}`;
 }
 
 /** Canchas iguales: a quien reserva le sirve cualquiera. */

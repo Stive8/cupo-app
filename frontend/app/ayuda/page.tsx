@@ -58,15 +58,15 @@ export default function HelpPage() {
             </Question>
           )}
           <Question title="Le pagué directo al negocio, ¿qué sigue?">
-            Toca “Ya pagué” antes de 15 minutos y guarda el comprobante. Tu hora queda guardada hasta
-            que el negocio confirme que le llegó. Si se te cerró la página, vuelve a Cupo en el
-            mismo celular: tu reserva sale en la portada con ese botón. Desde otro, entra a “Mis
-            reservas”. Si se te pasó el tiempo, avisa igual: si la hora sigue libre la recuperas, y si
-            no, el negocio debe devolverte.
+            Mándale el comprobante por WhatsApp, con el botón que sale al reservar. En cuanto el
+            negocio confirme que le llegó, tu reserva queda aprobada. Mientras tanto te guardamos la
+            hora, máximo 12 horas y nunca después de la hora de tu reserva. Si se te cerró la página,
+            tu reserva sale en la portada de Cupo en el mismo celular, o entra a “Mis reservas”.
           </Question>
           <Question title="¿Cuánto tiempo tengo para pagar?">
-            15 minutos. Si no pagas, la reserva vence y la hora queda libre para otra persona. Con
-            un mismo celular puedes tener hasta 3 reservas sin pagar.
+            Si le pagas directo al negocio, hazlo apenas reserves: él puede soltar la hora si no ve
+            el pago. Si pagas dentro de Cupo, tienes 15 minutos. Con un mismo celular puedes tener
+            hasta 3 reservas por pagar o por confirmar.
           </Question>
           <Question title="¿Cuánto tiempo puedo reservar, y con cuánta anticipación?">
             En canchas, de 1 a 3 turnos seguidos. En barberías, el tiempo que dura el servicio. En
@@ -136,11 +136,12 @@ export default function HelpPage() {
             anticipo, y nadie más puede reservarla.
           </Question>
           <Question title="¿Cómo me llega el anticipo?">
-            En Mi negocio, en Anticipo, escribe tu Nequi o tu llave Bre-B. Sin uno de los dos no se
-            pide anticipo. Quien reserva te paga directo y te avisa. Mira en tu cuenta si llegó y responde en la agenda: con “Sí me llegó”
-            la reserva queda confirmada, y con “No me llegó” se cancela. Mientras no respondas, la
-            hora sigue ocupada. Si te llegó y el cliente no avisó, abre su reserva y toca “Ya me llegó
-            el pago” antes de que venza.
+            En Mi negocio, en Anticipo, elige “Anticipo manual” y escribe tu Nequi o tu llave Bre-B.
+            Quien reserva te paga directo y te manda el comprobante por WhatsApp. Mira en tu cuenta
+            si llegó y responde en la agenda: con “Sí me llegó” la reserva queda aprobada, y con “No
+            me llegó” se cancela. Si no respondes en 12 horas, o antes de que empiece, la hora queda
+            libre. Si después ves que sí te llegó, respóndelo igual: la reserva se recupera si nadie
+            más tomó la hora, y si no, debes devolver el anticipo.
           </Question>
           <Question title="¿Otra persona puede manejar mi agenda?">
             Sí. En Mi negocio invitas a un encargado. Maneja la agenda, los clientes y los datos del

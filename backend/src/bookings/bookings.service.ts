@@ -43,6 +43,7 @@ import {
   MAX_ADVANCE_DAYS,
   MAX_PENDING_BOOKINGS,
   MAX_UNPAID_BOOKINGS,
+  DIRECT_HOLD_HOURS,
   PENDING_HOLD_MINUTES,
 } from '../common/constants';
 import {
@@ -106,7 +107,6 @@ import {
 
 const HOUR_MS = 60 * MINUTE_MS;
 const WEEK_MS = 7 * 24 * HOUR_MS;
-const HOLD_MS = PENDING_HOLD_MINUTES * MINUTE_MS;
 /** Un cobro olvidado deja de recordarse después de estos días. */
 const COLLECT_REMINDER_DAYS = 7;
 const SOURCES_DAYS = 30;
@@ -184,6 +184,12 @@ export class BookingsService implements OnApplicationBootstrap {
         await this.businessesService.findDeposit(business, manager),
       );
       const isFirm = depositCents === 0;
+      const isDirect =
+        !isFirm &&
+        (await this.businessesService.findDirectPayment(
+          business.id,
+          manager,
+        )) !== null;
       if (isFirm) {
         await this.assertFewUnpaid(manager, business.id, customerPhone);
         if (!dto.code) {
@@ -213,6 +219,7 @@ export class BookingsService implements OnApplicationBootstrap {
           staffMemberId: staffMember?.id ?? null,
           status: isFirm ? BookingStatus.CONFIRMED : BookingStatus.PENDING,
           depositCents,
+          expiresAt: isFirm ? null : this.holdUntil(range, isDirect),
           notes: dto.notes || null,
         }),
       );
@@ -222,6 +229,26 @@ export class BookingsService implements OnApplicationBootstrap {
         BookingEventType.CREATED,
         CUSTOMER,
       );
+      if (isDirect) {
+        // El negocio decide si le llegó: queda por responder desde ya.
+        await manager.save(
+          manager.create(Payment, {
+            bookingId: saved.id,
+            provider: PaymentProvider.DIRECT,
+            reference: randomUUID(),
+            providerReference: null,
+            amountCents: depositCents,
+            currency: service.currency,
+            status: PaymentStatus.PENDING,
+          }),
+        );
+        await this.notificationsService.notifyOwner(
+          business.ownerId,
+          saved,
+          NotificationType.PAYMENT_REPORTED,
+          manager,
+        );
+      }
       if (isFirm) {
         await this.notificationsService.scheduleBookingConfirmed(
           saved,
@@ -995,35 +1022,12 @@ export class BookingsService implements OnApplicationBootstrap {
       changeUntil,
       canChange: isConfirmed && inTime,
       canCancel:
-        (view.status === BookingStatus.PENDING && !view.paymentReportedAt) ||
+        view.status === BookingStatus.PENDING ||
         (isConfirmed && view.startTime > new Date()),
-      canReportPayment: view.hasDirectPayment && this.canReportPayment(view),
       canCorrectPhone: this.canCorrectPhone(view),
       cancelRefundCents: isConfirmed ? view.paidCents - cancelKeptCents : 0,
       cancelKeptCents,
     };
-  }
-
-  /**
-   * Pudo pagar a tiempo y avisar tarde, porque se le cerró la página. Si la hora
-   * ya no está libre, avisar sirve para que le devuelvan.
-   */
-  canReportPayment({
-    status,
-    cancellationReason,
-    paymentReportedAt,
-    endTime,
-  }: Pick<
-    Booking,
-    'status' | 'cancellationReason' | 'paymentReportedAt' | 'endTime'
-  >): boolean {
-    if (paymentReportedAt) return false;
-    return (
-      status === BookingStatus.PENDING ||
-      (status === BookingStatus.CANCELLED &&
-        cancellationReason === CancellationReason.EXPIRED &&
-        endTime > new Date())
-    );
   }
 
   /**
@@ -1190,11 +1194,6 @@ export class BookingsService implements OnApplicationBootstrap {
     return this.dataSource.transaction(async (manager) => {
       const booking = await this.lockByLink(manager, link);
       this.assertCancellable(booking);
-      if (this.isUnderReview(booking)) {
-        throw new ConflictException(
-          'El negocio está revisando tu pago. Escríbele si quieres cancelar',
-        );
-      }
       const isConfirmed = booking.status === BookingStatus.CONFIRMED;
       if (isConfirmed && booking.startTime <= new Date()) {
         throw new ConflictException('Esta reserva ya empezó');
@@ -1215,6 +1214,16 @@ export class BookingsService implements OnApplicationBootstrap {
         CancellationReason.CUSTOMER,
         CUSTOMER,
         inTime,
+      );
+      // La soltó sin pagar: el negocio ya no tiene nada que responder.
+      await manager.update(
+        Payment,
+        {
+          bookingId: booking.id,
+          provider: PaymentProvider.DIRECT,
+          status: PaymentStatus.PENDING,
+        },
+        { status: PaymentStatus.REJECTED },
       );
       await this.notifyOwner(manager, booking, NotificationType.CANCELLATION);
       return booking;
@@ -1390,7 +1399,7 @@ export class BookingsService implements OnApplicationBootstrap {
       );
       this.assertCancellable(booking);
       // Si la plata ya entró hay que devolverla, y eso solo lo sabe el negocio.
-      if (this.isUnderReview(booking)) {
+      if (await this.findUnanswered(manager, booking.id)) {
         throw new ConflictException(
           'Primero di si te llegó el pago de esta reserva',
         );
@@ -1510,17 +1519,34 @@ export class BookingsService implements OnApplicationBootstrap {
     return booking;
   }
 
-  /** Dijo que ya pagó y el negocio no ha respondido. */
-  isUnderReview(booking: Booking): boolean {
-    return (
-      booking.status === BookingStatus.PENDING &&
-      booking.paymentReportedAt !== null
-    );
+  /** El anticipo directo por el que el negocio no ha dicho si le llegó. */
+  findUnanswered(
+    manager: EntityManager,
+    bookingId: string,
+  ): Promise<Payment | null> {
+    return manager.findOne(Payment, {
+      where: {
+        bookingId,
+        provider: PaymentProvider.DIRECT,
+        status: PaymentStatus.PENDING,
+      },
+    });
   }
 
-  isHoldExpired(booking: Booking): boolean {
-    if (booking.paymentReportedAt) return false;
-    return booking.createdAt.getTime() + HOLD_MS <= Date.now();
+  isHoldExpired({ expiresAt }: Booking): boolean {
+    return expiresAt !== null && expiresAt.getTime() <= Date.now();
+  }
+
+  /**
+   * Lo pagado al negocio lo confirma una persona, así que se guarda más, pero
+   * nunca pasada la hora de empezar.
+   */
+  private holdUntil({ startTime }: Range, isDirect: boolean): Date {
+    const now = Date.now();
+    const short = now + PENDING_HOLD_MINUTES * MINUTE_MS;
+    if (!isDirect) return new Date(short);
+    const long = now + DIRECT_HOLD_HOURS * HOUR_MS;
+    return new Date(Math.min(long, Math.max(+startTime, short)));
   }
 
   /** Si el servidor estuvo apagado, se pone al día antes de atender. */
@@ -1541,16 +1567,17 @@ export class BookingsService implements OnApplicationBootstrap {
     }
   }
 
-  /** Cancela las reservas sin pagar cuyo plazo venció. */
+  /**
+   * Cancela las reservas sin pagar cuyo plazo venció. Si el anticipo era directo,
+   * pudo pagar y que el negocio no lo viera: la pregunta le queda pendiente.
+   */
   async expirePending(filters: FindOptionsWhere<Booking>[]): Promise<void> {
-    const createdAt = LessThanOrEqual(new Date(Date.now() - HOLD_MS));
     const overdue = await this.bookingsRepository.find({
       select: { id: true },
       where: filters.map((filter) => ({
         ...filter,
         status: BookingStatus.PENDING,
-        paymentReportedAt: IsNull(),
-        createdAt,
+        expiresAt: LessThanOrEqual(new Date()),
       })),
     });
 
@@ -1558,16 +1585,21 @@ export class BookingsService implements OnApplicationBootstrap {
       await this.dataSource.transaction(async (manager) => {
         const booking = await this.lockBooking(manager, id);
         // Pudo pagarse o cancelarse mientras esperaba el bloqueo.
-        if (
-          booking.status === BookingStatus.PENDING &&
-          !booking.paymentReportedAt
-        ) {
-          await this.cancelLocked(
-            manager,
+        if (booking.status !== BookingStatus.PENDING) return;
+        await this.cancelLocked(
+          manager,
+          booking,
+          CancellationReason.EXPIRED,
+          SYSTEM,
+        );
+        if (await this.findUnanswered(manager, id)) {
+          const type = NotificationType.CANCELLATION;
+          await this.notificationsService.notifyCustomer(
             booking,
-            CancellationReason.EXPIRED,
-            SYSTEM,
+            type,
+            manager,
           );
+          await this.notifyOwner(manager, booking, type);
         }
       });
     }
@@ -1675,9 +1707,6 @@ export class BookingsService implements OnApplicationBootstrap {
           order: { createdAt: 'ASC' },
         })
       : [];
-    const direct = await this.businessesService.findWithDirectPayment([
-      ...new Set(bookings.map((b) => b.businessId)),
-    ]);
     const paymentsOf = new Map<string, Payment[]>();
     for (const payment of payments) {
       const list = paymentsOf.get(payment.bookingId) ?? [];
@@ -1724,17 +1753,13 @@ export class BookingsService implements OnApplicationBootstrap {
         notes: b.notes,
         createdAt: b.createdAt,
         cancelledAt: b.cancelledAt,
-        expiresAt:
-          b.status === BookingStatus.PENDING && !b.paymentReportedAt
-            ? new Date(b.createdAt.getTime() + HOLD_MS)
-            : null,
-        paymentReportedAt: b.paymentReportedAt,
+        expiresAt: b.status === BookingStatus.PENDING ? b.expiresAt : null,
         awaitsAnswer: own.some(
           (p) =>
             p.provider === PaymentProvider.DIRECT &&
             p.status === PaymentStatus.PENDING,
         ),
-        hasDirectPayment: direct.has(b.businessId),
+        isDirect: own.some((p) => p.provider === PaymentProvider.DIRECT),
         startTime: b.startTime,
         endTime: b.endTime,
         day: workdayOf(b.business, b.startTime),

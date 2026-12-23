@@ -1,5 +1,10 @@
-/** Minutos que se guarda la hora mientras el cliente paga el depósito. */
+/** Minutos que se guarda la hora mientras el cliente paga el depósito por la app. */
 export const PENDING_HOLD_MINUTES = 15;
+/**
+ * Horas que se guarda cuando el anticipo se le paga al negocio: alcanza para que
+ * vea por la mañana lo que le pagaron de noche.
+ */
+export const DIRECT_HOLD_HOURS = 12;
 /** Horas mínimas antes del inicio para que el cliente cancele una reserva pagada. */
 export const CANCELLATION_WINDOW_HOURS = 24;
 /** Reservas sin pagar que un mismo cliente puede tener a la vez. */

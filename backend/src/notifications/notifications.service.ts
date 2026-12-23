@@ -18,7 +18,11 @@ import {
   CancellationReason,
 } from '../bookings/entities/booking.entity';
 import { formatCents } from '../common/money';
-import { Payment, PaymentStatus } from '../payments/entities/payment.entity';
+import {
+  Payment,
+  PaymentProvider,
+  PaymentStatus,
+} from '../payments/entities/payment.entity';
 import { User } from '../users/entities/user.entity';
 import { EmailService } from './email.service';
 import {
@@ -308,11 +312,15 @@ export class NotificationsService {
           bookingId: booking.id,
           status: PaymentStatus.REFUND_PENDING,
         })) ?? 0;
+      const isDirect = await this.bookingsRepository.manager.exists(Payment, {
+        where: { bookingId: booking.id, provider: PaymentProvider.DIRECT },
+      });
       const message = this.buildMessage(
         notification.type,
         booking,
         forOwner,
         refundCents,
+        isDirect,
       );
 
       if (notification.channel === NotificationChannel.WHATSAPP) {
@@ -372,7 +380,7 @@ export class NotificationsService {
           ? 'Una reserva cambió de hora'
           : 'Tu reserva cambió de hora';
       case NotificationType.PAYMENT_REPORTED:
-        return 'Confirma si te llegó un pago';
+        return 'Reservaron: revisa si te llega el anticipo';
     }
   }
 
@@ -381,6 +389,7 @@ export class NotificationsService {
     booking: Booking,
     forOwner: boolean,
     refundCents: number,
+    isDirect: boolean,
   ): string {
     const businessName = booking.business.name;
     const serviceName = booking.staffMember
@@ -414,11 +423,17 @@ export class NotificationsService {
         return `Recordatorio: tu reserva de "${serviceName}" en ${businessName} es el ${startTime}.${link}`;
       case NotificationType.CANCELLATION:
         return [
-          `${forOwner ? 'La' : 'Tu'} reserva de "${serviceName}" en ${businessName} para el ${startTime} fue cancelada${this.whyCancelled(booking)}.`,
+          `${forOwner ? 'La' : 'Tu'} reserva de "${serviceName}" en ${businessName} para el ${startTime} fue cancelada${this.whyCancelled(booking, isDirect)}.`,
           refundCents > 0 &&
             (forOwner
               ? `Debes devolverle ${formatCents(refundCents)} a ${contact}.`
               : `El negocio te debe devolver ${formatCents(refundCents)}.`),
+          isDirect &&
+            booking.cancellationReason === CancellationReason.EXPIRED &&
+            refundCents === 0 &&
+            (forOwner
+              ? 'Si sí te llegó, dilo en tu agenda: si la hora sigue libre, la reserva se recupera.'
+              : 'Si sí pagaste, mándale el comprobante al negocio.'),
         ]
           .filter(Boolean)
           .join(' ');
@@ -427,16 +442,18 @@ export class NotificationsService {
           ? `Cambió una reserva en ${businessName}: ahora es "${serviceName}" el ${startTime}. Cliente: ${contact}.`
           : `Tu reserva en ${businessName} cambió: ahora es "${serviceName}" el ${startTime}.${link}`;
       case NotificationType.PAYMENT_REPORTED:
-        return `${contact} dice que ya te pagó ${formatCents(booking.depositCents)} por "${serviceName}" en ${businessName}, el ${startTime}. Revisa tu cuenta y confirma en tu agenda si te llegó.`;
+        return `Nueva reserva de "${serviceName}" en ${businessName} para el ${startTime}. Cliente: ${contact}. Debe pagarte un anticipo de ${formatCents(booking.depositCents)}: cuando te llegue, confírmalo en tu agenda para que la reserva quede aprobada.`;
     }
   }
 
-  private whyCancelled(booking: Booking): string {
+  private whyCancelled(booking: Booking, isDirect: boolean): string {
     switch (booking.cancellationReason) {
       case CancellationReason.EXPIRED:
-        return ' porque el pago no llegó a tiempo';
+        return isDirect
+          ? ' porque el negocio no confirmó el pago a tiempo'
+          : ' porque el pago no llegó a tiempo';
       case CancellationReason.PAYMENT_REJECTED:
-        return booking.paymentReportedAt
+        return isDirect
           ? ' porque el negocio no encontró el pago'
           : ' porque el pago fue rechazado';
       case CancellationReason.CUSTOMER:

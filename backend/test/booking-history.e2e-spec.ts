@@ -179,7 +179,7 @@ describe('Booking history (e2e)', () => {
       turnIn(51),
     );
     await db.query(
-      `UPDATE bookings SET created_at = now() - interval '1 hour' WHERE id = $1`,
+      `UPDATE bookings SET expires_at = now() - interval '1 minute' WHERE id = $1`,
       [expired.id],
     );
     await app.get(BookingsService).runMaintenance();

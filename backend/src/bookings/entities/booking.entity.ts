@@ -116,10 +116,11 @@ export class Booking {
   @Column({ name: 'deposit_cents', type: 'int' })
   depositCents: number;
 
-  /**
-   * Cuándo dijo que ya le pagó el anticipo al negocio. Desde ahí no vence: la hora
-   * se guarda hasta que el negocio diga si le llegó.
-   */
+  /** Hasta cuándo se guarda la hora sin que entre el anticipo; null si no vence. */
+  @Column({ name: 'expires_at', type: 'timestamptz', nullable: true })
+  expiresAt: Date | null;
+
+  /** De cuando el cliente avisaba que ya había pagado. Ya no se llena. */
   @Column({
     name: 'payment_reported_at',
     type: 'timestamptz',
