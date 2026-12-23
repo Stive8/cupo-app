@@ -1,8 +1,12 @@
+import { hideBusinessGuide } from '@/app/actions';
+import { Guide } from '@/components/guide';
 import { Agenda } from '@/components/panel/agenda';
+import { ShareBusiness } from '@/components/panel/share-business';
 import { byName } from '@/lib/courts';
 import { dayKey, isDay } from '@/lib/format';
 import { apiFetch } from '@/lib/server/api';
 import { getManagedBusiness, listCourts } from '@/lib/server/businesses';
+import { isGuideHidden } from '@/lib/server/guides';
 import { requirePanel } from '@/lib/server/session';
 import { hasStaff, sortServices } from '@/lib/verticals';
 import type {
@@ -44,17 +48,46 @@ export default async function AgendaPage({
   ]);
   board.services.sort((a, b) => byName(a.service, b.service));
 
+  // Con la primera reserva ya sabe usarla.
+  const showGuide = customers.length === 0 && !(await isGuideHidden('negocio'));
+  const isPublished = business.status === 'active';
+
   return (
-    <Agenda
-      business={business}
-      view={view}
-      board={board}
-      services={sortServices(services)}
-      staff={staff}
-      bookings={bookings}
-      tasks={tasks}
-      customers={customers}
-      now={now}
-    />
+    <>
+      {showGuide && (
+        <Guide
+          title="Así usas tu agenda"
+          steps={[
+            {
+              title: 'Anota a quien llame o llegue',
+              text: 'Toca un espacio libre y escribe su nombre. Nadie más puede tomar esa hora.',
+            },
+            {
+              title: 'Manda el enlace de tu negocio',
+              text: isPublished
+                ? 'Tus clientes ven qué hay libre y apartan solos.'
+                : 'Cuando lo publiques, tus clientes apartan solos desde ahí.',
+              action: isPublished && <ShareBusiness business={business} />,
+            },
+            {
+              title: 'Anota lo que te pagan',
+              text: 'Toca la reserva y marca si fue en efectivo o por transferencia.',
+            },
+          ]}
+          onHide={hideBusinessGuide}
+        />
+      )}
+      <Agenda
+        business={business}
+        view={view}
+        board={board}
+        services={sortServices(services)}
+        staff={staff}
+        bookings={bookings}
+        tasks={tasks}
+        customers={customers}
+        now={now}
+      />
+    </>
   );
 }

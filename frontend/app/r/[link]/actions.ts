@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { refresh } from 'next/cache';
 import { publicRequest } from '@/lib/server/action';
+import { replaceRemembered } from '@/lib/server/last-booking';
 
 const path = (link: string) => `/bookings/link/${encodeURIComponent(link)}`;
 
@@ -21,7 +22,10 @@ export async function correctPhone(link: string, customerPhone: string) {
   const result = await publicRequest<{ link: string }>('POST', `${path(link)}/phone`, {
     customerPhone,
   });
-  if (result.ok) redirect(`/r/${result.data.link}`);
+  if (result.ok) {
+    await replaceRemembered(link, result.data.link);
+    redirect(`/r/${result.data.link}`);
+  }
   return result;
 }
 

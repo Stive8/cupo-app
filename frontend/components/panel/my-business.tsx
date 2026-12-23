@@ -15,6 +15,7 @@ import type { ManagedBusiness, Service, StaffMember, TeamMember } from '@/lib/ty
 import { hasStaff, sortServices } from '@/lib/verticals';
 import { BarbershopCatalog } from './barbershop-catalog';
 import { CourtSheet } from './court-sheet';
+import { ShareBusiness } from './share-business';
 import { Team } from './team';
 
 export function MyBusiness({
@@ -63,6 +64,14 @@ export function MyBusiness({
           )}
         </div>
       </div>
+      {business.status === 'active' && (
+        <div>
+          <p className="text-muted-foreground">
+            Manda el enlace de tu negocio para que aparten solos.
+          </p>
+          <ShareBusiness business={business} />
+        </div>
+      )}
 
       {isBarbershop ? (
         <BarbershopCatalog

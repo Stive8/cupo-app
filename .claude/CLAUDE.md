@@ -81,6 +81,8 @@ backend/src/
 - Dentro de una transacción, toda consulta usa su `manager`: pedir otra conexión ahí bloquea la app con muchas reservas a la vez
 - En canchas, y en barberías con anticipo, el cliente cambia la hora hasta 24h antes; en canchas, solo entre canchas iguales, y nunca a una que valga menos de lo que ya pagó
 - "Mis reservas" se abre con el celular y un código de 6 dígitos (10 minutos, 5 intentos, un solo uso). Solo un celular verificado así muestra sus reservas. Sin Twilio y en modo de pruebas, el código sale en pantalla
+- La portada recuerda la última reserva hecha en ese navegador (`lib/server/last-booking.ts`): guarda el enlace privado en una cookie que el código de la página no puede leer, y se borra con "Quitar de aquí" o al cerrar sesión
+- Las ayudas de la primera vez (`components/guide.tsx`) son de tres pasos, se cierran y no vuelven. La del negocio se va sola con la primera reserva
 - Con correo y contraseña solo se registran los negocios
 - Contraseña olvidada (`/recuperar`): código de 6 dígitos al correo, con los mismos límites que el del celular. Sin correo configurado y en modo de pruebas, sale en pantalla: quien sepa el correo de un negocio puede entrar, así que hay que conectar el correo antes de abrir a desconocidos. Cambiarla cierra las sesiones abiertas
 - Al cancelar una reserva pagada, el pago pasa a 'refund_pending' hasta que el dueño marca la devolución
@@ -131,16 +133,18 @@ Todos los endpoints retornan:
 
 ## Roadmap post-MVP
 - **V2 — más categorías:** maquillaje y veterinarias, sobre la agenda por persona que ya usan las barberías. Sin reviews ni comisión todavía.
-- **V3 — monetización:** reseñas (solo si `booking.status = 'completed'`), comisión 4-7% por reserva pagada en plataforma, boost de visibilidad.
+- **V3 — monetización:** reseñas (solo si `booking.status = 'completed'`), Cupo Pro primero, y después comisión por cliente nuevo y boost de visibilidad.
 - **V4 — premium B2B / tercer vertical:** reportes avanzados y multi-sede para negocios; posible tercer vertical (`beauty_center` o `professional`).
 - Backlog sin fecha: app móvil nativa, facturación DIAN, IA de precios dinámicos, pago del total de la reserva (vs. depósito).
 
 ## Modelo de negocio
 - Freemium: negocios entran gratis sin fricción
-- Comisión: 4-7% por cada reserva pagada en plataforma (se activa en V3, después de validar el segundo vertical — no antes)
+- Recibir reservas es gratis siempre y sin límite
+- Primer cobro (decidido por Brayhan el 2026-12-23): Cupo Pro, un plan mensual opcional por negocio, con funciones que ahorran tiempo o dan control. Al vencer vuelve a gratis sin perder datos ni dejar de recibir reservas
+- Comisión: va después de Pro, cuando haya pagos en línea, y solo por clientes nuevos que trajo Cupo
 - Boost de visibilidad: negocios pagan para aparecer primero en búsquedas (V3)
-- Funciones premium B2B: reportes avanzados, multi-sede (V4)
-- NUNCA cobrar suscripción mensual fija como modelo principal
+- Reportes avanzados y multi-sede van en Pro
+- La suscripción nunca es obligatoria para publicar ni para recibir reservas
 
 ## Competencia conocida
 - Easycancha: solo canchas, fuerte en Colombia

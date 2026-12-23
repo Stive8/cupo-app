@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { LayoutGridIcon, ScissorsIcon } from 'lucide-react';
 import { CourtIcon } from '@/components/court-image';
@@ -23,10 +24,13 @@ export function Browse({
   businesses,
   nextFree,
   search,
+  children,
 }: {
   businesses: BusinessWithServices[];
   nextFree: NextFree[];
   search: { ciudad?: string; tipo?: string };
+  /** Lo que va antes de la lista. */
+  children?: ReactNode;
 }) {
   const cities = citiesOf(businesses);
   const city = cities.find(({ code }) => code === search.ciudad);
@@ -95,6 +99,7 @@ export function Browse({
         </div>
       </section>
       <section className="mx-auto max-w-6xl px-5 pt-7 sm:px-7">
+        <div className="mb-8 empty:hidden">{children}</div>
         <h2 className="letrero-2 mb-5">
           {what} en {city?.name ?? 'Colombia'}
         </h2>
