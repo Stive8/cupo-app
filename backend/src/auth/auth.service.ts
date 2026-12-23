@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
-import { UserRole } from '../users/entities/user.entity';
+import { User, UserRole } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -34,17 +34,13 @@ export class AuthService {
       role: dto.role,
     });
 
-    return this.buildAuthResponse(
-      user.id,
-      user.role,
-      user.email,
-      user.fullName,
-    );
+    return this.buildAuthResponse(user);
   }
 
   async login(dto: LoginDto) {
     const user = await this.usersService.findByEmail(dto.email);
-    if (!user) {
+    // Quien entra con su celular no tiene contraseña.
+    if (!user?.passwordHash) {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
@@ -56,12 +52,7 @@ export class AuthService {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
-    return this.buildAuthResponse(
-      user.id,
-      user.role,
-      user.email,
-      user.fullName,
-    );
+    return this.buildAuthResponse(user);
   }
 
   /**
@@ -81,12 +72,7 @@ export class AuthService {
     return this.login(dto);
   }
 
-  private buildAuthResponse(
-    id: string,
-    role: string,
-    email: string,
-    fullName: string,
-  ) {
+  buildAuthResponse({ id, role, email, fullName }: User) {
     const accessToken = this.jwtService.sign({ sub: id, role });
     return {
       accessToken,

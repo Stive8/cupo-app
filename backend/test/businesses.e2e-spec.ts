@@ -6,7 +6,9 @@ import { createTestApp } from './utils/test-app';
 import {
   businessBody,
   createActiveBusiness,
-  registerAndLogin,
+  loginByPhone,
+  newCustomer,
+  registerOwner,
   uniqueEmail,
 } from './utils/fixtures';
 
@@ -22,7 +24,7 @@ describe('Businesses (e2e)', () => {
   });
 
   it('rejects a customer creating a business', async () => {
-    const customer = await registerAndLogin(app, 'customer');
+    const customer = await loginByPhone(app, newCustomer().customerPhone);
 
     await request(app.getHttpServer())
       .post('/businesses')
@@ -32,7 +34,7 @@ describe('Businesses (e2e)', () => {
   });
 
   it('publishes a new sports_field business with its courts and a 30% deposit by default', async () => {
-    const owner = await registerAndLogin(app, 'business_owner');
+    const owner = await registerOwner(app);
 
     const res = await request(app.getHttpServer())
       .post('/businesses')
@@ -48,7 +50,7 @@ describe('Businesses (e2e)', () => {
   });
 
   it('finds published businesses by city', async () => {
-    const owner = await registerAndLogin(app, 'business_owner');
+    const owner = await registerOwner(app);
     const businessId = await createActiveBusiness(app, owner.token, {
       cityCode: '05001',
     });
@@ -67,7 +69,7 @@ describe('Businesses (e2e)', () => {
   });
 
   it('does not expose a pending (unpublished) business via the public GET by id', async () => {
-    const owner = await registerAndLogin(app, 'business_owner');
+    const owner = await registerOwner(app);
     const businessId = await createActiveBusiness(app, owner.token);
     await app
       .get<DataSource>(getDataSourceToken())
@@ -81,7 +83,7 @@ describe('Businesses (e2e)', () => {
   });
 
   it('lets the owner update their own business deposit percentage', async () => {
-    const owner = await registerAndLogin(app, 'business_owner');
+    const owner = await registerOwner(app);
     const businessId = await createActiveBusiness(app, owner.token);
 
     const res = await request(app.getHttpServer())
@@ -94,10 +96,10 @@ describe('Businesses (e2e)', () => {
   });
 
   it('forbids another owner from updating a business they do not own', async () => {
-    const owner = await registerAndLogin(app, 'business_owner');
+    const owner = await registerOwner(app);
     const businessId = await createActiveBusiness(app, owner.token);
 
-    const otherOwner = await registerAndLogin(app, 'business_owner', {
+    const otherOwner = await registerOwner(app, {
       email: uniqueEmail('other-owner'),
     });
 

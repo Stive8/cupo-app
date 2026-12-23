@@ -7,7 +7,8 @@ import {
   createActiveBusiness,
   createBooking,
   createService,
-  registerAndLogin,
+  newCustomer,
+  registerOwner,
   turnIn,
 } from './utils/fixtures';
 import { buildWompiEvent } from './utils/wompi';
@@ -32,22 +33,15 @@ describe('Notifications (e2e)', () => {
   });
 
   it('schedules confirmation and reminder notifications when a payment is approved', async () => {
-    const owner = await registerAndLogin(app, 'business_owner');
+    const owner = await registerOwner(app);
     const businessId = await createActiveBusiness(app, owner.token);
     const serviceId = await createService(app, owner.token, businessId);
-    const customer = await registerAndLogin(app, 'customer');
+    const customer = newCustomer();
     const startTime = turnIn(72);
-    const booking = await createBooking(
-      app,
-      customer.token,
-      serviceId,
-      startTime,
-    );
+    const booking = await createBooking(app, customer, serviceId, startTime);
 
     const payment = await request(app.getHttpServer())
-      .post('/payments')
-      .set('Authorization', `Bearer ${customer.token}`)
-      .send({ bookingId: booking.id })
+      .post(`/payments/link/${booking.link}`)
       .expect(201);
 
     const event = buildWompiEvent({
@@ -63,10 +57,14 @@ describe('Notifications (e2e)', () => {
     const all = await notificationsRepository.find({
       where: { bookingId: booking.id },
     });
-    const notifications = all.filter((n) => n.userId === customer.userId);
+    const notifications = all.filter((n) => n.userId === null);
     const ownerNotifications = all.filter((n) => n.userId === owner.userId);
 
-    expect(notifications).toHaveLength(6);
+    // Quien reserva sin cuenta recibe solo WhatsApp.
+    expect(notifications).toHaveLength(3);
+    expect(
+      notifications.every((n) => n.channel === NotificationChannel.WHATSAPP),
+    ).toBe(true);
     expect(ownerNotifications.map((n) => n.type)).toEqual([
       NotificationType.CONFIRMATION,
       NotificationType.CONFIRMATION,
@@ -76,31 +74,23 @@ describe('Notifications (e2e)', () => {
     expect(types).toEqual(
       [
         NotificationType.CONFIRMATION,
-        NotificationType.CONFIRMATION,
         NotificationType.REMINDER_1H,
-        NotificationType.REMINDER_1H,
-        NotificationType.REMINDER_24H,
         NotificationType.REMINDER_24H,
       ].sort(),
     );
   });
 
   it('schedules a cancellation notification for the business owner, not the customer', async () => {
-    const owner = await registerAndLogin(app, 'business_owner');
+    const owner = await registerOwner(app);
     const businessId = await createActiveBusiness(app, owner.token);
     const serviceId = await createService(app, owner.token, businessId);
-    const customer = await registerAndLogin(app, 'customer');
+    const customer = newCustomer();
     const startTime = turnIn(72);
-    const booking = await createBooking(
-      app,
-      customer.token,
-      serviceId,
-      startTime,
-    );
+    const booking = await createBooking(app, customer, serviceId, startTime);
 
     await request(app.getHttpServer())
-      .post(`/bookings/${booking.id}/cancel`)
-      .set('Authorization', `Bearer ${customer.token}`)
+      .post(`/bookings/link/${booking.link}/cancel`)
+      .send({ refundCents: 0 })
       .expect(201);
 
     const notifications = await notificationsRepository.find({
@@ -115,20 +105,15 @@ describe('Notifications (e2e)', () => {
   });
 
   it('drops notifications waiting for a retry when the booking is cancelled', async () => {
-    const owner = await registerAndLogin(app, 'business_owner');
+    const owner = await registerOwner(app);
     const businessId = await createActiveBusiness(app, owner.token);
     const serviceId = await createService(app, owner.token, businessId);
-    const customer = await registerAndLogin(app, 'customer');
+    const customer = newCustomer();
     const startTime = turnIn(72);
-    const booking = await createBooking(
-      app,
-      customer.token,
-      serviceId,
-      startTime,
-    );
+    const booking = await createBooking(app, customer, serviceId, startTime);
     const waiting = await notificationsRepository.save(
       notificationsRepository.create({
-        userId: customer.userId,
+        userId: null,
         bookingId: booking.id,
         channel: NotificationChannel.EMAIL,
         type: NotificationType.CONFIRMATION,
@@ -140,8 +125,8 @@ describe('Notifications (e2e)', () => {
     );
 
     await request(app.getHttpServer())
-      .post(`/bookings/${booking.id}/cancel`)
-      .set('Authorization', `Bearer ${customer.token}`)
+      .post(`/bookings/link/${booking.link}/cancel`)
+      .send({ refundCents: 0 })
       .expect(201);
 
     const after = await notificationsRepository.findOneByOrFail({

@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -20,15 +19,14 @@ import {
 import { BusinessesService } from '../businesses/businesses.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Business } from '../businesses/entities/business.entity';
-import { UserRole } from '../users/entities/user.entity';
-import type { JwtPayload } from '../auth/strategies/jwt.strategy';
+import { NotificationType } from '../notifications/entities/notification.entity';
+import { isTestMode } from '../common/test-mode';
 import {
   Payment,
   PaymentProvider,
   PaymentStatus,
 } from './entities/payment.entity';
 import { CollectPaymentDto } from './dto/collect-payment.dto';
-import { CreatePaymentDto } from './dto/create-payment.dto';
 import { SimulatePaymentDto } from './dto/simulate-payment.dto';
 import {
   WompiEvent,
@@ -60,15 +58,9 @@ export class PaymentsService {
    * Devuelve los datos para pagar el depósito. Repetir la llamada entrega el mismo
    * pago pendiente, para que el cliente pueda recargar la página.
    */
-  initiate(userId: string, dto: CreatePaymentDto) {
+  initiate(link: string) {
     return this.dataSource.transaction(async (manager) => {
-      const booking = await this.bookingsService.lockBooking(
-        manager,
-        dto.bookingId,
-      );
-      if (booking.userId !== userId) {
-        throw new ForbiddenException('No tienes acceso a esta reserva');
-      }
+      const booking = await this.bookingsService.lockByLink(manager, link);
       if (
         booking.status === BookingStatus.CANCELLED ||
         this.isExpired(booking)
@@ -107,23 +99,17 @@ export class PaymentsService {
           payment.reference,
           payment.amountCents,
         ),
-        simulated: this.isSimulationEnabled(),
+        simulated: isTestMode(this.config),
       };
     });
   }
 
   /** Aprueba o rechaza el depósito sin Wompi. Solo existe en modo de pruebas. */
-  async simulate(
-    userId: string,
-    bookingId: string,
-    dto: SimulatePaymentDto,
-  ): Promise<void> {
-    if (!this.isSimulationEnabled()) {
+  async simulate(link: string, dto: SimulatePaymentDto): Promise<void> {
+    if (!isTestMode(this.config)) {
       throw new NotFoundException('Los pagos simulados no están habilitados');
     }
-    const { reference, amountCents } = await this.initiate(userId, {
-      bookingId,
-    });
+    const { reference, amountCents } = await this.initiate(link);
     await this.settle({
       id: `simulado-${randomUUID()}`,
       reference,
@@ -228,17 +214,10 @@ export class PaymentsService {
 
   async findOneByBooking(
     bookingId: string,
-    user: JwtPayload,
+    userId: string,
   ): Promise<Payment | null> {
     const booking = await this.bookingsService.findById(bookingId);
-
-    if (user.role === UserRole.CUSTOMER) {
-      if (booking.userId !== user.sub) {
-        throw new ForbiddenException('No tienes acceso a esta reserva');
-      }
-    } else {
-      await this.businessesService.findOneManaged(booking.businessId, user.sub);
-    }
+    await this.businessesService.findOneManaged(booking.businessId, userId);
 
     return this.paymentsRepository.findOne({
       where: { bookingId },
@@ -367,9 +346,9 @@ export class PaymentsService {
         booking,
         CancellationReason.PAYMENT_REJECTED,
       );
-      await this.notificationsService.scheduleBookingCancelled(
-        booking.userId!,
-        booking.id,
+      await this.notificationsService.notifyCustomer(
+        booking,
+        NotificationType.CANCELLATION,
         manager,
       );
     }
@@ -392,13 +371,14 @@ export class PaymentsService {
         CancellationReason.BUSINESS,
       );
       const business = await this.findBusiness(manager, booking);
-      for (const userId of [booking.userId!, business.ownerId]) {
-        await this.notificationsService.scheduleBookingCancelled(
-          userId,
-          booking.id,
-          manager,
-        );
-      }
+      const type = NotificationType.CANCELLATION;
+      await this.notificationsService.notifyCustomer(booking, type, manager);
+      await this.notificationsService.notifyOwner(
+        business.ownerId,
+        booking,
+        type,
+        manager,
+      );
     }
   }
 
@@ -416,13 +396,6 @@ export class PaymentsService {
     return (
       booking.status === BookingStatus.PENDING &&
       this.bookingsService.isHoldExpired(booking)
-    );
-  }
-
-  private isSimulationEnabled(): boolean {
-    return (
-      this.config.get<string>('PAYMENTS_SIMULATED') === 'true' &&
-      this.config.get<string>('NODE_ENV') !== 'production'
     );
   }
 

@@ -35,6 +35,7 @@ export class RegisterDto {
   })
   phone?: string;
 
-  @IsIn([UserRole.CUSTOMER, UserRole.BUSINESS_OWNER])
+  /** Quien reserva no se registra: usa su celular. */
+  @IsIn([UserRole.BUSINESS_OWNER])
   role: UserRole;
 }

@@ -34,6 +34,7 @@ export enum CancellationReason {
  */
 @Entity('bookings')
 @Index('IDX_bookings_business_start', ['businessId', 'startTime'])
+@Index('IDX_bookings_customer_phone', ['customerPhone'])
 @Exclusion(
   'EX_bookings_no_overlap',
   `USING gist ((COALESCE("staff_member_id", "service_id")) WITH =, tstzrange("start_time", "end_time") WITH &&) WHERE ("status" IN ('pending', 'confirmed'))`,
@@ -42,13 +43,17 @@ export class Booking {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  /** Null en las reservas que el negocio aparta para alguien sin cuenta. */
+  /** Solo en reservas viejas, hechas con cuenta. Hoy se reserva con nombre y celular. */
   @Column({ name: 'user_id', type: 'uuid', nullable: true })
   userId: string | null;
 
   @ManyToOne(() => User, { nullable: true })
   @JoinColumn({ name: 'user_id' })
   user: User | null;
+
+  /** La apartó el negocio a mano para alguien que llamó o llegó. */
+  @Column({ name: 'by_business', default: false })
+  byBusiness: boolean;
 
   @Column({ name: 'customer_name', type: 'varchar', nullable: true })
   customerName: string | null;

@@ -1,11 +1,11 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import {
@@ -30,12 +30,15 @@ import {
   Business,
   BusinessStatus,
 } from '../businesses/entities/business.entity';
+import { lockPhone } from '../common/lock-phone';
 import { addDays, atMinute, dayOf, MINUTE_MS } from '../common/time';
 import { Payment, PaymentStatus } from '../payments/entities/payment.entity';
 import { Service } from '../services/entities/service.entity';
 import { User } from '../users/entities/user.entity';
 import { BusinessesService } from '../businesses/businesses.service';
+import { NotificationType } from '../notifications/entities/notification.entity';
 import { NotificationsService } from '../notifications/notifications.service';
+import { bookingIdOf, bookingLink, isBookingLink } from './booking-link';
 import {
   Booking,
   BookingStatus,
@@ -46,8 +49,11 @@ import {
   BusinessTasks,
   CustomerSummary,
   MoveOption,
+  OwnBookingView,
 } from './dto/booking-view.dto';
 import {
+  CancelBookingDto,
+  CorrectPhoneDto,
   CreateBookingDto,
   CreateManualBookingDto,
   ListBookingsQueryDto,
@@ -60,11 +66,17 @@ const HOLD_MS = PENDING_HOLD_MINUTES * MINUTE_MS;
 const COLLECT_REMINDER_DAYS = 7;
 const PLAYED_OR_BOOKED = [BookingStatus.CONFIRMED, BookingStatus.COMPLETED];
 
+const lastBookableDay = () => addDays(dayOf(new Date()), MAX_ADVANCE_DAYS);
+
+const isSameKind = (a: Service, b: Service) =>
+  a.kind === b.kind && a.durationMinutes === b.durationMinutes;
+
 @Injectable()
 export class BookingsService {
   private readonly logger = new Logger(BookingsService.name);
 
   constructor(
+    private readonly config: ConfigService,
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectRepository(Booking)
     private readonly bookingsRepository: Repository<Booking>,
@@ -73,51 +85,46 @@ export class BookingsService {
     private readonly availability: AvailabilityService,
   ) {}
 
-  async create(userId: string, dto: CreateBookingDto): Promise<Booking> {
-    const lastDay = addDays(dayOf(new Date()), MAX_ADVANCE_DAYS);
-    if (dayOf(new Date(dto.startTime)) > lastDay) {
-      throw new BadRequestException(
-        `Puedes reservar hasta con ${MAX_ADVANCE_DAYS} días de anticipación`,
-      );
-    }
+  /**
+   * Reserva desde la app, sin cuenta. Entre las canchas que le sirven asigna la
+   * primera libre, y devuelve el código de su enlace privado.
+   */
+  async create(dto: CreateBookingDto): Promise<Booking & { link: string }> {
+    this.assertWithinAdvance(new Date(dto.startTime));
+    const serviceIds = [...new Set(dto.serviceIds)].sort();
+    const { customerPhone } = dto;
     // No depender del cron: una reserva vencida no debe frenar a otro cliente.
-    await this.expirePending([{ serviceId: dto.serviceId }, { userId }]);
+    await this.expirePending([
+      { serviceId: In(serviceIds) },
+      { customerPhone, byBusiness: false },
+    ]);
 
     return this.dataSource.transaction(async (manager) => {
-      // Bloquear al usuario serializa sus reservas y hace exacto el límite.
-      await manager.findOne(User, {
-        where: { id: userId },
-        lock: { mode: 'for_no_key_update' },
-      });
+      // Poner en fila las reservas de un celular hace exacto el límite.
+      await lockPhone(manager, customerPhone);
       const pending = await manager.count(Booking, {
-        where: { userId, status: BookingStatus.PENDING },
+        where: { customerPhone, status: BookingStatus.PENDING },
       });
       if (pending >= MAX_PENDING_BOOKINGS) {
         throw new ConflictException(
-          `Tienes ${pending} reservas sin pagar. Paga o cancela una para reservar otra`,
+          `Ese celular tiene ${pending} reservas sin pagar. Paga una o espera ${PENDING_HOLD_MINUTES} minutos`,
         );
       }
 
-      const service = await this.availability.lockService(
+      const { business, service, range } = await this.claimAny(
         manager,
-        dto.serviceId,
+        serviceIds,
+        dto,
       );
-      const business = await manager.findOne(Business, {
-        where: { id: service.businessId, status: BusinessStatus.ACTIVE },
-      });
-      if (!business) {
-        throw new NotFoundException('Negocio no encontrado');
-      }
-      const range = await this.claimRange(manager, business, service, dto);
-      if (range.startTime <= new Date()) {
-        throw new ConflictException('Esta hora ya pasó');
-      }
+      this.assertFuture(range.startTime);
 
-      return this.availability.saveBooking(
+      const booking = await this.availability.saveBooking(
         manager,
         manager.create(Booking, {
           ...range,
-          userId,
+          userId: null,
+          customerName: dto.customerName,
+          customerPhone,
           businessId: business.id,
           serviceId: service.id,
           status: BookingStatus.PENDING,
@@ -128,7 +135,50 @@ export class BookingsService {
           notes: dto.notes || null,
         }),
       );
+      return Object.assign(booking, { link: this.linkOf(booking) });
     });
+  }
+
+  /** Aparta la primera cancha libre; las bloquea siempre en el mismo orden. */
+  private async claimAny(
+    manager: EntityManager,
+    serviceIds: string[],
+    dto: { startTime: string; turns?: number },
+  ) {
+    const { businessId } =
+      (await manager.findOne(Service, {
+        where: { id: In(serviceIds), isActive: true },
+      })) ?? {};
+    const business =
+      businessId &&
+      (await manager.findOne(Business, {
+        where: { id: businessId, status: BusinessStatus.ACTIVE },
+      }));
+    if (!business) {
+      throw new NotFoundException('Negocio no encontrado');
+    }
+
+    let taken: unknown;
+    for (const id of serviceIds) {
+      try {
+        const service = await this.availability.lockService(manager, id);
+        if (service.businessId !== business.id) {
+          throw new BadRequestException('Elige canchas de un mismo negocio');
+        }
+        const range = await this.claimRange(manager, business, service, dto);
+        return { business, service, range };
+      } catch (error) {
+        // Ocupada, o la quitaron mientras tanto: se prueba con la siguiente.
+        if (
+          !(error instanceof ConflictException) &&
+          !(error instanceof NotFoundException)
+        ) {
+          throw error;
+        }
+        taken = error;
+      }
+    }
+    throw taken;
   }
 
   /** El negocio aparta un turno para alguien que llamó o llegó. Queda en firme. */
@@ -157,6 +207,7 @@ export class BookingsService {
         manager.create(Booking, {
           ...range,
           userId: null,
+          byBusiness: true,
           customerName: dto.customerName,
           customerPhone: dto.customerPhone ?? null,
           businessId,
@@ -182,6 +233,15 @@ export class BookingsService {
       booking.businessId,
       userId,
     );
+    return this.findMoveOptions(booking, business, day);
+  }
+
+  private async findMoveOptions(
+    booking: Booking,
+    business: Business,
+    day: string,
+    serves: (service: Service) => boolean = () => true,
+  ): Promise<MoveOption[]> {
     const services = await this.availability.turnsBetween(
       business,
       day,
@@ -190,35 +250,37 @@ export class BookingsService {
     );
     const now = new Date();
 
-    return services.flatMap(({ service, turns }) => {
-      const count = this.turnsIn(booking, service);
-      const free = new Set(
-        turns
-          .filter((turn) => turn.status === 'free')
-          .map((turn) => turn.startTime.getTime()),
-      );
-      const stepMs = service.durationMinutes * MINUTE_MS;
-      return turns
-        .filter((turn) => turn.startTime > now)
-        .filter((turn) =>
-          Array.from({ length: count }, (_, i) =>
-            free.has(turn.startTime.getTime() + i * stepMs),
-          ).every(Boolean),
-        )
-        .flatMap(
-          (turn) => quote(business, service, turn.startTime, count) ?? [],
-        )
-        .map((range) => ({
-          ...range,
-          serviceId: service.id,
-          serviceName: service.name,
-        }))
-        .filter(
-          (option) =>
-            option.serviceId !== booking.serviceId ||
-            option.startTime.getTime() !== booking.startTime.getTime(),
+    return services
+      .filter(({ service }) => serves(service))
+      .flatMap(({ service, turns }) => {
+        const count = this.turnsIn(booking, service);
+        const free = new Set(
+          turns
+            .filter((turn) => turn.status === 'free')
+            .map((turn) => turn.startTime.getTime()),
         );
-    });
+        const stepMs = service.durationMinutes * MINUTE_MS;
+        return turns
+          .filter((turn) => turn.startTime > now)
+          .filter((turn) =>
+            Array.from({ length: count }, (_, i) =>
+              free.has(turn.startTime.getTime() + i * stepMs),
+            ).every(Boolean),
+          )
+          .flatMap(
+            (turn) => quote(business, service, turn.startTime, count) ?? [],
+          )
+          .map((range) => ({
+            ...range,
+            serviceId: service.id,
+            serviceName: service.name,
+          }))
+          .filter(
+            (option) =>
+              option.serviceId !== booking.serviceId ||
+              option.startTime.getTime() !== booking.startTime.getTime(),
+          );
+      });
   }
 
   /** Pasa una reserva a otra hora o cancha, y le pone el precio de esa hora. */
@@ -235,39 +297,45 @@ export class BookingsService {
         booking.businessId,
         userId,
       );
-      if (
-        booking.status !== BookingStatus.CONFIRMED ||
-        booking.startTime <= new Date()
-      ) {
-        throw new ConflictException(
-          'Solo se puede cambiar la hora de una reserva confirmada que no ha empezado',
-        );
-      }
-      const service = await this.availability.lockService(
-        manager,
-        dto.serviceId,
-      );
-      if (service.businessId !== booking.businessId) {
-        throw new NotFoundException('Cancha no encontrada');
-      }
-      const range = await this.claimRange(
-        manager,
-        business,
-        service,
-        { startTime: dto.startTime, turns: this.turnsIn(booking, service) },
-        booking.id,
-      );
-      if (range.startTime <= new Date()) {
-        throw new ConflictException('Esta hora ya pasó');
-      }
-      Object.assign(booking, range, { serviceId: service.id });
-      await this.availability.saveBooking(manager, booking);
-      await this.notificationsService.scheduleBookingRescheduled(
-        booking,
-        manager,
-      );
+      await this.moveLocked(manager, booking, business, dto);
       return booking;
     });
+  }
+
+  private async moveLocked(
+    manager: EntityManager,
+    booking: Booking,
+    business: Business,
+    dto: RescheduleBookingDto,
+    assertAllowed: (service: Service, totalCents: number) => void = () => {},
+  ): Promise<void> {
+    if (
+      booking.status !== BookingStatus.CONFIRMED ||
+      booking.startTime <= new Date()
+    ) {
+      throw new ConflictException(
+        'Solo se puede cambiar la hora de una reserva confirmada que no ha empezado',
+      );
+    }
+    const service = await this.availability.lockService(manager, dto.serviceId);
+    if (service.businessId !== booking.businessId) {
+      throw new NotFoundException('Cancha no encontrada');
+    }
+    const range = await this.claimRange(
+      manager,
+      business,
+      service,
+      { startTime: dto.startTime, turns: this.turnsIn(booking, service) },
+      booking.id,
+    );
+    this.assertFuture(range.startTime);
+    assertAllowed(service, range.totalCents);
+    Object.assign(booking, range, { serviceId: service.id });
+    await this.availability.saveBooking(manager, booking);
+    await this.notificationsService.scheduleBookingRescheduled(
+      booking,
+      manager,
+    );
   }
 
   /** Marca que el cliente no llegó, o quita la marca. */
@@ -300,8 +368,80 @@ export class BookingsService {
     return booking;
   }
 
-  findAllByUser(userId: string): Promise<BookingView[]> {
-    return this.findViews({ userId });
+  /** Las hechas con ese celular, si lo comprobó con un código, y las viejas con cuenta. */
+  async findAllByUser(userId: string): Promise<OwnBookingView[]> {
+    const user = await this.dataSource.manager.findOneByOrFail(User, {
+      id: userId,
+    });
+    const views = await this.findViews([
+      { userId },
+      ...(user.phone && user.phoneVerifiedAt
+        ? [{ customerPhone: user.phone, byBusiness: false }]
+        : []),
+    ]);
+    return views.map((view) => this.asOwn(view));
+  }
+
+  async findOneByLink(link: string): Promise<OwnBookingView> {
+    const { id } = await this.findByLink(link);
+    const [view] = await this.findViews({ id });
+    return this.asOwn(view);
+  }
+
+  /** Reserva a la que lleva un enlace privado. */
+  private async findByLink(link: string): Promise<Booking> {
+    const id = bookingIdOf(link);
+    return this.checkLink(
+      link,
+      id ? await this.bookingsRepository.findOne({ where: { id } }) : null,
+    );
+  }
+
+  async lockByLink(manager: EntityManager, link: string): Promise<Booking> {
+    const { id } = await this.findByLink(link);
+    // El celular pudo corregirse mientras esperaba el bloqueo.
+    return this.checkLink(link, await this.lockBooking(manager, id));
+  }
+
+  private checkLink(link: string, booking: Booking | null): Booking {
+    if (
+      !booking ||
+      booking.byBusiness ||
+      !isBookingLink(link, booking, this.secret)
+    ) {
+      throw new NotFoundException('Reserva no encontrada');
+    }
+    return booking;
+  }
+
+  private linkOf(booking: Pick<Booking, 'id' | 'customerPhone'>): string {
+    return bookingLink(booking, this.secret);
+  }
+
+  private get secret(): string {
+    return this.config.getOrThrow<string>('JWT_SECRET');
+  }
+
+  private asOwn(view: BookingView): OwnBookingView {
+    // En las viejas, hechas con cuenta, el celular es de la cuenta y no de la reserva.
+    const customerPhone = view.userId ? null : view.customer.phone;
+    const changeUntil = this.changeUntil(view);
+    const inTime = changeUntil > new Date();
+    const isConfirmed = view.status === BookingStatus.CONFIRMED;
+    return {
+      ...view,
+      link: this.linkOf({ id: view.id, customerPhone }),
+      changeUntil,
+      canChange: isConfirmed && inTime,
+      canCancel:
+        view.status === BookingStatus.PENDING ||
+        (isConfirmed && view.startTime > new Date()),
+      cancelRefundCents: isConfirmed && inTime ? view.paidCents : 0,
+    };
+  }
+
+  private changeUntil({ startTime }: { startTime: Date }): Date {
+    return new Date(+startTime - CANCELLATION_WINDOW_HOURS * HOUR_MS);
   }
 
   async findAllByBusiness(
@@ -311,27 +451,21 @@ export class BookingsService {
   ): Promise<BookingView[]> {
     await this.businessesService.findOneManaged(businessId, userId);
     if (query.day) {
-      return this.findViews(
-        {
-          businessId,
-          status: In([BookingStatus.PENDING, ...PLAYED_OR_BOOKED]),
-          startTime: LessThan(atMinute(addDays(query.day, 1), 0)),
-          endTime: MoreThan(atMinute(query.day, 0)),
-        },
-        true,
-      );
+      return this.findViews({
+        businessId,
+        status: In([BookingStatus.PENDING, ...PLAYED_OR_BOOKED]),
+        startTime: LessThan(atMinute(addDays(query.day, 1), 0)),
+        endTime: MoreThan(atMinute(query.day, 0)),
+      });
     }
     if (query.upcoming) {
-      return this.findViews(
-        {
-          businessId,
-          status: In([BookingStatus.PENDING, BookingStatus.CONFIRMED]),
-          endTime: MoreThan(new Date()),
-        },
-        true,
-      );
+      return this.findViews({
+        businessId,
+        status: In([BookingStatus.PENDING, BookingStatus.CONFIRMED]),
+        endTime: MoreThan(new Date()),
+      });
     }
-    return this.findViews({ businessId }, true);
+    return this.findViews({ businessId });
   }
 
   async getTasks(businessId: string, userId: string): Promise<BusinessTasks> {
@@ -345,17 +479,14 @@ export class BookingsService {
       select: { id: true, bookingId: true },
     });
     const [started, refund] = await Promise.all([
-      this.findViews(
-        {
-          businessId,
-          status: In(PLAYED_OR_BOOKED),
-          startTime: LessThanOrEqual(now),
-          endTime: MoreThan(oldest),
-        },
-        true,
-      ),
+      this.findViews({
+        businessId,
+        status: In(PLAYED_OR_BOOKED),
+        startTime: LessThanOrEqual(now),
+        endTime: MoreThan(oldest),
+      }),
       refunds.length
-        ? this.findViews({ id: In(refunds.map((p) => p.bookingId)) }, true)
+        ? this.findViews({ id: In(refunds.map((p) => p.bookingId)) })
         : [],
     ]);
     return { collect: started.filter((b) => b.balanceCents > 0), refund };
@@ -367,17 +498,14 @@ export class BookingsService {
     userId: string,
   ): Promise<CustomerSummary[]> {
     await this.businessesService.findOneManaged(businessId, userId);
-    const bookings = await this.findViews(
-      {
-        businessId,
-        status: In([BookingStatus.PENDING, ...PLAYED_OR_BOOKED]),
-      },
-      true,
-    );
+    const bookings = await this.findViews({
+      businessId,
+      status: In([BookingStatus.PENDING, ...PLAYED_OR_BOOKED]),
+    });
     const now = new Date();
     const customers = new Map<string, CustomerSummary>();
     for (const booking of bookings) {
-      const { fullName, phone } = booking.customer!;
+      const { fullName, phone } = booking.customer;
       const key = phone ?? booking.userId ?? fullName.toLowerCase();
       const customer = customers.get(key) ?? {
         key,
@@ -399,38 +527,167 @@ export class BookingsService {
     );
   }
 
-  cancelByCustomer(id: string, userId: string): Promise<Booking> {
+  /**
+   * Quien reservó cancela hasta que empiece. Con menos de 24 h el negocio se
+   * queda con el anticipo; antes, se lo devuelve.
+   */
+  cancelByLink(
+    link: string,
+    { refundCents }: CancelBookingDto,
+  ): Promise<Booking> {
     return this.dataSource.transaction(async (manager) => {
-      const booking = await this.lockBooking(manager, id);
-      if (booking.userId !== userId) {
-        throw new ForbiddenException('No tienes acceso a esta reserva');
-      }
+      const booking = await this.lockByLink(manager, link);
       this.assertCancellable(booking);
-
-      // El plazo protege reservas pagadas; una sin pagar se puede soltar siempre.
-      if (booking.status === BookingStatus.CONFIRMED) {
-        if (
-          Date.now() >
-          booking.startTime.getTime() - CANCELLATION_WINDOW_HOURS * HOUR_MS
-        ) {
-          throw new BadRequestException(
-            `Solo se puede cancelar hasta ${CANCELLATION_WINDOW_HOURS}h antes del inicio`,
-          );
-        }
+      const isConfirmed = booking.status === BookingStatus.CONFIRMED;
+      if (isConfirmed && booking.startTime <= new Date()) {
+        throw new ConflictException('Esta reserva ya empezó');
+      }
+      const refunds = isConfirmed && this.changeUntil(booking) > new Date();
+      const owed = refunds ? await this.paidCents(manager, booking) : 0;
+      if (owed !== refundCents) {
+        throw new ConflictException(
+          'Cambió lo que te devuelven si cancelas. Revísalo y confirma otra vez',
+        );
       }
 
-      await this.cancelLocked(manager, booking, CancellationReason.CUSTOMER);
-      const business = await manager.findOneOrFail(Business, {
-        where: { id: booking.businessId },
-        withDeleted: true,
-      });
-      await this.notificationsService.scheduleBookingCancelled(
-        business.ownerId,
-        booking.id,
+      await this.cancelLocked(
         manager,
+        booking,
+        CancellationReason.CUSTOMER,
+        refunds,
       );
+      await this.notifyOwner(manager, booking, NotificationType.CANCELLATION);
       return booking;
     });
+  }
+
+  /** Horas a las que quien reservó puede pasarse: canchas iguales, sin perder plata. */
+  async getMoveOptionsByLink(link: string, day: string): Promise<MoveOption[]> {
+    const booking = await this.findByLink(link);
+    const { manager } = this.dataSource;
+    const [business, current, paidCents] = await Promise.all([
+      this.businessesService.findOnePublic(booking.businessId),
+      this.findService(manager, booking),
+      this.paidCents(manager, booking),
+    ]);
+    if (day > lastBookableDay()) return [];
+    const options = await this.findMoveOptions(booking, business, day, (each) =>
+      isSameKind(each, current),
+    );
+    const byStart = new Map<number, MoveOption>();
+    for (const option of options) {
+      if (option.totalCents < paidCents) continue;
+      const known = byStart.get(+option.startTime);
+      // Cada hora sale una vez; si su cancha está libre, se queda en ella.
+      if (!known || option.serviceId === booking.serviceId) {
+        byStart.set(+option.startTime, option);
+      }
+    }
+    return [...byStart.values()].sort((a, b) => +a.startTime - +b.startTime);
+  }
+
+  /**
+   * Quien reservó cambia la hora hasta 24 h antes. Después no: podría pasarla a
+   * otra semana y cancelar para que le devuelvan el anticipo.
+   */
+  async rescheduleByLink(
+    link: string,
+    dto: RescheduleBookingDto,
+  ): Promise<Booking> {
+    this.assertWithinAdvance(new Date(dto.startTime));
+    await this.expirePending([{ serviceId: dto.serviceId }]);
+
+    return this.dataSource.transaction(async (manager) => {
+      const booking = await this.lockByLink(manager, link);
+      if (this.changeUntil(booking) <= new Date()) {
+        throw new ConflictException(
+          `Puedes cambiar la hora hasta ${CANCELLATION_WINDOW_HOURS} horas antes. Habla con el negocio`,
+        );
+      }
+      const [business, current, paidCents] = [
+        await this.businessesService.findOnePublic(booking.businessId),
+        await this.findService(manager, booking),
+        await this.paidCents(manager, booking),
+      ];
+      await this.moveLocked(
+        manager,
+        booking,
+        business,
+        dto,
+        (service, totalCents) => {
+          if (!isSameKind(service, current) || totalCents < paidCents) {
+            throw new ConflictException(
+              'No puedes pasar tu reserva a esa hora',
+            );
+          }
+        },
+      );
+      await this.notifyOwner(manager, booking, NotificationType.RESCHEDULED);
+      return booking;
+    });
+  }
+
+  /** Corrige el celular y reenvía la confirmación. El enlace anterior deja de servir. */
+  correctPhone(
+    link: string,
+    { customerPhone }: CorrectPhoneDto,
+  ): Promise<{ link: string }> {
+    return this.dataSource.transaction(async (manager) => {
+      const booking = await this.lockByLink(manager, link);
+      if (booking.status !== BookingStatus.CONFIRMED || booking.userId) {
+        throw new ConflictException(
+          'Ya no se puede cambiar el celular de esta reserva',
+        );
+      }
+      if (booking.customerPhone !== customerPhone) {
+        booking.customerPhone = customerPhone;
+        await manager.save(booking);
+        await this.notificationsService.notifyCustomer(
+          booking,
+          NotificationType.CONFIRMATION,
+          manager,
+        );
+      }
+      return { link: this.linkOf(booking) };
+    });
+  }
+
+  private async paidCents(
+    manager: EntityManager,
+    booking: Booking,
+  ): Promise<number> {
+    const paid = await manager.sum(Payment, 'amountCents', {
+      bookingId: booking.id,
+      status: PaymentStatus.APPROVED,
+    });
+    return paid ?? 0;
+  }
+
+  private findService(
+    manager: EntityManager,
+    booking: Booking,
+  ): Promise<Service> {
+    return manager.findOneOrFail(Service, {
+      where: { id: booking.serviceId },
+      withDeleted: true,
+    });
+  }
+
+  private async notifyOwner(
+    manager: EntityManager,
+    booking: Booking,
+    type: NotificationType,
+  ): Promise<void> {
+    const { ownerId } = await manager.findOneOrFail(Business, {
+      where: { id: booking.businessId },
+      withDeleted: true,
+    });
+    await this.notificationsService.notifyOwner(
+      ownerId,
+      booking,
+      type,
+      manager,
+    );
   }
 
   /**
@@ -443,17 +700,17 @@ export class BookingsService {
       const booking = await this.lockBooking(manager, id);
       await this.businessesService.findOneManaged(booking.businessId, userId);
       this.assertCancellable(booking);
-      if (booking.userId && booking.startTime <= new Date()) {
+      if (!booking.byBusiness && booking.startTime <= new Date()) {
         throw new BadRequestException(
           'No se puede cancelar una reserva que ya empezó',
         );
       }
 
       await this.cancelLocked(manager, booking, CancellationReason.BUSINESS);
-      if (booking.userId) {
-        await this.notificationsService.scheduleBookingCancelled(
-          booking.userId,
-          booking.id,
+      if (!booking.byBusiness) {
+        await this.notificationsService.notifyCustomer(
+          booking,
+          NotificationType.CANCELLATION,
           manager,
         );
       }
@@ -461,21 +718,27 @@ export class BookingsService {
     });
   }
 
-  /** Cancela una reserva ya bloqueada: suelta la hora, marca devolución y anula avisos. */
+  /**
+   * Cancela una reserva ya bloqueada: suelta la hora, anula avisos y, salvo que
+   * el negocio se quede con el anticipo, marca la devolución.
+   */
   async cancelLocked(
     manager: EntityManager,
     booking: Booking,
     reason: CancellationReason,
+    refunds = true,
   ): Promise<void> {
     booking.status = BookingStatus.CANCELLED;
     booking.cancelledAt = new Date();
     booking.cancellationReason = reason;
     await manager.save(booking);
-    await manager.update(
-      Payment,
-      { bookingId: booking.id, status: PaymentStatus.APPROVED },
-      { status: PaymentStatus.REFUND_PENDING },
-    );
+    if (refunds) {
+      await manager.update(
+        Payment,
+        { bookingId: booking.id, status: PaymentStatus.APPROVED },
+        { status: PaymentStatus.REFUND_PENDING },
+      );
+    }
     await this.notificationsService.cancelPending(booking.id, manager);
   }
 
@@ -571,6 +834,20 @@ export class BookingsService {
       .execute();
   }
 
+  private assertWithinAdvance(startTime: Date): void {
+    if (dayOf(startTime) > lastBookableDay()) {
+      throw new BadRequestException(
+        `Puedes reservar hasta con ${MAX_ADVANCE_DAYS} días de anticipación`,
+      );
+    }
+  }
+
+  private assertFuture(startTime: Date): void {
+    if (startTime <= new Date()) {
+      throw new ConflictException('Esta hora ya pasó');
+    }
+  }
+
   private assertCancellable(booking: Booking): void {
     if (
       booking.status !== BookingStatus.PENDING &&
@@ -627,12 +904,11 @@ export class BookingsService {
   }
 
   private async findViews(
-    where: FindOptionsWhere<Booking>,
-    forBusiness = false,
+    where: FindOptionsWhere<Booking> | FindOptionsWhere<Booking>[],
   ): Promise<BookingView[]> {
     const bookings = await this.bookingsRepository.find({
       where,
-      relations: { service: true, business: true, user: forBusiness },
+      relations: { service: true, business: true, user: true },
       // Una reserva conserva sus datos aunque la cancha o el negocio se eliminen.
       withDeleted: true,
       order: { startTime: 'ASC' },
@@ -662,6 +938,7 @@ export class BookingsService {
       return {
         id: b.id,
         userId: b.userId,
+        byBusiness: b.byBusiness,
         businessId: b.businessId,
         serviceId: b.serviceId,
         status: b.status,
@@ -682,19 +959,18 @@ export class BookingsService {
         endTime: b.endTime,
         noShow: b.noShowAt !== null,
         serviceName: b.service.name,
+        serviceKind: b.service.kind,
         businessName: b.business.name,
         businessCity: b.business.city,
         businessAddress: b.business.address,
         paymentStatus: refundCents
           ? PaymentStatus.REFUND_PENDING
           : (own.at(-1)?.status ?? null),
-        ...(forBusiness && {
-          customer: {
-            fullName: b.user?.fullName ?? b.customerName ?? 'Sin nombre',
-            email: b.user?.email ?? null,
-            phone: b.user?.phone ?? b.customerPhone,
-          },
-        }),
+        customer: {
+          fullName: b.user?.fullName ?? b.customerName ?? 'Sin nombre',
+          email: b.user?.email ?? null,
+          phone: b.user?.phone ?? b.customerPhone,
+        },
       };
     });
   }

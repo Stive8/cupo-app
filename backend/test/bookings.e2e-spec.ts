@@ -5,8 +5,8 @@ import {
   bogotaDay,
   createActiveBusiness,
   createService,
-  registerAndLogin,
-  simulatePayment,
+  newCustomer,
+  registerOwner,
   turnIn,
 } from './utils/fixtures';
 
@@ -22,15 +22,15 @@ describe('Bookings (e2e)', () => {
   });
 
   async function setup(depositPercentage?: number) {
-    const owner = await registerAndLogin(app, 'business_owner');
+    const owner = await registerOwner(app);
     const businessId = await createActiveBusiness(app, owner.token, {
       depositPercentage,
     });
     const serviceId = await createService(app, owner.token, businessId, {
       priceCents: 5_000_000,
     });
-    const customer = await registerAndLogin(app, 'customer');
-    return { owner, businessId, serviceId, customer };
+    const customer = newCustomer();
+    return { businessId, serviceId, customer };
   }
 
   it('creates a booking with the deposit calculated from the business percentage', async () => {
@@ -39,8 +39,7 @@ describe('Bookings (e2e)', () => {
 
     const res = await request(app.getHttpServer())
       .post('/bookings')
-      .set('Authorization', `Bearer ${customer.token}`)
-      .send({ serviceId, startTime })
+      .send({ ...customer, serviceIds: [serviceId], startTime })
       .expect(201);
 
     expect(res.body.data.totalCents).toBe(5_000_000);
@@ -54,27 +53,14 @@ describe('Bookings (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/bookings')
-      .set('Authorization', `Bearer ${customer.token}`)
-      .send({ serviceId, startTime })
+      .send({ ...customer, serviceIds: [serviceId], startTime })
       .expect(201);
 
-    const otherCustomer = await registerAndLogin(app, 'customer');
+    const otherCustomer = newCustomer();
     await request(app.getHttpServer())
       .post('/bookings')
-      .set('Authorization', `Bearer ${otherCustomer.token}`)
-      .send({ serviceId, startTime })
+      .send({ ...otherCustomer, serviceIds: [serviceId], startTime })
       .expect(409);
-  });
-
-  it('forbids a business_owner from creating a booking', async () => {
-    const { serviceId, owner } = await setup();
-    const startTime = turnIn(72);
-
-    await request(app.getHttpServer())
-      .post('/bookings')
-      .set('Authorization', `Bearer ${owner.token}`)
-      .send({ serviceId, startTime })
-      .expect(403);
   });
 
   it('cancels a booking outside the 24h window and frees the slot', async () => {
@@ -82,13 +68,12 @@ describe('Bookings (e2e)', () => {
     const startTime = turnIn(72);
     const booking = await request(app.getHttpServer())
       .post('/bookings')
-      .set('Authorization', `Bearer ${customer.token}`)
-      .send({ serviceId, startTime })
+      .send({ ...customer, serviceIds: [serviceId], startTime })
       .expect(201);
 
     const cancelRes = await request(app.getHttpServer())
-      .post(`/bookings/${booking.body.data.id}/cancel`)
-      .set('Authorization', `Bearer ${customer.token}`)
+      .post(`/bookings/link/${booking.body.data.link}/cancel`)
+      .send({ refundCents: 0 })
       .expect(201);
     expect(cancelRes.body.data.status).toBe('cancelled');
 
@@ -102,38 +87,5 @@ describe('Bookings (e2e)', () => {
     expect(
       turns.some((t: { startTime: string }) => t.startTime === startTime),
     ).toBe(true);
-  });
-
-  it('rejects cancelling a paid booking inside the 24h window', async () => {
-    const { serviceId, customer } = await setup();
-    const startTime = turnIn(2);
-    const booking = await request(app.getHttpServer())
-      .post('/bookings')
-      .set('Authorization', `Bearer ${customer.token}`)
-      .send({ serviceId, startTime })
-      .expect(201);
-
-    await simulatePayment(app, customer.token, booking.body.data.id);
-
-    await request(app.getHttpServer())
-      .post(`/bookings/${booking.body.data.id}/cancel`)
-      .set('Authorization', `Bearer ${customer.token}`)
-      .expect(400);
-  });
-
-  it('forbids cancelling someone else booking', async () => {
-    const { serviceId, customer } = await setup();
-    const startTime = turnIn(72);
-    const booking = await request(app.getHttpServer())
-      .post('/bookings')
-      .set('Authorization', `Bearer ${customer.token}`)
-      .send({ serviceId, startTime })
-      .expect(201);
-
-    const otherCustomer = await registerAndLogin(app, 'customer');
-    await request(app.getHttpServer())
-      .post(`/bookings/${booking.body.data.id}/cancel`)
-      .set('Authorization', `Bearer ${otherCustomer.token}`)
-      .expect(403);
   });
 });

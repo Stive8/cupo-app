@@ -40,6 +40,17 @@ const BUSY = [
 ];
 const EXCLUSION_VIOLATION = '23P01';
 
+function byService<T extends { serviceId: string }>(items: T[]) {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    groups.set(item.serviceId, [...(groups.get(item.serviceId) ?? []), item]);
+  }
+  return groups;
+}
+
+const crosses = (items: Range[] | undefined, turn: Range): boolean =>
+  !!items?.some((item) => overlaps(item, turn));
+
 /** Dice qué ratos están libres. Los turnos se calculan, no se guardan. */
 @Injectable()
 export class AvailabilityService {
@@ -51,17 +62,27 @@ export class AvailabilityService {
     days: number,
     exceptBookingId?: string,
   ): Promise<ServiceTurns[]> {
+    const services = await this.dataSource.manager.find(Service, {
+      where: { businessId: business.id, isActive: true },
+      order: { name: 'ASC' },
+    });
+    return this.turnsOf([{ business, services }], from, days, exceptBookingId);
+  }
+
+  /** Lo mismo para varios negocios a la vez, sin consultar uno por uno. */
+  async turnsOf(
+    offers: { business: Business; services: Service[] }[],
+    from: string,
+    days: number,
+    exceptBookingId?: string,
+  ): Promise<ServiceTurns[]> {
     const { manager } = this.dataSource;
     const range = {
-      businessId: business.id,
+      businessId: In(offers.map(({ business }) => business.id)),
       startTime: LessThan(atMinute(addDays(from, days), 0)),
       endTime: MoreThan(atMinute(from, 0)),
     };
-    const [services, bookings, closures] = await Promise.all([
-      manager.find(Service, {
-        where: { businessId: business.id, isActive: true },
-        order: { name: 'ASC' },
-      }),
+    const [bookings, closures] = await Promise.all([
       manager.find(Booking, {
         where: {
           ...range,
@@ -71,29 +92,27 @@ export class AvailabilityService {
       }),
       manager.find(Closure, { where: range }),
     ]);
+    const taken = byService(bookings);
+    const closed = byService(closures);
 
     const now = new Date();
     const allDays = Array.from({ length: days }, (_, i) => addDays(from, i));
-    return services.map((service) => {
-      const own = (item: { serviceId: string }) =>
-        item.serviceId === service.id;
-      const taken = bookings.filter(own);
-      const closed = closures.filter(own);
-      return {
+    return offers.flatMap(({ business, services }) =>
+      services.map((service) => ({
         service,
         turns: allDays
           .flatMap((day) => turnsOfDay(business, service, day))
-          .filter((turn) => !taken.some((booking) => overlaps(booking, turn)))
+          .filter((turn) => !crosses(taken.get(service.id), turn))
           .map((turn) => ({
             ...turn,
-            status: closed.some((closure) => overlaps(closure, turn))
+            status: crosses(closed.get(service.id), turn)
               ? 'closed'
               : turn.endTime <= now
                 ? 'past'
                 : 'free',
           })),
-      };
-    });
+      })),
+    );
   }
 
   /** Bloquear la cancha pone en fila las reservas y cierres simultáneos. */

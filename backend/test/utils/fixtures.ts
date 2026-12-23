@@ -13,12 +13,43 @@ export interface TestUser {
   email: string;
 }
 
-export async function registerAndLogin(
+/** Quien reserva: un nombre y un celular, sin cuenta. */
+export interface TestCustomer {
+  customerName: string;
+  customerPhone: string;
+}
+
+let lastPhone = Math.floor(Math.random() * 900_000_000) + 3_000_000_000;
+
+export const newCustomer = (
+  overrides: Partial<TestCustomer> = {},
+): TestCustomer => ({
+  customerName: 'Cliente de prueba',
+  customerPhone: `+57${++lastPhone}`,
+  ...overrides,
+});
+
+/** Entra con el celular. Sin WhatsApp configurado, el código llega en la respuesta. */
+export async function loginByPhone(
   app: INestApplication,
-  role: 'customer' | 'business_owner',
+  phone: string,
+): Promise<{ token: string; userId: string }> {
+  const sent = await request(app.getHttpServer())
+    .post('/auth/phone/code')
+    .send({ phone })
+    .expect(200);
+  const res = await request(app.getHttpServer())
+    .post('/auth/phone/verify')
+    .send({ phone, code: sent.body.data.testCode })
+    .expect(200);
+  return { token: res.body.data.accessToken, userId: res.body.data.user.id };
+}
+
+export async function registerOwner(
+  app: INestApplication,
   overrides: { email?: string; fullName?: string; phone?: string } = {},
 ): Promise<TestUser> {
-  const email = overrides.email ?? uniqueEmail(role);
+  const email = overrides.email ?? uniqueEmail('owner');
 
   const registerRes = await request(app.getHttpServer())
     .post('/auth/register')
@@ -26,7 +57,7 @@ export async function registerAndLogin(
       email,
       password: TEST_PASSWORD,
       fullName: overrides.fullName ?? 'Test User',
-      role,
+      role: 'business_owner',
       phone: overrides.phone,
     })
     .expect(201);
@@ -125,31 +156,37 @@ export async function createService(
   return res.body.data.id;
 }
 
+export interface TestBooking {
+  id: string;
+  link: string;
+  status: string;
+  serviceId: string;
+  depositCents: number;
+  totalCents: number;
+}
+
 /** Paga el depósito con el modo simulado. */
 export async function simulatePayment(
   app: INestApplication,
-  customerToken: string,
-  bookingId: string,
+  { link }: Pick<TestBooking, 'link'>,
   outcome: 'approved' | 'rejected' = 'approved',
 ): Promise<void> {
   await request(app.getHttpServer())
-    .post(`/payments/booking/${bookingId}/simulate`)
-    .set('Authorization', `Bearer ${customerToken}`)
+    .post(`/payments/link/${link}/simulate`)
     .send({ outcome })
     .expect(201);
 }
 
 export async function createBooking(
   app: INestApplication,
-  customerToken: string,
+  customer: TestCustomer,
   serviceId: string,
   startTime: string,
   turns?: number,
-): Promise<{ id: string; depositCents: number; totalCents: number }> {
+): Promise<TestBooking> {
   const res = await request(app.getHttpServer())
     .post('/bookings')
-    .set('Authorization', `Bearer ${customerToken}`)
-    .send({ serviceId, startTime, turns })
+    .send({ ...customer, serviceIds: [serviceId], startTime, turns })
     .expect(201);
 
   return res.body.data;
