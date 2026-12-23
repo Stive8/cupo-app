@@ -100,8 +100,9 @@ export default function HelpPage() {
             <TextLink href="/cancelaciones">Cancelaciones y devoluciones</TextLink>.
           </Question>
           <Question title="Escribí mal mi celular, ¿qué hago?">
-            Abre tu reserva y corrígelo ahí mismo. El enlace cambia y el anterior
-            deja de servir.
+            Si pagaste anticipo, abre tu reserva y corrígelo ahí mismo. El enlace cambia y el
+            anterior deja de servir. Si reservaste sin anticipo, ya lo comprobamos con el código:
+            para usar otro, cancela y reserva de nuevo.
           </Question>
         </div>
       </InfoSection>

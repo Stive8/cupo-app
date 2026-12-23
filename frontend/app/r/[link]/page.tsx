@@ -5,10 +5,12 @@ import {
   bookingTitle,
   cancelledNote,
   contactUrl,
+  hasAppDeposit,
   mapUrl,
   placeOf,
   shareText,
   whatOf,
+  withoutRehearsal,
   lateNightNote,
 } from '@/lib/booking-text';
 import {
@@ -75,7 +77,16 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
       {status === 'completed' && booking.paidCents > 0 && (
         <p>Pagaste {formatCents(booking.paidCents)}.</p>
       )}
-      {status === 'cancelled' && <p>{cancelledNote(booking)}</p>}
+      {status === 'cancelled' && (
+        <p>{cancelledNote(IS_TRIAL ? withoutRehearsal(booking) : booking)}</p>
+      )}
+      {IS_TRIAL && hasAppDeposit(booking) && (
+        <Note>
+          {status === 'cancelled'
+            ? 'El anticipo fue un ensayo: no se te cobró, así que no hay nada que devolverte.'
+            : 'El anticipo fue un ensayo: no se te cobró.'}
+        </Note>
+      )}
       {status === 'cancelled' && canReportPayment && (
         <div className="flex flex-col gap-3">
           <p>
@@ -202,10 +213,7 @@ async function Ready({ booking }: { booking: OwnBooking }) {
           booking.depositCents > 0 &&
           `Hasta el ${formatMoment(booking.changeUntil)} puedes cambiarla, o cancelar y que te devuelvan el anticipo.`}
       </p>
-      {IS_TRIAL && booking.paidCents > 0 && !booking.paymentReportedAt && (
-        <Note>El pago fue un ensayo: no se te cobró nada.</Note>
-      )}
-      {phone && (
+      {phone && booking.canCorrectPhone && (
         <CorrectPhone link={booking.link} phone={formatPhone(phone)} sendsWhatsApp={whatsapp} />
       )}
       {!whatsapp && (

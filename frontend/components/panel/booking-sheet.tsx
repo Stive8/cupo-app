@@ -434,7 +434,9 @@ function RepeatSheet({ booking, onClose }: BookingSheetProps) {
       {isPremium ? (
         <>
           <div role="group" aria-label="¿Cuántas semanas?">
-            <p className="mb-1.5 font-semibold">¿Cuántas semanas más?</p>
+            <p className="mb-1.5 font-semibold">
+              {booking.seriesId ? '¿Hasta cuántas semanas después de esta?' : '¿Cuántas semanas más?'}
+            </p>
             <div className="flex flex-wrap gap-2">
               {WEEKS.map((count) => (
                 <Chip key={count} selected={count === weeks} onClick={() => setWeeks(count)}>
@@ -446,13 +448,14 @@ function RepeatSheet({ booking, onClose }: BookingSheetProps) {
           <p className="text-muted-foreground">
             Cada semana queda como una reserva aparte, con el precio de ese día y sin anticipo.
             Puedes cobrar, mover o cancelar una sin tocar las demás.
+            {booking.seriesId && ' Las que ya están apartadas no se repiten.'}
           </p>
           <ErrorText>{error}</ErrorText>
           <Action
             disabled={pending}
             onClick={() => submit(() => repeatBooking(booking.id, weeks), setResult)}
           >
-            {pending ? 'Apartando…' : `Apartar ${weeks} semanas`}
+            {pending ? 'Apartando…' : `${booking.seriesId ? 'Completar' : 'Apartar'} ${weeks} semanas`}
           </Action>
         </>
       ) : (

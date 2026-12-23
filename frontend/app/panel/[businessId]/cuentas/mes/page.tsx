@@ -5,6 +5,7 @@ import { actionClass } from '@/components/kit';
 import { GoLink } from '@/components/nav/going';
 import { PremiumTeaser } from '@/components/panel/premium';
 import { isMonth, dayKey } from '@/lib/format';
+import { workdayOf } from '@/lib/schedule';
 import { apiFetch } from '@/lib/server/api';
 import { getManagedBusiness } from '@/lib/server/businesses';
 import { requirePanel } from '@/lib/server/session';
@@ -26,7 +27,7 @@ export default async function MonthPage({
   const business = await getManagedBusiness(token, businessId);
   if (!business.isOwner) redirect(`/panel/${businessId}`);
 
-  const current = dayKey(new Date()).slice(0, 7);
+  const current = workdayOf(business, new Date()).slice(0, 7);
   const first = dayKey(business.createdAt).slice(0, 7);
   const month = isMonth(mes) && mes >= first && mes <= current ? mes : current;
 

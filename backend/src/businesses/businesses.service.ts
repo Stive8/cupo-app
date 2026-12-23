@@ -11,6 +11,7 @@ import {
   EntityManager,
   In,
   IsNull,
+  MoreThan,
   Not,
   Repository,
 } from 'typeorm';
@@ -32,6 +33,8 @@ import {
 import { StaffMember } from './entities/staff-member.entity';
 import { hasOverlappingDays } from './schedule';
 import { rulesOf } from './verticals';
+import { PENDING_HOLD_MINUTES } from '../common/constants';
+import { MINUTE_MS } from '../common/time';
 import { findPremiumUntil } from '../premium/premium-until';
 import { CreateBusinessDto } from './dto/create-business.dto';
 import { UpdateBusinessDto } from './dto/update-business.dto';
@@ -279,10 +282,30 @@ export class BusinessesService {
         'Solo el dueño cambia a dónde le pagan el anticipo',
       );
     }
+    if (dto.directPayment === null) await this.assertNobodyPaying(id);
     Object.assign(business, dto);
     this.assertSchedule(business);
     if (dto.cityCode) business.city = findCity(dto.cityCode)!.name;
     return this.businessesRepository.save(business);
+  }
+
+  /** A quien ya le dijimos a dónde pagar no se le puede quitar el "Ya pagué". */
+  private async assertNobodyPaying(id: string): Promise<void> {
+    const isPaying = await this.dataSource.manager.exists(Booking, {
+      where: {
+        businessId: id,
+        status: BookingStatus.PENDING,
+        paymentReportedAt: IsNull(),
+        createdAt: MoreThan(
+          new Date(Date.now() - PENDING_HOLD_MINUTES * MINUTE_MS),
+        ),
+      },
+    });
+    if (isPaying) {
+      throw new ConflictException(
+        `Alguien acaba de reservar y puede estar pagándote. Espera ${PENDING_HOLD_MINUTES} minutos y vuelve a intentar`,
+      );
+    }
   }
 
   /** Dos jornadas que se pisan ofrecerían la misma hora dos veces. */

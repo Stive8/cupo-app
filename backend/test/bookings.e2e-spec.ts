@@ -139,7 +139,11 @@ describe('Bookings (e2e)', () => {
       });
 
       // Menos de 24 horas antes también se puede: no hay anticipo que cuidar.
-      for (const startTime of [turnIn(4), turnIn(6)]) {
+      // Son dos turnos: a las 11 p. m. pasarían al día siguiente, a cualquier hora que corra.
+      const [first, last] = [4, 5, 6, 7]
+        .filter((h) => bogotaDay(turnIn(h)) === bogotaDay(turnIn(h + 1)))
+        .map(turnIn);
+      for (const startTime of [first, last]) {
         await http()
           .post(`/bookings/link/${link}/reschedule`)
           .send({ serviceId, startTime })
@@ -147,7 +151,7 @@ describe('Bookings (e2e)', () => {
       }
       const seen = await http().get(`/bookings/link/${link}`).expect(200);
       expect(seen.body.data).toMatchObject({
-        startTime: turnIn(6),
+        startTime: last,
         paidCents: 0,
         balanceCents: 10_000_000,
         canCancel: true,

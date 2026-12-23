@@ -136,7 +136,7 @@ export function Accounts({
             {summary.days.map(({ day, inCents, outCents }) => (
               <div key={day} className={ROW}>
                 <span>
-                  <span className="block font-semibold">{formatRelativeDay(day)}</span>
+                  <span className="block font-semibold">{formatRelativeDay(day, summary.to)}</span>
                   <span className="block text-[15px] text-muted-foreground">
                     {outCents ? `Salieron ${formatCents(outCents)}` : 'Sin gastos'}
                   </span>

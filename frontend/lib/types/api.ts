@@ -302,6 +302,8 @@ export interface OwnBooking extends BookingView {
   canCancel: boolean;
   /** Puede avisar que ya le pagó al negocio, aunque se le pasara el plazo. */
   canReportPayment: boolean;
+  /** Si lo comprobó con un código, el celular no se cambia. */
+  canCorrectPhone: boolean;
   /** Lo que le devuelven si cancela ahora. */
   cancelRefundCents: number;
   /** El anticipo que pierde si cancela ahora. */

@@ -161,11 +161,16 @@ export class BookingsService implements OnApplicationBootstrap {
       // Poner en fila las reservas de un celular hace exacto el límite.
       await lockContact(manager, customerPhone);
       const pending = await manager.count(Booking, {
-        where: { customerPhone, status: BookingStatus.PENDING },
+        where: {
+          customerPhone,
+          status: BookingStatus.PENDING,
+          // Si el negocio nunca respondió por una que ya pasó, no lo frena.
+          endTime: MoreThan(new Date()),
+        },
       });
       if (pending >= MAX_PENDING_BOOKINGS) {
         throw new ConflictException(
-          `Ese celular tiene ${pending} reservas sin pagar o por confirmar. Paga una o espera ${PENDING_HOLD_MINUTES} minutos`,
+          `Ese celular tiene ${pending} reservas sin pagar o por confirmar. Paga una, espera a que venza o a que el negocio la confirme`,
         );
       }
 
@@ -473,13 +478,16 @@ export class BookingsService implements OnApplicationBootstrap {
       booking.seriesId ??= randomUUID();
       return manager.save(booking);
     });
+    // Por semana y no por hora: la que se movió de día también cuenta.
     const taken = new Set(
       (
         await this.bookingsRepository.find({
           where: { seriesId: base.seriesId!, status: In(PLAYED_OR_BOOKED) },
           select: { id: true, startTime: true },
         })
-      ).map(({ startTime }) => +startTime),
+      ).map(({ startTime }) =>
+        Math.round((+startTime - +base.startTime) / WEEK_MS),
+      ),
     );
 
     const now = Date.now();
@@ -487,9 +495,9 @@ export class BookingsService implements OnApplicationBootstrap {
     const result: RepeatResult = { booked: [], skipped: [] };
     let problem: Error | null = null;
     for (let week = passed + 1; week <= passed + weeks; week++) {
+      if (taken.has(week)) continue;
       // Colombia no cambia de hora: una semana siempre dura lo mismo.
       const startTime = new Date(+base.startTime + week * WEEK_MS);
-      if (taken.has(+startTime)) continue;
       try {
         await this.dataSource.transaction((manager) =>
           this.bookAgain(manager, business, base, startTime, userId),
@@ -990,6 +998,7 @@ export class BookingsService implements OnApplicationBootstrap {
         (view.status === BookingStatus.PENDING && !view.paymentReportedAt) ||
         (isConfirmed && view.startTime > new Date()),
       canReportPayment: view.hasDirectPayment && this.canReportPayment(view),
+      canCorrectPhone: this.canCorrectPhone(view),
       cancelRefundCents: isConfirmed ? view.paidCents - cancelKeptCents : 0,
       cancelKeptCents,
     };
@@ -1100,11 +1109,8 @@ export class BookingsService implements OnApplicationBootstrap {
     userId: string,
   ): Promise<CustomerSummary[]> {
     await this.businessesService.findOneManaged(businessId, userId);
-    const bookings = await this.findViews({
-      businessId,
-      status: In([BookingStatus.PENDING, ...PLAYED_OR_BOOKED]),
-    });
     const now = new Date();
+    const bookings = await this.findVisits(businessId, now);
     const customers = new Map<string, CustomerSummary>();
     for (const booking of bookings) {
       const { fullName, phone } = booking.customer;
@@ -1129,6 +1135,14 @@ export class BookingsService implements OnApplicationBootstrap {
     );
   }
 
+  /** Las que están en firme y las que faltan por pagar, si no han pasado sin confirmarse. */
+  private findVisits(businessId: string, now: Date): Promise<BookingView[]> {
+    return this.findViews([
+      { businessId, status: In(PLAYED_OR_BOOKED) },
+      { businessId, status: BookingStatus.PENDING, endTime: MoreThan(now) },
+    ]);
+  }
+
   /** Vinieron varias veces, no han vuelto en un mes y no tienen nada apartado. */
   async getLapsed(
     businessId: string,
@@ -1136,11 +1150,8 @@ export class BookingsService implements OnApplicationBootstrap {
   ): Promise<LapsedCustomer[]> {
     await this.businessesService.findOneManaged(businessId, userId);
     await this.businessesService.assertPremium(businessId);
-    const bookings = await this.findViews({
-      businessId,
-      status: In([BookingStatus.PENDING, ...PLAYED_OR_BOOKED]),
-    });
     const now = new Date();
+    const bookings = await this.findVisits(businessId, now);
     const since = new Date(+now - LAPSED_DAYS * 24 * HOUR_MS);
     const customers = new Map<string, LapsedCustomer>();
     const coming = new Set<string>();
@@ -1281,14 +1292,18 @@ export class BookingsService implements OnApplicationBootstrap {
     });
   }
 
-  /** Corrige el celular y reenvía la confirmación. El enlace anterior deja de servir. */
+  /**
+   * Corrige el celular y reenvía la confirmación. El enlace anterior deja de servir.
+   * Sin anticipo no se puede: ese celular ya se comprobó con un código, y cambiarlo
+   * dejaría apartar sin límite con números que nadie comprobó.
+   */
   correctPhone(
     link: string,
     { customerPhone }: CorrectPhoneDto,
   ): Promise<{ link: string }> {
     return this.dataSource.transaction(async (manager) => {
       const booking = await this.lockByLink(manager, link);
-      if (booking.status !== BookingStatus.CONFIRMED || booking.userId) {
+      if (!this.canCorrectPhone(booking)) {
         throw new ConflictException(
           'Ya no se puede cambiar el celular de esta reserva',
         );
@@ -1310,6 +1325,14 @@ export class BookingsService implements OnApplicationBootstrap {
       }
       return { link: this.linkOf(booking) };
     });
+  }
+
+  private canCorrectPhone({
+    status,
+    userId,
+    depositCents,
+  }: Pick<Booking, 'status' | 'userId' | 'depositCents'>): boolean {
+    return status === BookingStatus.CONFIRMED && !userId && depositCents > 0;
   }
 
   private async paidCents(

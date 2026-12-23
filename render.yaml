@@ -24,6 +24,9 @@ services:
         value: 'true'
       - key: JWT_EXPIRES_IN
         value: 24h
+      # Dirección de la web, para los enlaces de los mensajes y correos.
+      - key: APP_URL
+        value: https://cupo-app-orpin.vercel.app
       - key: JWT_SECRET
         generateValue: true
       - key: DATABASE_URL
