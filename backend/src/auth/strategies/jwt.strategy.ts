@@ -10,6 +10,10 @@ export interface JwtPayload {
   role: UserRole;
 }
 
+/** Al cambiar la contraseña, las sesiones de antes dejan de servir. `iat` va en segundos. */
+const isFromOldPassword = (iat: number, changedAt: Date | null): boolean =>
+  changedAt !== null && iat < Math.floor(changedAt.getTime() / 1000);
+
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
@@ -23,9 +27,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: JwtPayload): Promise<JwtPayload> {
+  async validate(payload: JwtPayload & { iat: number }): Promise<JwtPayload> {
     const user = await this.usersService.findById(payload.sub);
-    if (!user) {
+    if (!user || isFromOldPassword(payload.iat, user.passwordChangedAt)) {
       throw new UnauthorizedException('La sesión ya no es válida');
     }
     return { sub: user.id, role: user.role };

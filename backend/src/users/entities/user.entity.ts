@@ -31,6 +31,13 @@ export class User {
   @Column({ name: 'password_hash', type: 'varchar', nullable: true })
   passwordHash: string | null;
 
+  @Column({
+    name: 'password_changed_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  passwordChangedAt: Date | null;
+
   @Column({ name: 'full_name' })
   fullName: string;
 

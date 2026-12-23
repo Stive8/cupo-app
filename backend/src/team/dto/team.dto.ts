@@ -1,11 +1,6 @@
-import {
-  IsEmail,
-  IsNotEmpty,
-  IsString,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { NormalizeEmail, Trim } from '../../common/transforms';
+import { IsNewPassword } from '../../common/decorators/is-new-password.decorator';
 
 export class InviteMemberDto {
   @Trim()
@@ -20,9 +15,6 @@ export class AcceptInvitationDto {
   @IsEmail({}, { message: 'Escribe un correo válido' })
   email: string;
 
-  // bcrypt solo usa los primeros 72 bytes.
-  @IsString()
-  @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres' })
-  @MaxLength(72, { message: 'La contraseña puede tener máximo 72 caracteres' })
+  @IsNewPassword()
   password: string;
 }

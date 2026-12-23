@@ -8,7 +8,7 @@ import 'server-only';
 export const IS_TRIAL = true;
 
 /** Fecha desde la que rigen la política de datos y los términos. Cambiarla si cambia el texto. */
-export const LEGAL_SINCE = '22 de diciembre de 2026';
+export const LEGAL_SINCE = '23 de diciembre de 2026';
 
 export interface Contact {
   /** Quién responde por Cupo y por los datos. */

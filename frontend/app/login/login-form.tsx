@@ -52,6 +52,9 @@ export function LoginForm() {
           autoComplete="current-password"
           required
         />
+        <Link href="/recuperar" className="self-start font-semibold underline">
+          ¿Olvidaste tu contraseña?
+        </Link>
         <ErrorText>{error}</ErrorText>
         <Action type="submit" disabled={loading}>
           {loading ? 'Entrando…' : 'Entrar'}

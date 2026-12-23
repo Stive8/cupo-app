@@ -10,6 +10,7 @@ require('dotenv').config({
 
 const TABLES_TO_TRUNCATE = [
   'phone_codes',
+  'password_codes',
   'notifications',
   'payments',
   'bookings',

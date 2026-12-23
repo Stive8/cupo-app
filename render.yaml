@@ -28,3 +28,8 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
+      # Correos (recuperar la contraseña y avisos). Se escriben en Render, nunca aquí.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_FROM_EMAIL
+        sync: false

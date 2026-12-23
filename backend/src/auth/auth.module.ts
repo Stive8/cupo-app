@@ -7,6 +7,8 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { UsersModule } from '../users/users.module';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
+import { OneTimeCodesService } from './one-time-codes.service';
+import { PasswordResetService } from './password-reset.service';
 import { PhoneAuthService } from './phone-auth.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
@@ -27,7 +29,13 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, PhoneAuthService, JwtStrategy],
+  providers: [
+    AuthService,
+    PhoneAuthService,
+    PasswordResetService,
+    OneTimeCodesService,
+    JwtStrategy,
+  ],
   exports: [AuthService],
 })
 export class AuthModule {}
