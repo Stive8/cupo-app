@@ -7,7 +7,8 @@ export function safeRedirect(path: string | null): string | null {
 
 /** La pantalla principal de cada quien después de entrar. */
 export function homeFor(role: UserRole): string {
-  return role === 'customer' ? '/reservas' : '/panel';
+  if (role === 'customer') return '/reservas';
+  return role === 'admin' ? '/admin' : '/panel';
 }
 
 /**

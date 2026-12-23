@@ -4,22 +4,23 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Action, ErrorText, Note, TextField } from '@/components/kit';
 import { useSubmit } from '@/components/panel/use-submit';
-import { goAfterAuth } from '@/lib/safe-redirect';
+import { goAfterAuth, homeFor } from '@/lib/safe-redirect';
 import type { ActionResult } from '@/lib/server/action';
+import type { UserRole } from '@/lib/types/api';
 import { sendPasswordCode } from './actions';
 
 async function resetPassword(
   email: string,
   code: string,
   password: string,
-): Promise<ActionResult> {
+): Promise<ActionResult<UserRole>> {
   const res = await fetch('/api/auth/contrasena', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, code, password }),
   });
   const json = await res.json();
-  return res.ok ? { ok: true, data: null } : { ok: false, error: json.message };
+  return res.ok ? { ok: true, data: json.user.role } : { ok: false, error: json.message };
 }
 
 /** Correo y luego código con la contraseña nueva. Al terminar ya queda adentro. */
@@ -46,7 +47,7 @@ export function RecoverForm() {
     if (code.length < 6) return setError('El código tiene 6 dígitos');
     submit(
       () => resetPassword(email, code, password),
-      () => goAfterAuth('/panel'),
+      (role) => goAfterAuth(homeFor(role)),
     );
   }
 
@@ -56,7 +57,7 @@ export function RecoverForm() {
         <h1 className="letrero-1">
           ¿Olvidaste tu contraseña?
         </h1>
-        <p>Escribe el correo con el que entras a tu negocio y te damos un código para cambiarla.</p>
+        <p>Escribe el correo con el que entras a Cupo y te damos un código para cambiarla.</p>
         <TextField
           label="Correo"
           type="email"

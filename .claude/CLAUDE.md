@@ -69,7 +69,7 @@ backend/src/
 - El negocio puede apartar para alguien sin cuenta: queda confirmada de una vez y sin anticipo
 - Cupo Premium es por negocio y trae tres cosas: horas fijas, cuentas del mes (comparar, lo de cada barbero o cancha, Excel) y clientes que dejaron de venir. Nada de lo que era gratis se quitó. Lo que es de Premium se corta en el backend con `BusinessesService.assertPremium`; en la web solo se muestra qué se gana
 - El dueño lo prueba 30 días, una sola vez por negocio. Lo pagado, lo de fundadores y las cortesías los activa a mano quien administra Cupo en `/admin`; los meses se suman a lo que quede. Nada se cobra ni se renueva solo. Se avisa 7 días antes de vencer
-- `/admin` es para el rol `admin`, que se pone en la base (nadie se registra así) y también sirve para tener negocios propios. No da acceso a los negocios de otros
+- `/admin` es para el rol `admin`, que se pone en la base (nadie se registra así) y también sirve para tener negocios propios. No da acceso a los negocios de otros. Al entrar abre `/admin`, y sin negocio propio no se le pide crear uno
 - Hora fija (`bookings.series_id`): repite una reserva 4, 8 o 12 semanas. Son reservas sueltas, en firme y sin anticipo, con el precio de cada día; la semana ocupada o cerrada se salta y se dice cuál. Siguen en pie si se vence Premium, y soltarlas no lo pide
 - Dejó de venir: vino dos veces o más, la última hace más de 30 días, y no tiene nada apartado. El negocio le escribe a mano por WhatsApp
 - El porcentaje de cada barbero (`share_percentage`) lo ve solo el dueño (`select: false`). Se calcula sobre lo que valen sus citas cumplidas, y al cambiarlo cambia también en los meses pasados
