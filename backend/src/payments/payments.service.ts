@@ -9,13 +9,20 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomUUID, timingSafeEqual } from 'crypto';
-import { DataSource, EntityManager, Not, Repository } from 'typeorm';
+import { DataSource, EntityManager, IsNull, Not, Repository } from 'typeorm';
+import {
+  BookingEventsService,
+  CUSTOMER,
+  fromBusiness,
+  SYSTEM,
+} from '../bookings/booking-events.service';
 import { BookingsService } from '../bookings/bookings.service';
 import {
   Booking,
   BookingStatus,
   CancellationReason,
 } from '../bookings/entities/booking.entity';
+import { BookingEventType } from '../bookings/entities/booking-event.entity';
 import { BusinessesService } from '../businesses/businesses.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Business } from '../businesses/entities/business.entity';
@@ -52,6 +59,7 @@ export class PaymentsService {
     private readonly bookingsService: BookingsService,
     private readonly businessesService: BusinessesService,
     private readonly notificationsService: NotificationsService,
+    private readonly events: BookingEventsService,
   ) {}
 
   /**
@@ -124,16 +132,7 @@ export class PaymentsService {
     userId: string,
     { provider }: CollectPaymentDto,
   ): Promise<Payment> {
-    return this.dataSource.transaction(async (manager) => {
-      const booking = await this.bookingsService.lockBooking(
-        manager,
-        bookingId,
-      );
-      await this.businessesService.findOneManaged(
-        booking.businessId,
-        userId,
-        manager,
-      );
+    return this.changeOwn(bookingId, userId, async (manager, booking) => {
       if (
         booking.status !== BookingStatus.CONFIRMED &&
         booking.status !== BookingStatus.COMPLETED
@@ -148,7 +147,7 @@ export class PaymentsService {
       if (balanceCents <= 0) {
         throw new ConflictException('Esta reserva ya está pagada');
       }
-      return manager.save(
+      const payment = await manager.save(
         manager.create(Payment, {
           bookingId,
           provider,
@@ -160,6 +159,14 @@ export class PaymentsService {
           paidAt: new Date(),
         }),
       );
+      await this.events.record(
+        manager,
+        bookingId,
+        BookingEventType.COLLECTED,
+        fromBusiness(userId),
+        { amountCents: balanceCents, provider },
+      );
+      return payment;
     });
   }
 
@@ -167,53 +174,94 @@ export class PaymentsService {
   async undoCollect(paymentId: string, userId: string): Promise<void> {
     const payment = await this.paymentsRepository.findOne({
       where: { id: paymentId, provider: Not(PaymentProvider.WOMPI) },
-      relations: { booking: true },
     });
     if (!payment) {
       throw new NotFoundException('Cobro no encontrado');
     }
-    await this.businessesService.findOneManaged(
-      payment.booking.businessId,
-      userId,
-    );
-    const result = await this.paymentsRepository.softDelete({
-      id: paymentId,
-      status: PaymentStatus.APPROVED,
+    await this.changeOwn(payment.bookingId, userId, async (manager) => {
+      const result = await manager.softDelete(Payment, {
+        id: paymentId,
+        status: PaymentStatus.APPROVED,
+        deletedAt: IsNull(),
+      });
+      if (!result.affected) {
+        throw new ConflictException('Este cobro ya no se puede deshacer');
+      }
+      await this.events.record(
+        manager,
+        payment.bookingId,
+        BookingEventType.COLLECT_UNDONE,
+        fromBusiness(userId),
+        { amountCents: payment.amountCents, provider: payment.provider },
+      );
     });
-    if (!result.affected) {
-      throw new ConflictException('Este cobro ya no se puede deshacer');
-    }
   }
 
   /** El negocio registra que ya devolvió el dinero de una reserva cancelada. */
-  async markRefunded(bookingId: string, userId: string): Promise<void> {
-    const booking = await this.bookingsService.findById(bookingId);
-    await this.businessesService.findOneManaged(booking.businessId, userId);
-    const result = await this.paymentsRepository.update(
-      { bookingId, status: PaymentStatus.REFUND_PENDING },
-      { status: PaymentStatus.REFUNDED, refundedAt: new Date() },
-    );
-    if (!result.affected) {
-      throw new ConflictException(
-        'Esta reserva no tiene devoluciones pendientes',
-      );
-    }
+  markRefunded(bookingId: string, userId: string): Promise<void> {
+    return this.changeRefund(bookingId, userId, true);
   }
 
   /** Deshace la marca de devolución. */
-  async undoRefunded(bookingId: string, userId: string): Promise<void> {
-    const booking = await this.bookingsService.findById(bookingId);
-    await this.businessesService.findOneManaged(booking.businessId, userId);
-    const result = await this.paymentsRepository.update(
-      {
+  undoRefunded(bookingId: string, userId: string): Promise<void> {
+    return this.changeRefund(bookingId, userId, false);
+  }
+
+  private changeRefund(
+    bookingId: string,
+    userId: string,
+    refunded: boolean,
+  ): Promise<void> {
+    return this.changeOwn(bookingId, userId, async (manager) => {
+      const where = {
         bookingId,
-        status: PaymentStatus.REFUNDED,
-      },
-      { status: PaymentStatus.REFUND_PENDING, refundedAt: null },
-    );
-    if (!result.affected) {
-      throw new ConflictException('Esta reserva no tiene devoluciones hechas');
-    }
+        status: refunded
+          ? PaymentStatus.REFUND_PENDING
+          : PaymentStatus.REFUNDED,
+      };
+      const amountCents = await manager.sum(Payment, 'amountCents', where);
+      if (!amountCents) {
+        throw new ConflictException(
+          refunded
+            ? 'Esta reserva no tiene devoluciones pendientes'
+            : 'Esta reserva no tiene devoluciones hechas',
+        );
+      }
+      await manager.update(
+        Payment,
+        where,
+        refunded
+          ? { status: PaymentStatus.REFUNDED, refundedAt: new Date() }
+          : { status: PaymentStatus.REFUND_PENDING, refundedAt: null },
+      );
+      await this.events.record(
+        manager,
+        bookingId,
+        refunded ? BookingEventType.REFUNDED : BookingEventType.REFUND_UNDONE,
+        fromBusiness(userId),
+        { amountCents },
+      );
+    });
+  }
+
+  /** Cambia los pagos de una reserva del negocio, que queda bloqueada mientras tanto. */
+  private changeOwn<T>(
+    bookingId: string,
+    userId: string,
+    change: (manager: EntityManager, booking: Booking) => Promise<T>,
+  ): Promise<T> {
+    return this.dataSource.transaction(async (manager) => {
+      const booking = await this.bookingsService.lockBooking(
+        manager,
+        bookingId,
+      );
+      await this.businessesService.findOneManaged(
+        booking.businessId,
+        userId,
+        manager,
+      );
+      return change(manager, booking);
+    });
   }
 
   async findOneByBooking(
@@ -317,6 +365,13 @@ export class PaymentsService {
     if (!canConfirm) {
       payment.status = PaymentStatus.REFUND_PENDING;
       await manager.save(payment);
+      await this.events.record(
+        manager,
+        booking.id,
+        BookingEventType.PAID,
+        SYSTEM,
+        { amountCents: payment.amountCents, tooLate: true },
+      );
       await this.notifyCancelled(manager, booking);
       return;
     }
@@ -325,6 +380,13 @@ export class PaymentsService {
     booking.status = BookingStatus.CONFIRMED;
     await manager.save(payment);
     await manager.save(booking);
+    await this.events.record(
+      manager,
+      booking.id,
+      BookingEventType.PAID,
+      CUSTOMER,
+      { amountCents: payment.amountCents },
+    );
 
     const business = await this.findBusiness(manager, booking);
     await this.notificationsService.scheduleBookingConfirmed(
@@ -350,6 +412,7 @@ export class PaymentsService {
         manager,
         booking,
         CancellationReason.PAYMENT_REJECTED,
+        SYSTEM,
       );
       await this.notificationsService.notifyCustomer(
         booking,
@@ -368,12 +431,20 @@ export class PaymentsService {
     payment.status = PaymentStatus.REFUNDED;
     payment.refundedAt = new Date();
     await manager.save(payment);
+    await this.events.record(
+      manager,
+      booking.id,
+      BookingEventType.REFUNDED,
+      SYSTEM,
+      { amountCents: payment.amountCents },
+    );
 
     if (booking.status === BookingStatus.CONFIRMED) {
       await this.bookingsService.cancelLocked(
         manager,
         booking,
         CancellationReason.BUSINESS,
+        SYSTEM,
       );
       await this.notifyCancelled(manager, booking);
     }

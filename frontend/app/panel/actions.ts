@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { panelRequest, type ActionResult } from '@/lib/server/action';
 import type {
+  BookingEvent,
   BookingView,
   Business,
   BusinessVertical,
@@ -130,6 +131,9 @@ export async function openTurns(businessId: string, ranges: TurnRange[]): Promis
 
 export const listMoveOptions = async (id: string, day: string) =>
   panelRequest<MoveOption[]>('GET', `/bookings/${id}/move-options?day=${day}`);
+
+export const listBookingEvents = async (id: string) =>
+  panelRequest<BookingEvent[]>('GET', `/bookings/${id}/history`);
 
 export const moveBooking = async (
   id: string,

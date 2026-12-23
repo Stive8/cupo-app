@@ -77,6 +77,8 @@ backend/src/
 - El cliente cancela hasta que empiece. Con más de 24h le devuelven el anticipo; con menos, el negocio se queda solo con el anticipo pagado por la app: lo cobrado aparte se devuelve. El dueño cancela hasta que empiece y siempre devuelve todo
 - Al reservar se manda el precio que vio el cliente (`totalCents`) y al cancelar lo que se le dijo que perdía (`keptCents`): si ya no coinciden, el servidor responde 409 y no hace nada
 - No se borra un negocio con devoluciones pendientes
+- Cada cosa que le pasa a una reserva queda en `booking_events`, en la misma transacción del cambio (`BookingEventsService.record`): si se agrega una acción nueva, se registra ahí. No guarda datos del cliente. El dueño y el encargado ven el de cada reserva; el de todo el negocio (`/panel/<negocio>/negocio/historial`), solo el dueño
+- La reserva guarda por dónde llegó (`source`): portada, enlace del negocio o anotada por él. La portada se marca en la pestaña (`frontend/lib/visit.ts`); ante la duda cuenta como enlace, a favor del negocio. Lo dice el navegador, así que hay que comprobarlo mejor antes de cobrar comisión con ese dato
 - Quien reserva ve el celular del negocio (`businesses.phone`) para escribirle por WhatsApp. Sin Twilio, la app no promete mensajes
 - Dentro de una transacción, toda consulta usa su `manager`: pedir otra conexión ahí bloquea la app con muchas reservas a la vez
 - En canchas, y en barberías con anticipo, el cliente cambia la hora hasta 24h antes; en canchas, solo entre canchas iguales, y nunca a una que valga menos de lo que ya pagó
@@ -212,12 +214,20 @@ amount_cents INT, created_at, deleted_at
 ### bookings
 id UUID PK, user_id FK NULLABLE, customer_name, customer_phone,  ← user_id solo en reservas viejas hechas con cuenta
 by_business BOOL,  ← la apartó el negocio, no el cliente
+source ENUM('marketplace','link','business') NULLABLE,  ← por dónde llegó; null en las viejas
 business_id FK, service_id FK, staff_member_id FK NULLABLE,
 start_time TIMESTAMPTZ, end_time TIMESTAMPTZ,
 status ENUM('pending','confirmed','cancelled','completed'),
 total_cents INT, deposit_cents INT,
 notes TEXT, created_at, cancelled_at, no_show_at,
 cancellation_reason ENUM('customer','business','expired','payment_rejected')
+
+### booking_events
+id UUID PK, booking_id FK,
+type ENUM('created','paid','moved','phone_corrected','collected','collect_undone','no_show','no_show_undone','cancelled','refunded','refund_undone'),
+actor ENUM('customer','business','system'), user_id FK NULLABLE,  ← quién del negocio
+details JSONB, created_at, deleted_at
+← Historial de cada reserva: solo se agrega
 
 ### payments
 id UUID PK, booking_id FK,

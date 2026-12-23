@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { CourtImage, photoUrl } from '@/components/court-image';
 import { Action, actionClass, SectionTitle } from '@/components/kit';
+import { GoLink } from '@/components/nav/going';
 import { LogoutButton } from '@/components/nav/logout-button';
 import { draftFrom } from '@/components/wizard/draft';
 import type { EditableStep } from '@/components/wizard/editable';
@@ -104,6 +105,18 @@ export function MyBusiness({
             </SummaryRow>
           ))}
       </div>
+
+      {business.isOwner && (
+        <div className="mt-3">
+          <SectionTitle>Historial</SectionTitle>
+          <p className="pt-2.5 text-muted-foreground">
+            Quién reservó, cambió, cobró o canceló, y por dónde llegan tus clientes.
+          </p>
+          <GoLink href={`/panel/${business.id}/negocio/historial`} className={actionClass('link')}>
+            Ver el historial
+          </GoLink>
+        </div>
+      )}
 
       {team && <Team businessId={business.id} businessName={business.name} members={team} />}
 

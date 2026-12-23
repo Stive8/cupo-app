@@ -69,12 +69,26 @@ import { NotificationType } from '../notifications/entities/notification.entity'
 import { NotificationsService } from '../notifications/notifications.service';
 import { bookingIdOf, bookingLink, isBookingLink } from './booking-link';
 import {
+  Actor,
+  BookingEventsService,
+  CUSTOMER,
+  fromBusiness,
+  SYSTEM,
+} from './booking-events.service';
+import {
+  BookingEventType,
+  BookingPlace,
+} from './entities/booking-event.entity';
+import {
   Booking,
+  BookingSource,
   BookingStatus,
   CancellationReason,
 } from './entities/booking.entity';
 import {
+  BookingEventView,
   BookingView,
+  BusinessHistory,
   BusinessTasks,
   CustomerSummary,
   MoveOption,
@@ -93,6 +107,7 @@ const HOUR_MS = 60 * MINUTE_MS;
 const HOLD_MS = PENDING_HOLD_MINUTES * MINUTE_MS;
 /** Un cobro olvidado deja de recordarse después de estos días. */
 const COLLECT_REMINDER_DAYS = 7;
+const SOURCES_DAYS = 30;
 const PLAYED_OR_BOOKED = [BookingStatus.CONFIRMED, BookingStatus.COMPLETED];
 
 /** Lo que se aparta: qué, con quién, a qué hora y por cuánto. */
@@ -118,6 +133,7 @@ export class BookingsService implements OnApplicationBootstrap {
     private readonly notificationsService: NotificationsService,
     private readonly availability: AvailabilityService,
     private readonly codes: OneTimeCodesService,
+    private readonly events: BookingEventsService,
   ) {}
 
   /**
@@ -179,6 +195,7 @@ export class BookingsService implements OnApplicationBootstrap {
         manager.create(Booking, {
           ...range,
           userId: null,
+          source: dto.source ?? BookingSource.LINK,
           customerName: dto.customerName,
           customerPhone,
           businessId: business.id,
@@ -188,6 +205,12 @@ export class BookingsService implements OnApplicationBootstrap {
           depositCents,
           notes: dto.notes || null,
         }),
+      );
+      await this.events.record(
+        manager,
+        saved.id,
+        BookingEventType.CREATED,
+        CUSTOMER,
       );
       if (isFirm) {
         await this.notificationsService.scheduleBookingConfirmed(
@@ -395,6 +418,7 @@ export class BookingsService implements OnApplicationBootstrap {
           ...range,
           userId: null,
           byBusiness: true,
+          source: BookingSource.BUSINESS,
           customerName: dto.customerName,
           customerPhone: dto.customerPhone ?? null,
           businessId,
@@ -404,6 +428,12 @@ export class BookingsService implements OnApplicationBootstrap {
           depositCents: 0,
           notes: dto.notes || null,
         }),
+      );
+      await this.events.record(
+        manager,
+        booking.id,
+        BookingEventType.CREATED,
+        fromBusiness(userId),
       );
       await this.notificationsService.scheduleReminders(booking, manager);
       return booking;
@@ -528,7 +558,13 @@ export class BookingsService implements OnApplicationBootstrap {
         userId,
         manager,
       );
-      await this.moveLocked(manager, booking, business, dto);
+      await this.moveLocked(
+        manager,
+        booking,
+        business,
+        dto,
+        fromBusiness(userId),
+      );
       return booking;
     });
   }
@@ -538,6 +574,7 @@ export class BookingsService implements OnApplicationBootstrap {
     booking: Booking,
     business: Business,
     dto: RescheduleBookingDto,
+    by: Actor,
     assertAllowed: (service: Service, totalCents: number) => void = () => {},
   ): Promise<void> {
     if (
@@ -553,15 +590,41 @@ export class BookingsService implements OnApplicationBootstrap {
       : await this.moveService(manager, booking, business, dto);
     this.assertFuture(range.startTime);
     assertAllowed(service, range.totalCents);
+    const from = await this.placeOf(manager, booking);
     Object.assign(booking, range, {
       serviceId: service.id,
       staffMemberId: staffMember?.id ?? null,
     });
     await this.availability.saveBooking(manager, booking);
+    await this.events.record(manager, booking.id, BookingEventType.MOVED, by, {
+      from,
+      to: await this.placeOf(manager, booking),
+    });
     await this.notificationsService.scheduleBookingRescheduled(
       booking,
       manager,
     );
+  }
+
+  /** Cómo se llamaban la cancha y quien atiende, por si después cambian de nombre. */
+  private async placeOf(
+    manager: EntityManager,
+    booking: Booking,
+  ): Promise<BookingPlace> {
+    const service = await this.findService(manager, booking);
+    const staffMember = booking.staffMemberId
+      ? await manager.findOneOrFail(StaffMember, {
+          where: { id: booking.staffMemberId },
+          withDeleted: true,
+        })
+      : null;
+    return {
+      startTime: booking.startTime.toISOString(),
+      endTime: booking.endTime.toISOString(),
+      serviceName: service.name,
+      staffName: staffMember?.name ?? null,
+      totalCents: booking.totalCents,
+    };
   }
 
   private async moveService(
@@ -623,9 +686,47 @@ export class BookingsService implements OnApplicationBootstrap {
           'Solo se puede marcar cuando la reserva ya empezó',
         );
       }
+      if (noShow === (booking.noShowAt !== null)) return booking;
       booking.noShowAt = noShow ? new Date() : null;
-      return manager.save(booking);
+      await manager.save(booking);
+      await this.events.record(
+        manager,
+        id,
+        noShow ? BookingEventType.NO_SHOW : BookingEventType.NO_SHOW_UNDONE,
+        fromBusiness(userId),
+      );
+      return booking;
     });
+  }
+
+  /** Quién hizo qué con una reserva, en orden. */
+  async getHistory(id: string, userId: string): Promise<BookingEventView[]> {
+    const booking = await this.findById(id);
+    await this.businessesService.findOneManaged(booking.businessId, userId);
+    return this.events.findAll(booking);
+  }
+
+  /** Solo para el dueño: cuenta lo que hizo cada persona de su equipo. */
+  async getBusinessHistory(
+    businessId: string,
+    ownerId: string,
+  ): Promise<BusinessHistory> {
+    await this.businessesService.findOneOwned(businessId, ownerId);
+    const since = new Date(Date.now() - SOURCES_DAYS * 24 * HOUR_MS);
+    const count = (source: BookingSource) =>
+      this.bookingsRepository.countBy({
+        businessId,
+        source,
+        status: In(PLAYED_OR_BOOKED),
+        createdAt: MoreThan(since),
+      });
+    const [events, marketplace, link, business] = await Promise.all([
+      this.events.findRecent(businessId),
+      count(BookingSource.MARKETPLACE),
+      count(BookingSource.LINK),
+      count(BookingSource.BUSINESS),
+    ]);
+    return { events, sources: { marketplace, link, business } };
   }
 
   async findById(id: string): Promise<Booking> {
@@ -842,6 +943,7 @@ export class BookingsService implements OnApplicationBootstrap {
         manager,
         booking,
         CancellationReason.CUSTOMER,
+        CUSTOMER,
         inTime,
       );
       await this.notifyOwner(manager, booking, NotificationType.CANCELLATION);
@@ -906,6 +1008,7 @@ export class BookingsService implements OnApplicationBootstrap {
         booking,
         business,
         { ...dto, staffMemberId: undefined },
+        CUSTOMER,
         (service, totalCents) => {
           if (!isSameKind(service, current) || totalCents < paidCents) {
             throw new ConflictException(
@@ -934,6 +1037,12 @@ export class BookingsService implements OnApplicationBootstrap {
       if (booking.customerPhone !== customerPhone) {
         booking.customerPhone = customerPhone;
         await manager.save(booking);
+        await this.events.record(
+          manager,
+          booking.id,
+          BookingEventType.PHONE_CORRECTED,
+          CUSTOMER,
+        );
         await this.notificationsService.notifyCustomer(
           booking,
           NotificationType.CONFIRMATION,
@@ -1004,7 +1113,12 @@ export class BookingsService implements OnApplicationBootstrap {
         );
       }
 
-      await this.cancelLocked(manager, booking, CancellationReason.BUSINESS);
+      await this.cancelLocked(
+        manager,
+        booking,
+        CancellationReason.BUSINESS,
+        fromBusiness(userId),
+      );
       if (!booking.byBusiness) {
         await this.notificationsService.notifyCustomer(
           booking,
@@ -1024,6 +1138,7 @@ export class BookingsService implements OnApplicationBootstrap {
     manager: EntityManager,
     booking: Booking,
     reason: CancellationReason,
+    by: Actor,
     refundsDeposit = true,
   ): Promise<void> {
     booking.status = BookingStatus.CANCELLED;
@@ -1040,6 +1155,13 @@ export class BookingsService implements OnApplicationBootstrap {
         ...(!refundsDeposit && { provider: Not(PaymentProvider.WOMPI) }),
       },
       { status: PaymentStatus.REFUND_PENDING },
+    );
+    await this.events.record(
+      manager,
+      booking.id,
+      BookingEventType.CANCELLED,
+      by,
+      { reason },
     );
     await this.notificationsService.cancelPending(booking.id, manager);
   }
@@ -1137,7 +1259,12 @@ export class BookingsService implements OnApplicationBootstrap {
         const booking = await this.lockBooking(manager, id);
         // Pudo pagarse o cancelarse mientras esperaba el bloqueo.
         if (booking.status === BookingStatus.PENDING) {
-          await this.cancelLocked(manager, booking, CancellationReason.EXPIRED);
+          await this.cancelLocked(
+            manager,
+            booking,
+            CancellationReason.EXPIRED,
+            SYSTEM,
+          );
         }
       });
     }
@@ -1272,6 +1399,7 @@ export class BookingsService implements OnApplicationBootstrap {
         id: b.id,
         userId: b.userId,
         byBusiness: b.byBusiness,
+        source: b.source,
         businessId: b.businessId,
         serviceId: b.serviceId,
         staffMemberId: b.staffMemberId,

@@ -24,8 +24,12 @@ export default function PrivacyPage() {
         <InfoList>
           <li>Tu nombre y tu celular.</li>
           <li>
-            Tus reservas: negocio, cancha o servicio, quién te atiende, día, hora, precio, y si se cambiaron, se cancelaron o el
-            negocio marcó que no llegaste.
+            Tus reservas: negocio, cancha o servicio, quién te atiende, día, hora, precio, y si
+            encontraste el negocio en la portada o entraste directo a su página.
+          </li>
+          <li>
+            Lo que pasa con cada reserva: quién la hizo, la cambió, la cobró, la canceló o marcó que
+            no llegaste, y cuándo.
           </li>
           <li>
             Tus pagos: cuánto, cuándo, en qué estado van y si pagaste en la página, en efectivo o por
@@ -64,7 +68,8 @@ export default function PrivacyPage() {
           <li>Registrar pagos y devoluciones.</li>
           <li>Comprobar que un celular es tuyo antes de mostrar sus reservas, o al reservar sin
             anticipo.</li>
-          <li>Darle al negocio su agenda, su lista de clientes y sus cuentas.</li>
+          <li>Darle al negocio su agenda, su lista de clientes, sus cuentas, el historial de cada
+            reserva para aclarar reclamos, y saber por dónde le llegan.</li>
         </InfoList>
         <p>No vendemos tus datos ni los usamos para mandarte publicidad.</p>
       </InfoSection>
@@ -109,8 +114,8 @@ export default function PrivacyPage() {
           <li>Que ya cerraste la ayuda de la primera vez. Dura un año.</li>
         </InfoList>
         <p>
-          Si estás publicando un negocio, tu navegador también guarda el borrador para que no lo
-          pierdas.
+          Mientras tengas la pestaña abierta, tu navegador recuerda qué negocio tocaste en la portada.
+          Si estás publicando un negocio, también guarda el borrador para que no lo pierdas.
         </p>
       </InfoSection>
 

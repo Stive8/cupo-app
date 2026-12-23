@@ -140,6 +140,8 @@ export interface BookingView {
   depositCents: number;
   /** La apartó el negocio a mano. */
   byBusiness: boolean;
+  /** Por dónde llegó; null en las reservas viejas. */
+  source: BookingSource | null;
   cancellationReason: CancellationReason | null;
   /** Lo que ya entró, por la app o cobrado en el sitio. */
   paidCents: number;
@@ -168,6 +170,60 @@ export interface BookingView {
   businessPhone: string | null;
   paymentStatus: PaymentStatus | null;
   customer: { fullName: string; email: string | null; phone: string | null };
+}
+
+export type BookingSource = 'marketplace' | 'link' | 'business';
+
+/** Dónde y a qué hora estaba una reserva. */
+export interface BookingPlace {
+  startTime: string;
+  endTime: string;
+  serviceName: string;
+  staffName: string | null;
+  totalCents: number;
+}
+
+/** Algo que le pasó a una reserva. */
+export interface BookingEvent {
+  id: string;
+  type:
+    | 'created'
+    | 'paid'
+    | 'moved'
+    | 'phone_corrected'
+    | 'collected'
+    | 'collect_undone'
+    | 'no_show'
+    | 'no_show_undone'
+    | 'cancelled'
+    | 'refunded'
+    | 'refund_undone';
+  actor: 'customer' | 'business' | 'system';
+  /** Quién del negocio; null si fue el cliente o el sistema. */
+  actorName: string | null;
+  details: {
+    from?: BookingPlace;
+    to?: BookingPlace;
+    amountCents?: number;
+    provider?: 'cash' | 'transfer';
+    reason?: CancellationReason;
+    tooLate?: boolean;
+  };
+  createdAt: string;
+}
+
+/** Lo que pasó en todo el negocio y por dónde llegan sus reservas. */
+export interface BusinessHistory {
+  events: (BookingEvent & {
+    booking: {
+      id: string;
+      customerName: string;
+      serviceName: string;
+      staffName: string | null;
+      startTime: string;
+    };
+  })[];
+  sources: Record<BookingSource, number>;
 }
 
 /** Reserva vista por quien la hizo, con lo que todavía puede hacer. */

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import {
   cancelBooking,
   collectPayment,
+  listBookingEvents,
   listMoveOptions,
   moveBooking,
   setNoShow,
@@ -23,8 +24,10 @@ import {
   minuteOf,
 } from '@/lib/format';
 import { groupBy } from '@/lib/utils';
-import type { BookingView, MoveOption } from '@/lib/types/api';
+import { SOURCES } from '@/lib/booking-history';
+import type { BookingEvent, BookingView, MoveOption } from '@/lib/types/api';
 import { bookingLook, describeBooking, whatsappUrl } from './booking-look';
+import { EventList } from './event-list';
 import { notify, useSubmit } from './use-submit';
 import { WeekStrip } from '@/components/week-strip';
 
@@ -81,6 +84,7 @@ function DetailSheet({
       <div className="flex flex-col gap-1.5">
         <Detail label="Celular">{phone ? formatPhone(phone) : 'Sin registrar'}</Detail>
         <Detail label="Precio">{formatCents(booking.totalCents)}</Detail>
+        {booking.source && <Detail label="Llegó">{SOURCES[booking.source]}</Detail>}
         {booking.notes && <Detail label="Nota">{booking.notes}</Detail>}
       </div>
       <ErrorText>{error}</ErrorText>
@@ -156,6 +160,7 @@ function DetailSheet({
           {canMove && booking.staffMemberId && (
             <OtherStaff booking={booking} now={now} onClose={onClose} />
           )}
+          <History bookingId={booking.id} />
           {canCancel && (
             <Action variant="link" className="text-destructive" onClick={() => onMode('cancel')}>
               Cancelar reserva
@@ -164,6 +169,33 @@ function DetailSheet({
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** Quién hizo qué con la reserva, para aclarar un reclamo. */
+function History({ bookingId }: { bookingId: string }) {
+  const { pending, error, submit } = useSubmit();
+  const [events, setEvents] = useState<BookingEvent[] | null>(null);
+
+  if (events) {
+    return (
+      <section className="border-t pt-3">
+        <h3 className="font-semibold">Historial</h3>
+        <EventList events={events} />
+      </section>
+    );
+  }
+  return (
+    <>
+      <Action
+        variant="link"
+        disabled={pending}
+        onClick={() => submit(() => listBookingEvents(bookingId), setEvents)}
+      >
+        {pending ? 'Buscando…' : 'Ver historial'}
+      </Action>
+      <ErrorText>{error}</ErrorText>
+    </>
   );
 }
 

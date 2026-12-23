@@ -1,4 +1,9 @@
-import { Booking } from '../entities/booking.entity';
+import { Booking, BookingSource } from '../entities/booking.entity';
+import {
+  BookingActor,
+  BookingEventDetails,
+  BookingEventType,
+} from '../entities/booking-event.entity';
 import { BusinessVertical } from '../../businesses/entities/business.entity';
 import { PaymentStatus } from '../../payments/entities/payment.entity';
 
@@ -8,6 +13,8 @@ export interface BookingView {
   userId: string | null;
   /** La apartó el negocio a mano. */
   byBusiness: boolean;
+  /** Por dónde llegó; null en las reservas viejas. */
+  source: Booking['source'];
   businessId: string;
   serviceId: string;
   staffMemberId: string | null;
@@ -61,6 +68,35 @@ export interface OwnBookingView extends BookingView {
   cancelRefundCents: number;
   /** El anticipo que pierde si cancela ahora. */
   cancelKeptCents: number;
+}
+
+/** Algo que le pasó a una reserva. */
+export interface BookingEventView {
+  id: string;
+  type: BookingEventType;
+  actor: BookingActor;
+  /** Quién del negocio lo hizo; null si fue el cliente o el sistema. */
+  actorName: string | null;
+  details: BookingEventDetails;
+  createdAt: Date;
+}
+
+/** Lo mismo, con la reserva de la que se trata. */
+export interface ActivityView extends BookingEventView {
+  booking: {
+    id: string;
+    customerName: string;
+    serviceName: string;
+    staffName: string | null;
+    startTime: Date;
+  };
+}
+
+/** Lo que pasó en el negocio y por dónde llegan sus reservas. */
+export interface BusinessHistory {
+  events: ActivityView[];
+  /** Reservas de los últimos 30 días que no se cancelaron, según por dónde llegaron. */
+  sources: Record<BookingSource, number>;
 }
 
 /** Lo que le falta por hacer al negocio. */
