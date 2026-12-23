@@ -10,7 +10,7 @@ export function LogoutButton() {
   }
 
   return (
-    <Button variant="outline" size="sm" onClick={handleLogout}>
+    <Button variant="outline" className="h-11" onClick={handleLogout}>
       Cerrar sesión
     </Button>
   );

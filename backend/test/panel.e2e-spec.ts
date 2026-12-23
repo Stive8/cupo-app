@@ -9,9 +9,12 @@ import {
   bogotaDay,
   createActiveBusiness,
   createBooking,
-  registerAndLogin,
+  loginByPhone,
+  newCustomer,
+  registerOwner,
   simulatePayment,
   TEST_PASSWORD,
+  TestCustomer,
   TestUser,
   uniqueEmail,
 } from './utils/fixtures';
@@ -27,7 +30,7 @@ describe('Business panel (e2e)', () => {
   let app: INestApplication;
   let db: DataSource;
   let owner: TestUser;
-  let customer: TestUser;
+  let customer: TestCustomer;
   let businessId: string;
   let courts: { id: string; name: string }[];
 
@@ -51,13 +54,11 @@ describe('Business panel (e2e)', () => {
   };
 
   beforeEach(async () => {
-    [owner, customer] = await Promise.all([
-      registerAndLogin(app, 'business_owner'),
-      registerAndLogin(app, 'customer', {
-        fullName: 'Ana Cliente',
-        phone: '3109876543',
-      }),
-    ]);
+    owner = await registerOwner(app);
+    customer = newCustomer({
+      customerName: 'Ana Cliente',
+      customerPhone: '+573109876543',
+    });
     const court = (name: string) => ({
       name,
       kind: 'football_5',
@@ -153,7 +154,7 @@ describe('Business panel (e2e)', () => {
 
     it('does not let the app and the business take the same hour', async () => {
       const startTime = at(3, 10);
-      await createBooking(app, customer.token, courts[0].id, startTime);
+      await createBooking(app, customer, courts[0].id, startTime);
       await reserve(startTime).expect(409);
       await reserve(at(3, 9), { turns: 2 }).expect(409);
       await reserve(startTime, { serviceId: courts[1].id }).expect(201);
@@ -170,8 +171,12 @@ describe('Business panel (e2e)', () => {
     });
 
     it('does not let a customer book months ahead', async () => {
-      await api('post', '/bookings', customer.token)
-        .send({ serviceId: courts[0].id, startTime: at(120, 10) })
+      await api('post', '/bookings')
+        .send({
+          ...customer,
+          serviceIds: [courts[0].id],
+          startTime: at(120, 10),
+        })
         .expect(400);
     });
 
@@ -251,14 +256,14 @@ describe('Business panel (e2e)', () => {
     it('moves to another hour or court with the new price and reminders', async () => {
       const booking = await createBooking(
         app,
-        customer.token,
+        customer,
         courts[0].id,
         at(3, 10),
       );
       const path = `/bookings/${booking.id}/reschedule`;
       const target = { serviceId: courts[1].id, startTime: at(5, 19) };
       await api('post', path, owner.token).send(target).expect(409);
-      await simulatePayment(app, customer.token, booking.id);
+      await simulatePayment(app, booking);
       const moved = await api('post', path, owner.token)
         .send(target)
         .expect(201);
@@ -273,10 +278,9 @@ describe('Business panel (e2e)', () => {
         bookingId: booking.id,
         status: 'pending' as never,
       });
-      expect(rows.filter((n) => n.type === 'rescheduled')).toHaveLength(2);
+      expect(rows.filter((n) => n.type === 'rescheduled')).toHaveLength(1);
       const reminders = rows.filter((n) => n.type === 'reminder_24h');
       expect(reminders.map((n) => n.scheduledAt.toISOString())).toEqual([
-        at(4, 19),
         at(4, 19),
       ]);
     });
@@ -341,12 +345,12 @@ describe('Business panel (e2e)', () => {
     it('collects the rest once and can undo it', async () => {
       const booking = await createBooking(
         app,
-        customer.token,
+        customer,
         courts[0].id,
         at(3, 10),
       );
       await collect(booking.id).expect(409);
-      await simulatePayment(app, customer.token, booking.id);
+      await simulatePayment(app, booking);
 
       const results = await Promise.all([
         collect(booking.id),
@@ -364,9 +368,8 @@ describe('Business panel (e2e)', () => {
         paidCents: booking.totalCents,
         balanceCents: 0,
       });
-      await api('delete', `/payments/${payment.id}`, customer.token).expect(
-        403,
-      );
+      const { token } = await loginByPhone(app, customer.customerPhone);
+      await api('delete', `/payments/${payment.id}`, token).expect(403);
       await api('delete', `/payments/${payment.id}`, owner.token).expect(200);
       await api('delete', `/payments/${payment.id}`, owner.token).expect(404);
       expect(await view()).toMatchObject({
@@ -379,11 +382,11 @@ describe('Business panel (e2e)', () => {
     it('never lets the business delete an online payment', async () => {
       const booking = await createBooking(
         app,
-        customer.token,
+        customer,
         courts[0].id,
         at(3, 10),
       );
-      await simulatePayment(app, customer.token, booking.id);
+      await simulatePayment(app, booking);
       const payment = await api(
         'get',
         `/payments/booking/${booking.id}`,
@@ -399,11 +402,11 @@ describe('Business panel (e2e)', () => {
     it('adds up income, refunds and expenses', async () => {
       const online = await createBooking(
         app,
-        customer.token,
+        customer,
         courts[0].id,
         at(3, 10),
       );
-      await simulatePayment(app, customer.token, online.id);
+      await simulatePayment(app, online);
       const cash = await reserved(at(3, 11));
       const transfer = await reserved(at(3, 12));
       await collect(cash.id).expect(201);
@@ -458,11 +461,11 @@ describe('Business panel (e2e)', () => {
     it('come from the bookings, matched by phone', async () => {
       const online = await createBooking(
         app,
-        customer.token,
+        customer,
         courts[0].id,
         at(3, 10),
       );
-      await simulatePayment(app, customer.token, online.id);
+      await simulatePayment(app, online);
       await reserve(at(4, 10), {
         customerName: 'Ana C.',
         customerPhone: '310 987 6543',
@@ -560,7 +563,7 @@ describe('Business panel (e2e)', () => {
       const { token } = await invite();
       const staff = (await accept(token, uniqueEmail('staff'))).body.data
         .accessToken as string;
-      const other = await registerAndLogin(app, 'business_owner');
+      const other = await registerOwner(app);
       const otherId = await createActiveBusiness(app, other.token);
       await api('get', `/agenda/${otherId}?day=2027-01-04`, staff).expect(403);
       await api('post', `/team/business/${businessId}`, other.token)
@@ -570,7 +573,7 @@ describe('Business panel (e2e)', () => {
 
     it('protects existing accounts and lets the same person run two businesses', async () => {
       const first = await invite();
-      await accept(first.token, customer.email).expect(409);
+      await accept(first.token, owner.email).expect(409);
       const email = uniqueEmail('staff');
       await accept(first.token, email).expect(201);
 
@@ -634,7 +637,7 @@ describe('Business panel (e2e)', () => {
       await api('post', path, owner.token)
         .attach('photo', Buffer.alloc(4 * 1024 * 1024), 'x.png')
         .expect(413);
-      const stranger = await registerAndLogin(app, 'business_owner');
+      const stranger = await registerOwner(app);
       await api('post', path, stranger.token)
         .attach('photo', PNG, 'cancha.png')
         .expect(403);

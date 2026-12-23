@@ -3,10 +3,13 @@ import { actionClass } from '@/components/kit';
 import { BusinessGrid, citiesWithCourts } from '@/components/marketplace/business-grid';
 import { CitySelect } from '@/components/marketplace/city-select';
 import { apiFetch } from '@/lib/server/api';
-import type { BusinessWithServices } from '@/lib/types/api';
+import type { BusinessWithServices, NextFree } from '@/lib/types/api';
 
 export default async function HomePage() {
-  const businesses = await apiFetch<BusinessWithServices[]>('/businesses');
+  const [businesses, nextFree] = await Promise.all([
+    apiFetch<BusinessWithServices[]>('/businesses'),
+    apiFetch<NextFree[]>('/agenda/next'),
+  ]);
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-10 sm:px-7">
@@ -15,7 +18,8 @@ export default async function HomePage() {
           Reserva tu cancha en un minuto
         </h1>
         <p className="mt-4 mb-6 text-[17px] text-muted-foreground">
-          Mira qué horas están libres, aparta con un anticipo y paga el resto al llegar.
+          Mira qué horas están libres, aparta con tu nombre y tu celular, y paga el resto al
+          llegar.
         </p>
         <CitySelect cities={citiesWithCourts(businesses)} />
       </div>
@@ -23,7 +27,7 @@ export default async function HomePage() {
       <h2 className="mt-6 mb-4 font-heading text-2xl font-semibold tracking-tight">
         Canchas para reservar
       </h2>
-      <BusinessGrid businesses={businesses} />
+      <BusinessGrid businesses={businesses} nextFree={nextFree} />
 
       <section className="mt-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-accent px-6 py-6">
         <div>
@@ -32,7 +36,7 @@ export default async function HomePage() {
             Publícalas gratis y recibe reservas en tu agenda.
           </p>
         </div>
-        <Link href="/register?tipo=negocio" className={actionClass('primary')}>
+        <Link href="/register" className={actionClass('primary')}>
           Publicar mis canchas
         </Link>
       </section>

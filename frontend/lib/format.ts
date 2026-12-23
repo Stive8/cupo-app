@@ -26,7 +26,7 @@ export function formatPesosInput(pesos: number): string {
 /** Minuto del día como "6 p. m." o "6:30 p. m.". */
 export function formatMinute(minute: number): string {
   const hour = Math.floor(minute / 60) % 24;
-  const rest = minute % 60;
+  const rest = Math.floor(minute % 60);
   const clock = `${hour % 12 || 12}${rest ? `:${String(rest).padStart(2, '0')}` : ''}`;
   return `${clock}\u00a0${hour < 12 ? 'a' : 'p'}.\u00a0m.`;
 }
@@ -100,6 +100,11 @@ export function formatDayParts(day: string): { weekday: string; number: string }
 
 export function formatMonth(day: string): string {
   return date(startOfDay(day), { month: 'long' });
+}
+
+/** "viernes 25 a las 6 p. m.", para seguir una frase. */
+export function formatMoment(iso: string): string {
+  return `${formatDay(dayKey(iso)).toLowerCase()} a las ${formatTime(iso)}`;
 }
 
 export function formatDateTime(iso: string): string {

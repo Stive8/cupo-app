@@ -7,7 +7,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, LessThan, MoreThan } from 'typeorm';
 import { BusinessesService } from '../businesses/businesses.service';
 import { DayHours } from '../businesses/entities/business.entity';
-import { DAY_MINUTES, MINUTE_MS, weekdayOf } from '../common/time';
+import { DAY_MINUTES, dayOf, MINUTE_MS, weekdayOf } from '../common/time';
 import { Service } from '../services/entities/service.entity';
 import {
   AvailabilityService,
@@ -20,6 +20,13 @@ import { Turn } from './turns';
 
 const DEFAULT_DAYS = 7;
 const MAX_CLOSURE_DAYS = 31;
+const NEXT_FREE_TURNS = 3;
+
+export interface NextFree {
+  businessId: string;
+  kind: string | null;
+  turns: { serviceId: string; startTime: Date }[];
+}
 
 export interface DayBoard {
   day: string;
@@ -73,6 +80,59 @@ export class AgendaService {
           priceCents,
         })),
     }));
+  }
+
+  /**
+   * Las primeras horas libres de hoy o mañana en cada negocio publicado, para
+   * reservar desde la lista sin entrar a buscar.
+   */
+  async getNextFree(cityCode?: string): Promise<NextFree[]> {
+    const businesses = await this.businessesService.findAllPublic(cityCode);
+    if (businesses.length === 0) return [];
+    const today = dayOf(new Date());
+    const all = await this.availability.turnsOf(
+      businesses.map((business) => ({ business, services: business.services })),
+      today,
+      2,
+    );
+    const now = new Date();
+    return businesses.flatMap(({ id }) => {
+      const free = all
+        .filter(({ service }) => service.businessId === id)
+        .flatMap(({ service, turns }) =>
+          turns
+            .filter((turn) => turn.status === 'free' && turn.startTime > now)
+            .map(({ startTime }) => ({ service, startTime })),
+        )
+        .sort((a, b) => +a.startTime - +b.startTime);
+      if (free.length === 0) return [];
+      // Horas de un mismo día y un mismo tipo, para que se lean juntas.
+      const [{ service: first, startTime }] = free;
+      const hours = new Map(
+        free
+          .filter(
+            (each) =>
+              each.service.kind === first.kind &&
+              each.service.durationMinutes === first.durationMinutes &&
+              dayOf(each.startTime) === dayOf(startTime),
+          )
+          .reverse()
+          .map((each) => [+each.startTime, each] as const),
+      );
+      return [
+        {
+          businessId: id,
+          kind: first.kind,
+          turns: [...hours.values()]
+            .reverse()
+            .slice(0, NEXT_FREE_TURNS)
+            .map((each) => ({
+              serviceId: each.service.id,
+              startTime: each.startTime,
+            })),
+        },
+      ];
+    });
   }
 
   /** Cierra un rato. Las reservas que ya existen no se tocan. */

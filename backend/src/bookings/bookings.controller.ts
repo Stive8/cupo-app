@@ -7,6 +7,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -15,12 +16,15 @@ import {
 } from '@nestjs/swagger';
 import { DayQueryDto } from '../agenda/dto/agenda.dto';
 import { Panel } from '../common/decorators/panel.decorator';
+import { Public } from '../common/decorators/public.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserRole } from '../users/entities/user.entity';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy';
 import { BookingsService } from './bookings.service';
 import {
+  CancelBookingDto,
+  CorrectPhoneDto,
   CreateBookingDto,
   CreateManualBookingDto,
   ListBookingsQueryDto,
@@ -34,20 +38,76 @@ import {
 export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
 
-  @Roles(UserRole.CUSTOMER)
+  @Public()
+  // Varias personas pueden salir a internet por la misma dirección en datos móviles.
+  @Throttle({ default: { limit: 20, ttl: 10 * 60_000 } })
   @Post()
   @ApiOperation({
-    summary: 'Reserva uno o varios turnos seguidos',
+    summary: 'Reserva uno o varios turnos seguidos, sin cuenta',
     description:
-      'Reserva dentro de una transacción que bloquea la cancha, para evitar doble reserva. Queda en estado pending hasta que se apruebe el pago del depósito.',
+      'Asigna la primera cancha libre entre las pedidas, dentro de una transacción que evita la doble reserva. Queda en pending hasta que se apruebe el depósito, y devuelve en `link` el código de su enlace privado.',
   })
   @ApiResponse({ status: 201, description: 'Reserva creada en estado pending' })
   @ApiResponse({ status: 400, description: 'Body inválido (DTO)' })
-  @ApiResponse({ status: 401, description: 'Falta o es inválido el JWT' })
   @ApiResponse({ status: 404, description: 'Cancha o negocio no encontrado' })
   @ApiResponse({ status: 409, description: 'La hora ya no está disponible' })
-  create(@CurrentUser() user: JwtPayload, @Body() dto: CreateBookingDto) {
-    return this.bookingsService.create(user.sub, dto);
+  create(@Body() dto: CreateBookingDto) {
+    return this.bookingsService.create(dto);
+  }
+
+  @Public()
+  @Get('link/:link')
+  @ApiOperation({ summary: 'Reserva a la que lleva un enlace privado' })
+  findByLink(@Param('link') link: string) {
+    return this.bookingsService.findOneByLink(link);
+  }
+
+  @Public()
+  @Get('link/:link/move-options')
+  @ApiOperation({ summary: 'Horas a las que quien reservó puede pasarse' })
+  getMoveOptionsByLink(
+    @Param('link') link: string,
+    @Query() query: DayQueryDto,
+  ) {
+    return this.bookingsService.getMoveOptionsByLink(link, query.day);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('link/:link/reschedule')
+  @ApiOperation({ summary: 'Quien reservó cambia la hora, hasta 24 h antes' })
+  rescheduleByLink(
+    @Param('link') link: string,
+    @Body() dto: RescheduleBookingDto,
+  ) {
+    return this.bookingsService.rescheduleByLink(link, dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 10 * 60_000 } })
+  @Post('link/:link/phone')
+  @ApiOperation({
+    summary: 'Corrige el celular y reenvía la confirmación',
+    description: 'Devuelve el enlace nuevo; el anterior deja de servir.',
+  })
+  correctPhone(@Param('link') link: string, @Body() dto: CorrectPhoneDto) {
+    return this.bookingsService.correctPhone(link, dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('link/:link/cancel')
+  @ApiOperation({
+    summary: 'Quien reservó cancela, hasta que empiece',
+    description:
+      'Con menos de 24 h el negocio se queda con el anticipo. `refundCents` es lo que se le mostró que le devuelven.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'No se puede cancelar, o cambió lo que se devuelve',
+  })
+  cancelByLink(@Param('link') link: string, @Body() dto: CancelBookingDto) {
+    return this.bookingsService.cancelByLink(link, dto);
   }
 
   @Roles(UserRole.CUSTOMER)
@@ -144,34 +204,5 @@ export class BookingsController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.bookingsService.cancelByBusiness(id, user.sub);
-  }
-
-  @Roles(UserRole.CUSTOMER)
-  @Post(':id/cancel')
-  @ApiOperation({
-    summary: 'Cancela una reserva propia',
-    description:
-      'Solo permitido hasta 24h antes del inicio. La hora queda libre de inmediato.',
-  })
-  @ApiResponse({ status: 201, description: 'Reserva cancelada, hora libre' })
-  @ApiResponse({
-    status: 400,
-    description: 'Fuera de la ventana de cancelación de 24h',
-  })
-  @ApiResponse({ status: 401, description: 'Falta o es inválido el JWT' })
-  @ApiResponse({
-    status: 403,
-    description: 'La reserva no pertenece al usuario autenticado',
-  })
-  @ApiResponse({ status: 404, description: 'Reserva no encontrada' })
-  @ApiResponse({
-    status: 409,
-    description: 'La reserva no está en un estado cancelable',
-  })
-  cancel(
-    @CurrentUser() user: JwtPayload,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    return this.bookingsService.cancelByCustomer(id, user.sub);
   }
 }

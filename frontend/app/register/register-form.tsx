@@ -3,20 +3,14 @@
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Action, ErrorText, Option, TextField } from '@/components/kit';
+import { Action, ErrorText, TextField } from '@/components/kit';
+import { ForCustomers } from '@/components/nav/for-customers';
 import { goAfterAuth, homeFor, safeRedirect } from '@/lib/safe-redirect';
 
-const ROLES = [
-  ['customer', 'Quiero reservar', 'Busco una cancha para jugar'],
-  ['business_owner', 'Tengo canchas', 'Quiero recibir reservas'],
-] as const;
-
+/** Solo se registran los negocios: quien reserva usa su nombre y su celular. */
 export function RegisterForm() {
   const searchParams = useSearchParams();
   const redirectTo = safeRedirect(searchParams.get('redirect'));
-  const [role, setRole] = useState<'customer' | 'business_owner'>(
-    searchParams.get('tipo') === 'negocio' ? 'business_owner' : 'customer',
-  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -34,7 +28,7 @@ export function RegisterForm() {
         password: formData.get('password'),
         fullName: formData.get('fullName'),
         phone: formData.get('phone') || undefined,
-        role,
+        role: 'business_owner',
       }),
     }).catch(() => null);
     const json = await res?.json().catch(() => null);
@@ -45,21 +39,13 @@ export function RegisterForm() {
       return;
     }
 
-    goAfterAuth(role === 'customer' && redirectTo ? redirectTo : homeFor(role));
+    goAfterAuth(redirectTo ?? homeFor('business_owner'));
   }
 
   return (
     <div className="w-full max-w-md">
-      <h1 className="mb-6 font-heading text-3xl font-semibold tracking-tight">Crea tu cuenta</h1>
+      <h1 className="mb-6 font-heading text-3xl font-semibold tracking-tight">Crea la cuenta de tu negocio</h1>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4.5">
-        <div className="grid grid-cols-2 gap-3">
-          {ROLES.map(([id, title, text]) => (
-            <Option key={id} selected={role === id} onClick={() => setRole(id)}>
-              <span className="block font-bold">{title}</span>
-              <span className="block text-[15px] text-muted-foreground">{text}</span>
-            </Option>
-          ))}
-        </div>
         <TextField label="Nombre completo" name="fullName" autoComplete="name" required />
         <TextField label="Correo" name="email" type="email" autoComplete="email" required />
         <TextField
@@ -92,6 +78,7 @@ export function RegisterForm() {
           Inicia sesión
         </Link>
       </p>
+      <ForCustomers />
     </div>
   );
 }

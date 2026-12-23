@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { createTestApp } from './utils/test-app';
-import { createActiveBusiness, registerAndLogin } from './utils/fixtures';
+import { createActiveBusiness, registerOwner } from './utils/fixtures';
 
 describe('Services (e2e)', () => {
   let app: INestApplication;
@@ -15,13 +15,18 @@ describe('Services (e2e)', () => {
   });
 
   it('creates a service for the owner own business', async () => {
-    const owner = await registerAndLogin(app, 'business_owner');
+    const owner = await registerOwner(app);
     const businessId = await createActiveBusiness(app, owner.token);
 
     const res = await request(app.getHttpServer())
       .post('/services')
       .set('Authorization', `Bearer ${owner.token}`)
-      .send({ businessId, name: 'Cancha 1h', durationMinutes: 60, priceCents: 5_000_000 })
+      .send({
+        businessId,
+        name: 'Cancha 1h',
+        durationMinutes: 60,
+        priceCents: 5_000_000,
+      })
       .expect(201);
 
     expect(res.body.data.priceCents).toBe(5_000_000);
@@ -29,26 +34,36 @@ describe('Services (e2e)', () => {
   });
 
   it('forbids creating a service for a business owned by someone else', async () => {
-    const ownerA = await registerAndLogin(app, 'business_owner');
+    const ownerA = await registerOwner(app);
     const businessId = await createActiveBusiness(app, ownerA.token);
 
-    const ownerB = await registerAndLogin(app, 'business_owner');
+    const ownerB = await registerOwner(app);
 
     await request(app.getHttpServer())
       .post('/services')
       .set('Authorization', `Bearer ${ownerB.token}`)
-      .send({ businessId, name: 'Intento ajeno', durationMinutes: 60, priceCents: 1_000_000 })
+      .send({
+        businessId,
+        name: 'Intento ajeno',
+        durationMinutes: 60,
+        priceCents: 1_000_000,
+      })
       .expect(403);
   });
 
   it('lists active services of a business publicly', async () => {
-    const owner = await registerAndLogin(app, 'business_owner');
+    const owner = await registerOwner(app);
     const businessId = await createActiveBusiness(app, owner.token);
 
     await request(app.getHttpServer())
       .post('/services')
       .set('Authorization', `Bearer ${owner.token}`)
-      .send({ businessId, name: 'Cancha 1h', durationMinutes: 60, priceCents: 5_000_000 })
+      .send({
+        businessId,
+        name: 'Cancha 1h',
+        durationMinutes: 60,
+        priceCents: 5_000_000,
+      })
       .expect(201);
 
     const res = await request(app.getHttpServer())

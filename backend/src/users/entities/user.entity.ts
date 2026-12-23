@@ -3,6 +3,7 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
+  Index,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
@@ -15,21 +16,30 @@ export enum UserRole {
 }
 
 @Entity('users')
+@Index('UQ_users_verified_phone', ['phone'], {
+  unique: true,
+  where: '"phone_verified_at" IS NOT NULL AND "deleted_at" IS NULL',
+})
 export class User {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ unique: true })
-  email: string;
+  /** Null en quien entra con su celular, igual que la contraseña. */
+  @Column({ type: 'varchar', unique: true, nullable: true })
+  email: string | null;
 
-  @Column({ name: 'password_hash' })
-  passwordHash: string;
+  @Column({ name: 'password_hash', type: 'varchar', nullable: true })
+  passwordHash: string | null;
 
   @Column({ name: 'full_name' })
   fullName: string;
 
   @Column({ type: 'varchar', nullable: true })
   phone: string | null;
+
+  /** Cuándo se comprobó con un código que el celular es suyo. */
+  @Column({ name: 'phone_verified_at', type: 'timestamptz', nullable: true })
+  phoneVerifiedAt: Date | null;
 
   @Column({ type: 'enum', enum: UserRole })
   role: UserRole;

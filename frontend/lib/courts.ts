@@ -1,3 +1,5 @@
+import type { Service } from './types/api';
+
 const BORDER = 'M8 8H112V72H8Z';
 
 export interface CourtKind {
@@ -44,6 +46,34 @@ const UNKNOWN: CourtKind = { label: 'Cancha', color: '#1D6240', lines: `${BORDER
 
 export function courtKind(kind: string | null): CourtKind {
   return COURT_KINDS[kind ?? ''] ?? UNKNOWN;
+}
+
+/** Canchas iguales: a quien reserva le sirve cualquiera. */
+export interface CourtGroup {
+  /** Id de su primera cancha; sirve para nombrar el grupo en un enlace. */
+  id: string;
+  label: string;
+  kind: string | null;
+  durationMinutes: number;
+  priceCents: number;
+  nightPriceCents: number | null;
+  courts: Service[];
+}
+
+export function groupCourts(courts: Service[]): CourtGroup[] {
+  const groups = new Map<string, CourtGroup>();
+  for (const court of [...courts].sort(byName)) {
+    const { id, kind, durationMinutes, priceCents, nightPriceCents } = court;
+    const key = [kind, durationMinutes, priceCents, nightPriceCents].join();
+    const group = groups.get(key);
+    if (group) group.courts.push(court);
+    else {
+      const label = courtKind(kind).label;
+      const values = { kind, durationMinutes, priceCents, nightPriceCents };
+      groups.set(key, { id, label, ...values, courts: [court] });
+    }
+  }
+  return [...groups.values()].sort((a, b) => a.priceCents - b.priceCents);
 }
 
 /** "Cancha 2" va antes que "Cancha 10". */

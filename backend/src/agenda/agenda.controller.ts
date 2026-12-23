@@ -10,6 +10,7 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { SearchBusinessesQueryDto } from '../businesses/dto/search-businesses-query.dto';
 import { Panel } from '../common/decorators/panel.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { AgendaService } from './agenda.service';
@@ -23,6 +24,15 @@ import {
 @Controller('agenda')
 export class AgendaController {
   constructor(private readonly agendaService: AgendaService) {}
+
+  @Public()
+  @Get('next')
+  @ApiOperation({
+    summary: 'Primeras horas libres de hoy o mañana en cada negocio publicado',
+  })
+  getNextFree(@Query() query: SearchBusinessesQueryDto) {
+    return this.agendaService.getNextFree(query.cityCode);
+  }
 
   @Public()
   @Get(':businessId/free')

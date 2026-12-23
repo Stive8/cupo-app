@@ -64,8 +64,13 @@ backend/src/
 - Las ciudades salen de la lista del DANE; se guarda el código, nunca texto libre
 - Recordatorios se programan al CONFIRMAR reserva, no al crearla
 - Reseñas solo si la reserva está en estado 'completed'
-- Una reserva sin pagar vence a los 15 minutos y libera la hora; máximo 3 sin pagar por cliente
-- El cliente cancela una reserva pagada hasta 24h antes; una sin pagar, siempre. El dueño, hasta que empiece
+- Una reserva sin pagar vence a los 15 minutos y libera la hora; máximo 3 sin pagar por celular
+- Reservar no pide cuenta: nombre y celular. La reserva se maneja con un enlace privado (`/r/<enlace>`, firmado con `JWT_SECRET`, no se guarda); al corregir el celular cambia el enlace y el anterior deja de servir
+- El cliente pide un tipo de cancha y se le asigna cualquiera libre, o elige una
+- El cliente cancela hasta que empiece. Con más de 24h le devuelven el anticipo; con menos, se lo queda el negocio. El dueño cancela hasta que empiece y siempre devuelve
+- El cliente cambia la hora hasta 24h antes, solo entre canchas iguales, y nunca a una que valga menos de lo que ya pagó
+- "Mis reservas" se abre con el celular y un código de 6 dígitos (10 minutos, 5 intentos, un solo uso). Solo un celular verificado así muestra sus reservas. Sin Twilio y en modo de pruebas, el código sale en pantalla
+- Con correo y contraseña solo se registran los negocios
 - Al cancelar una reserva pagada, el pago pasa a 'refund_pending' hasta que el dueño marca la devolución
 - Un servicio equivale a una cancha: sus turnos duran lo mismo que el servicio y van seguidos
 - Las reservas confirmadas pasan a 'completed' cuando pasa la hora de fin
@@ -120,9 +125,14 @@ Todos los endpoints retornan:
 ## Diseño de base de datos
 
 ### users
-id UUID PK, email, password_hash, full_name, phone,
+id UUID PK, email NULLABLE, password_hash NULLABLE, full_name, phone,
+phone_verified_at TIMESTAMPTZ,  ← quien entra con celular no tiene correo ni contraseña
 role ENUM('customer','business_owner','business_staff','admin'),
 created_at, deleted_at
+
+### phone_codes
+id UUID PK, phone, code_hash, attempts INT, expires_at, created_at, deleted_at  ← deleted_at al usarlo
+← Códigos para entrar con el celular
 
 ### businesses
 id UUID PK, owner_id FK(users), name,
@@ -162,7 +172,8 @@ category ENUM('rent','utilities','maintenance','staff','other'),
 amount_cents INT, created_at, deleted_at
 
 ### bookings
-id UUID PK, user_id FK NULLABLE, customer_name, customer_phone,  ← sin cuenta: nombre y celular
+id UUID PK, user_id FK NULLABLE, customer_name, customer_phone,  ← user_id solo en reservas viejas hechas con cuenta
+by_business BOOL,  ← la apartó el negocio, no el cliente
 business_id FK, service_id FK, staff_member_id FK NULLABLE,
 start_time TIMESTAMPTZ, end_time TIMESTAMPTZ,
 status ENUM('pending','confirmed','cancelled','completed'),
@@ -204,10 +215,10 @@ rating INT CHECK(1-5), comment TEXT, created_at
 registro → nombre y ubicación → canchas → duración, horario y precio → anticipo → publicar
 
 ### Reserva de usuario
-buscar por ciudad → ver horas libres → elegir hora y duración → pagar depósito → confirmado
+buscar por ciudad → qué (tipo de cancha) → cuándo (duración, día, hora) → nombre y celular → pagar depósito → reserva lista, con enlace privado
 
 ### Cancelación
-usuario cancela → validar política 24h → la hora queda libre → notificar negocio
+cliente abre su enlace → ve cuánto le devuelven → cancela → la hora queda libre → notificar negocio
 
 ## Roadmap del MVP (canchas, B2B → B2C)
 - Semanas 1-2: setup + entidades TypeORM (incluye `staff_members` sin uso aún) + conexión DB

@@ -5,6 +5,8 @@ import { PaymentStatus } from '../../payments/entities/payment.entity';
 export interface BookingView {
   id: string;
   userId: string | null;
+  /** La apartó el negocio a mano. */
+  byBusiness: boolean;
   businessId: string;
   serviceId: string;
   status: Booking['status'];
@@ -26,12 +28,24 @@ export interface BookingView {
   endTime: Date;
   noShow: boolean;
   serviceName: string;
+  serviceKind: string | null;
   businessName: string;
   businessCity: string;
   businessAddress: string;
   paymentStatus: PaymentStatus | null;
-  /** Solo para el negocio. */
-  customer?: { fullName: string; email: string | null; phone: string | null };
+  customer: { fullName: string; email: string | null; phone: string | null };
+}
+
+/** Reserva vista por quien la hizo, con lo que todavía puede hacer. */
+export interface OwnBookingView extends BookingView {
+  /** Código del enlace privado. */
+  link: string;
+  /** Hasta cuándo puede cambiar la hora, o cancelar y que le devuelvan. */
+  changeUntil: Date;
+  canChange: boolean;
+  canCancel: boolean;
+  /** Lo que le devuelven si cancela ahora. */
+  cancelRefundCents: number;
 }
 
 /** Lo que le falta por hacer al negocio. */

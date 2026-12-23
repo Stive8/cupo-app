@@ -6,7 +6,8 @@ import {
   createActiveBusiness,
   createBooking,
   createService,
-  registerAndLogin,
+  newCustomer,
+  registerOwner,
   turnIn,
 } from './utils/fixtures';
 import { buildWompiEvent } from './utils/wompi';
@@ -23,29 +24,22 @@ describe('Payments (e2e)', () => {
   });
 
   async function setupPendingBooking() {
-    const owner = await registerAndLogin(app, 'business_owner');
+    const owner = await registerOwner(app);
     const businessId = await createActiveBusiness(app, owner.token);
     const serviceId = await createService(app, owner.token, businessId, {
       priceCents: 5_000_000,
     });
-    const customer = await registerAndLogin(app, 'customer');
+    const customer = newCustomer();
     const startTime = turnIn(72);
-    const booking = await createBooking(
-      app,
-      customer.token,
-      serviceId,
-      startTime,
-    );
+    const booking = await createBooking(app, customer, serviceId, startTime);
     return { owner, businessId, serviceId, customer, startTime, booking };
   }
 
   it('initiates a payment and returns a reference with an integrity signature', async () => {
-    const { customer, booking } = await setupPendingBooking();
+    const { booking } = await setupPendingBooking();
 
     const res = await request(app.getHttpServer())
-      .post('/payments')
-      .set('Authorization', `Bearer ${customer.token}`)
-      .send({ bookingId: booking.id })
+      .post(`/payments/link/${booking.link}`)
       .expect(201);
 
     expect(res.body.data.reference).toBeDefined();
@@ -54,18 +48,14 @@ describe('Payments (e2e)', () => {
   });
 
   it('re-initiating a payment while one is still pending returns the same reference (idempotent)', async () => {
-    const { customer, booking } = await setupPendingBooking();
+    const { booking } = await setupPendingBooking();
 
     const first = await request(app.getHttpServer())
-      .post('/payments')
-      .set('Authorization', `Bearer ${customer.token}`)
-      .send({ bookingId: booking.id })
+      .post(`/payments/link/${booking.link}`)
       .expect(201);
 
     const second = await request(app.getHttpServer())
-      .post('/payments')
-      .set('Authorization', `Bearer ${customer.token}`)
-      .send({ bookingId: booking.id })
+      .post(`/payments/link/${booking.link}`)
       .expect(201);
 
     expect(second.body.data.reference).toBe(first.body.data.reference);
@@ -75,11 +65,9 @@ describe('Payments (e2e)', () => {
   });
 
   it('rejects initiating a new payment once one is already approved', async () => {
-    const { customer, booking } = await setupPendingBooking();
+    const { booking } = await setupPendingBooking();
     const payment = await request(app.getHttpServer())
-      .post('/payments')
-      .set('Authorization', `Bearer ${customer.token}`)
-      .send({ bookingId: booking.id })
+      .post(`/payments/link/${booking.link}`)
       .expect(201);
 
     const event = buildWompiEvent({
@@ -93,18 +81,14 @@ describe('Payments (e2e)', () => {
       .expect(200);
 
     await request(app.getHttpServer())
-      .post('/payments')
-      .set('Authorization', `Bearer ${customer.token}`)
-      .send({ bookingId: booking.id })
+      .post(`/payments/link/${booking.link}`)
       .expect(409);
   });
 
   it('rejects a webhook with an invalid signature', async () => {
-    const { customer, booking } = await setupPendingBooking();
+    const { booking } = await setupPendingBooking();
     const payment = await request(app.getHttpServer())
-      .post('/payments')
-      .set('Authorization', `Bearer ${customer.token}`)
-      .send({ bookingId: booking.id })
+      .post(`/payments/link/${booking.link}`)
       .expect(201);
 
     const event = buildWompiEvent({
@@ -121,11 +105,9 @@ describe('Payments (e2e)', () => {
   });
 
   it('approves a payment and confirms the booking', async () => {
-    const { customer, booking } = await setupPendingBooking();
+    const { owner, businessId, booking } = await setupPendingBooking();
     const payment = await request(app.getHttpServer())
-      .post('/payments')
-      .set('Authorization', `Bearer ${customer.token}`)
-      .send({ bookingId: booking.id })
+      .post(`/payments/link/${booking.link}`)
       .expect(201);
 
     const event = buildWompiEvent({
@@ -140,8 +122,8 @@ describe('Payments (e2e)', () => {
       .expect(200);
 
     const bookings = await request(app.getHttpServer())
-      .get('/bookings/me')
-      .set('Authorization', `Bearer ${customer.token}`)
+      .get(`/bookings/business/${businessId}`)
+      .set('Authorization', `Bearer ${owner.token}`)
       .expect(200);
     const updated = bookings.body.data.find(
       (b: { id: string }) => b.id === booking.id,
@@ -150,7 +132,7 @@ describe('Payments (e2e)', () => {
 
     const paymentStatus = await request(app.getHttpServer())
       .get(`/payments/booking/${booking.id}`)
-      .set('Authorization', `Bearer ${customer.token}`)
+      .set('Authorization', `Bearer ${owner.token}`)
       .expect(200);
     expect(paymentStatus.body.data.status).toBe('approved');
 
@@ -161,18 +143,16 @@ describe('Payments (e2e)', () => {
       .expect(200);
     const paymentStatusAfterRetry = await request(app.getHttpServer())
       .get(`/payments/booking/${booking.id}`)
-      .set('Authorization', `Bearer ${customer.token}`)
+      .set('Authorization', `Bearer ${owner.token}`)
       .expect(200);
     expect(paymentStatusAfterRetry.body.data.status).toBe('approved');
   });
 
   it('declines a payment, cancels the booking and frees the slot', async () => {
-    const { customer, booking, startTime, businessId, serviceId } =
+    const { owner, booking, startTime, businessId, serviceId } =
       await setupPendingBooking();
     const payment = await request(app.getHttpServer())
-      .post('/payments')
-      .set('Authorization', `Bearer ${customer.token}`)
-      .send({ bookingId: booking.id })
+      .post(`/payments/link/${booking.link}`)
       .expect(201);
 
     const event = buildWompiEvent({
@@ -187,8 +167,8 @@ describe('Payments (e2e)', () => {
       .expect(200);
 
     const bookings = await request(app.getHttpServer())
-      .get('/bookings/me')
-      .set('Authorization', `Bearer ${customer.token}`)
+      .get(`/bookings/business/${businessId}`)
+      .set('Authorization', `Bearer ${owner.token}`)
       .expect(200);
     const updated = bookings.body.data.find(
       (b: { id: string }) => b.id === booking.id,
@@ -207,18 +187,12 @@ describe('Payments (e2e)', () => {
     ).toBe(true);
   });
 
-  it('forbids a customer from viewing another customer payment', async () => {
-    const { customer, booking } = await setupPendingBooking();
-    await request(app.getHttpServer())
-      .post('/payments')
-      .set('Authorization', `Bearer ${customer.token}`)
-      .send({ bookingId: booking.id })
-      .expect(201);
-
-    const otherCustomer = await registerAndLogin(app, 'customer');
+  it('hides the payment from other businesses', async () => {
+    const { booking } = await setupPendingBooking();
+    const stranger = await registerOwner(app);
     await request(app.getHttpServer())
       .get(`/payments/booking/${booking.id}`)
-      .set('Authorization', `Bearer ${otherCustomer.token}`)
+      .set('Authorization', `Bearer ${stranger.token}`)
       .expect(403);
   });
 });

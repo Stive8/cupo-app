@@ -1,4 +1,7 @@
 import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsInt,
@@ -14,20 +17,23 @@ import {
 import { HAS_OFFSET, OFFSET_MESSAGE } from '../../agenda/dto/agenda.dto';
 import { MAX_TURNS } from '../../common/constants';
 import { IsDay } from '../../common/decorators/is-day.decorator';
+import { IsMobile } from '../../common/decorators/is-mobile.decorator';
 import { OptionalNotNull } from '../../common/decorators/optional-not-null.decorator';
-import { NormalizePhone, Trim } from '../../common/transforms';
+import { Trim } from '../../common/transforms';
 
-/** Hora a la que empieza la reserva y en qué cancha. */
-export class RescheduleBookingDto {
-  @IsUUID()
-  serviceId: string;
-
+class StartDto {
   @IsDateString()
   @Matches(HAS_OFFSET, { message: OFFSET_MESSAGE })
   startTime: string;
 }
 
-export class CreateBookingDto extends RescheduleBookingDto {
+/** Hora a la que empieza la reserva y en qué cancha. */
+export class RescheduleBookingDto extends StartDto {
+  @IsUUID()
+  serviceId: string;
+}
+
+class NewBookingDto extends StartDto {
   /** Turnos seguidos; uno si no se envía. */
   @OptionalNotNull()
   @IsInt()
@@ -39,22 +45,47 @@ export class CreateBookingDto extends RescheduleBookingDto {
   @IsString()
   @MaxLength(500)
   notes?: string;
+
+  @Trim()
+  @IsString()
+  @IsNotEmpty({ message: 'Escribe el nombre' })
+  @MaxLength(120)
+  customerName: string;
+}
+
+/** Reserva desde la app: basta el nombre y el celular. */
+export class CreateBookingDto extends NewBookingDto {
+  /** Canchas que le sirven, iguales entre sí: se asigna la primera libre. */
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(50)
+  @IsUUID(undefined, { each: true })
+  serviceIds: string[];
+
+  @IsMobile()
+  customerPhone: string;
 }
 
 /** Reserva que el negocio aparta para alguien que llamó o llegó. */
-export class CreateManualBookingDto extends CreateBookingDto {
-  @Trim()
-  @IsString()
-  @IsNotEmpty({ message: 'Escribe a nombre de quién queda' })
-  @MaxLength(120)
-  customerName: string;
+export class CreateManualBookingDto extends NewBookingDto {
+  @IsUUID()
+  serviceId: string;
 
   @IsOptional()
-  @NormalizePhone()
-  @Matches(/^\+573\d{9}$/, {
-    message: 'El celular debe tener 10 dígitos y empezar por 3',
-  })
+  @IsMobile()
   customerPhone?: string;
+}
+
+export class CancelBookingDto {
+  /** Lo que la pantalla prometió devolver; si ya cambió, no se cancela sin avisar. */
+  @IsInt()
+  @Min(0)
+  refundCents: number;
+}
+
+export class CorrectPhoneDto {
+  @IsMobile()
+  customerPhone: string;
 }
 
 export class NoShowDto {

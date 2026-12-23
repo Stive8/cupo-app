@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { getSession } from '@/lib/server/session';
-import { Button } from '@/components/ui/button';
 import { LogoutButton } from './logout-button';
 import { OutsidePanel } from './outside-panel';
+
+const LINK =
+  'inline-flex min-h-11 items-center rounded-lg px-2 font-medium whitespace-nowrap text-foreground/80 hover:bg-muted hover:text-foreground';
 
 export async function SessionNav() {
   const session = await getSession();
@@ -17,24 +19,22 @@ export async function SessionNav() {
           </span>
           Cupo
         </Link>
-        <nav className="flex items-center gap-3 text-sm">
+        <nav className="flex items-center gap-1 text-[15px]">
           {!session && (
             <>
-              <Link href="/login" className="px-2 py-1 text-foreground/80 hover:text-foreground">
-                Iniciar sesión
+              <Link href="/login" className={LINK}>
+                Soy un negocio
               </Link>
-              <Button
-                render={<Link href="/register">Regístrate</Link>}
-                nativeButton={false}
-                size="sm"
-              />
+              <Link href="/entrar" className={LINK}>
+                Mis reservas
+              </Link>
             </>
           )}
           {session?.role === 'customer' && (
             <>
               <Link
                 href="/reservas"
-                className="rounded-lg px-3 py-2 font-medium text-foreground/80 hover:bg-muted hover:text-foreground"
+                className={LINK}
               >
                 Mis reservas
               </Link>
@@ -45,7 +45,7 @@ export async function SessionNav() {
             <>
               <Link
                 href="/panel"
-                className="rounded-lg px-3 py-2 font-medium text-foreground/80 hover:bg-muted hover:text-foreground"
+                className={LINK}
               >
                 Mi agenda
               </Link>
