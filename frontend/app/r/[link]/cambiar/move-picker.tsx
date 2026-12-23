@@ -57,7 +57,7 @@ export function MovePicker({
         className={cn('flex flex-col gap-5 transition-opacity', loading && 'opacity-50')}
         aria-busy={loading}
       >
-        <h2 className="font-heading text-xl font-semibold">{formatRelativeDay(day, today)}</h2>
+        <h2 className="letrero-2">{formatRelativeDay(day, today)}</h2>
         <HourGrid
           hours={options}
           selected={startTime}

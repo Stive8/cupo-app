@@ -49,7 +49,7 @@ export function MyBusiness({
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-heading text-3xl leading-[1.15] font-semibold tracking-tight">
+        <h1 className="letrero-1">
           Mi negocio
         </h1>
         <div className="flex flex-wrap items-center gap-4">

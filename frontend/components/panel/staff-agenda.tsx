@@ -107,7 +107,7 @@ function RangeCell({
   const minutes = minutesBetween(range);
   if (range.status === 'past') {
     return (
-      <div style={style} className={cn(CELL, 'cursor-default bg-[#F4F6F5] text-[#46534B]')}>
+      <div style={style} className={cn(CELL, 'cursor-default bg-muted text-muted-foreground')}>
         {style.height > ONE_LINE_PX && label}
       </div>
     );
@@ -133,8 +133,8 @@ function RangeCell({
       className={cn(
         CELL,
         isFree
-          ? 'border-[#AEBBB2] bg-background text-[#46534B] hover:border-foreground'
-          : 'bg-[#E6EAE7] text-[#46534B]',
+          ? 'border-cupo-edge bg-cupo-soft text-muted-foreground transition-colors hover:border-foreground hover:bg-[#FFEDB3]'
+          : 'bg-closed text-muted-foreground',
         style.height <= TWO_LINES_PX && 'py-0.5',
       )}
     >

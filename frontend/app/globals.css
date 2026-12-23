@@ -7,22 +7,17 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-cupo: var(--cupo);
+  --color-cupo-hover: var(--cupo-hover);
+  --color-cupo-soft: var(--cupo-soft);
+  --color-cupo-edge: var(--cupo-edge);
+  --color-primary-hover: var(--primary-hover);
+  --color-closed: var(--closed);
+  --color-notice: var(--notice);
+  --color-notice-foreground: var(--notice-foreground);
+  --color-line: var(--line);
   --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-heading);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -49,72 +44,35 @@
 }
 
 :root {
+  /* Amarillo del letrero: aquí hay cupo. Ciruela: lo elegido y lo que se puede tocar. */
+  --cupo: #FFC629;
+  --cupo-hover: #FFB800;
+  --cupo-soft: #FFF6D9;
+  --cupo-edge: #E2C266;
   --background: #FFFFFF;
-  --foreground: #17211B;
+  --foreground: #2B1026;
   --card: #FFFFFF;
-  --card-foreground: #17211B;
+  --card-foreground: #2B1026;
   --popover: #FFFFFF;
-  --popover-foreground: #17211B;
-  --primary: #1D6240;
+  --popover-foreground: #2B1026;
+  --primary: #4A1240;
+  --primary-hover: #6A1F5D;
   --primary-foreground: #FFFFFF;
-  --secondary: #F1F5F2;
-  --secondary-foreground: #17211B;
-  --muted: #F1F5F2;
-  --muted-foreground: #536158;
-  --accent: #EFF6F1;
-  --accent-foreground: #1D6240;
-  --destructive: #A3300E;
-  --border: #DCE3DE;
-  --input: #8B988F;
-  --ring: #1D6240;
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.75rem;
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #17211B;
-  --sidebar-primary: #1D6240;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #EFF6F1;
-  --sidebar-accent-foreground: #1D6240;
-  --sidebar-border: #DCE3DE;
-  --sidebar-ring: #1D6240;
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --secondary: #F7F3F6;
+  --secondary-foreground: #2B1026;
+  --muted: #F7F3F6;
+  --muted-foreground: #675061;
+  --accent: #F3EAF1;
+  --accent-foreground: #4A1240;
+  --closed: #E9E1E7;
+  --notice: #FFE4D8;
+  --notice-foreground: #742B12;
+  --destructive: #B3250E;
+  --border: #E6DDE4;
+  --line: #CDBFC9;
+  --input: #96818F;
+  --ring: #4A1240;
+  --radius: 0.625rem;
 }
 
 @layer base {
@@ -126,6 +84,93 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+/*
+ * La letra de letrero solo tiene un grosor y es angosta: va más grande que un
+ * título corriente, y nunca en textos largos.
+ */
+@utility letrero {
+  font-family: var(--font-heading);
+  font-weight: 400;
+  text-wrap: balance;
+}
+@utility letrero-1 {
+  @apply letrero text-[40px] leading-none sm:text-[46px];
+}
+@utility letrero-2 {
+  @apply letrero text-[28px] leading-[1.05];
+}
+@utility letrero-3 {
+  @apply letrero text-[23px] leading-[1.1];
+}
+
+/* Una hora: tablita amarilla si hay cupo, que se voltea a ciruela al elegirla. */
+@utility tablita {
+  @apply inline-flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-md bg-cupo px-3 text-center whitespace-nowrap text-foreground transition-[background-color,scale] duration-150 outline-none hover:bg-cupo-hover focus-visible:ring-3 focus-visible:ring-ring active:scale-95;
+  font-family: var(--font-heading);
+  font-size: 22px;
+  line-height: 1;
+  &[aria-pressed="true"] {
+    @apply bg-primary text-cupo;
+    animation: voltear 320ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+}
+
+@keyframes voltear {
+  from {
+    transform: perspective(400px) rotateX(-180deg);
+  }
+}
+
+/* La reserva lista cae como un letrero que se cuelga. */
+@keyframes colgar {
+  0% {
+    transform: perspective(900px) rotateX(-95deg);
+  }
+  60% {
+    transform: perspective(900px) rotateX(14deg);
+  }
+  100% {
+    transform: perspective(900px) rotateX(0);
+  }
+}
+
+/* El letrero de la portada se mece una vez al llegar. */
+@keyframes mecer {
+  0% {
+    transform: rotate(-9deg);
+  }
+  25% {
+    transform: rotate(6deg);
+  }
+  50% {
+    transform: rotate(-3.5deg);
+  }
+  75% {
+    transform: rotate(1.5deg);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+
+@keyframes girar-poste {
+  from {
+    transform: translateY(-48px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes esperar {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(0.92);
   }
 }
 
@@ -149,5 +194,72 @@
   }
   100% {
     transform: scale(1);
+  }
+}
+
+/* Paso a paso: seguir entra por la derecha; volver, por la izquierda. */
+::view-transition-old(.seguir),
+::view-transition-old(.volver) {
+  animation:
+    110ms ease-in both desvanecer reverse,
+    280ms cubic-bezier(0.3, 0, 0.2, 1) both correr reverse;
+}
+::view-transition-new(.seguir),
+::view-transition-new(.volver) {
+  animation:
+    190ms ease-out 90ms both desvanecer,
+    280ms cubic-bezier(0.3, 0, 0.2, 1) both correr;
+}
+::view-transition-old(.seguir),
+::view-transition-new(.volver) {
+  --lado: -48px;
+}
+::view-transition-new(.seguir),
+::view-transition-old(.volver) {
+  --lado: 48px;
+}
+::view-transition-group(.letrero) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+}
+::view-transition-old(.letrero) {
+  display: none;
+}
+::view-transition-new(.letrero) {
+  animation: none;
+}
+/* El encabezado se queda quieto mientras cambia lo de abajo. */
+::view-transition-group(encabezado) {
+  animation: none;
+  z-index: 10;
+}
+::view-transition-old(encabezado) {
+  display: none;
+}
+::view-transition-new(encabezado) {
+  animation: none;
+}
+
+@keyframes desvanecer {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes correr {
+  from {
+    translate: var(--lado);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 1ms !important;
   }
 }

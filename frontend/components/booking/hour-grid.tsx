@@ -1,4 +1,4 @@
-import { Action, Chip } from '@/components/kit';
+import { Action, HourTile } from '@/components/kit';
 import { formatCents, formatTime } from '@/lib/format';
 import { byPeriod } from '@/lib/turns';
 
@@ -45,19 +45,18 @@ export function HourGrid({
         </h3>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(98px,1fr))] gap-2">
           {own.map((hour) => (
-            <Chip
+            <HourTile
               key={hour.startTime}
-              selected={hour.startTime === selected}
+              aria-pressed={hour.startTime === selected}
               onClick={() => onSelect(hour.startTime)}
-              className="min-h-12 px-1 leading-tight whitespace-nowrap"
             >
               {formatTime(hour.startTime)}
               {!samePrice && (
-                <span className="block text-[13px] font-normal">
+                <span className="mt-0.5 font-sans text-[13px]">
                   {formatCents(hour.totalCents)}
                 </span>
               )}
-            </Chip>
+            </HourTile>
           ))}
         </div>
       </section>

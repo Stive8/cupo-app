@@ -1,10 +1,10 @@
 'use client';
 
 import { useOptimistic, useState, useTransition, type ReactNode } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UsersIcon } from 'lucide-react';
 import { BottomBar } from '@/components/booking/bottom-bar';
+import { GoLink } from '@/components/nav/going';
 import { HourGrid } from '@/components/booking/hour-grid';
 import { actionClass } from '@/components/kit';
 import { StaffAvatar } from '@/components/staff-avatar';
@@ -88,7 +88,7 @@ export function AppointmentPicker({
         className={cn('flex flex-col gap-5 transition-opacity', loading && 'opacity-50')}
         aria-busy={loading}
       >
-        <h2 className="font-heading text-xl font-semibold">{formatRelativeDay(day, today)}</h2>
+        <h2 className="letrero-2">{formatRelativeDay(day, today)}</h2>
         <HourGrid
           hours={hours}
           selected={startTime}
@@ -108,12 +108,13 @@ export function AppointmentPicker({
           title={formatTimeRange(chosen)}
           detail={`${formatCents(chosen.totalCents)}. Con ${person?.name ?? 'quien esté libre'}`}
         >
-          <Link
+          <GoLink
+            way="seguir"
             href={linkWith('/reservar', { negocio: businessId, inicio: chosen.startTime })}
             className={actionClass('primary')}
           >
             Continuar
-          </Link>
+          </GoLink>
         </BottomBar>
       )}
     </div>
@@ -136,7 +137,7 @@ function Person({
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className="flex w-23.5 shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-[14px] border border-transparent px-1 py-2.5 text-center text-[15px] leading-tight font-semibold outline-none hover:border-[#C9D2CB] focus-visible:ring-3 focus-visible:ring-ring/40 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:shadow-[inset_0_0_0_1px_var(--primary)]"
+      className="flex w-23.5 shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-[14px] border border-transparent px-1 py-2.5 text-center text-[15px] leading-tight font-semibold outline-none hover:border-line focus-visible:ring-3 focus-visible:ring-ring/40 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:shadow-[inset_0_0_0_1px_var(--primary)]"
     >
       {children}
       <span className="line-clamp-2 w-full break-words">{name}</span>

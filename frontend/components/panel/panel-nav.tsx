@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { GoLink } from '@/components/nav/going';
 import { usePathname } from 'next/navigation';
 import { CalendarDaysIcon, StoreIcon, UsersIcon, WalletIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -39,18 +39,27 @@ export function PanelNav({
         const href = base + path;
         const active = path ? pathname.startsWith(href) : pathname === href;
         return (
-          <Link
+          <GoLink
             key={path}
             href={href}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'flex items-center justify-center border-transparent font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:underline aria-[current=page]:border-primary aria-[current=page]:text-primary',
-              bottom ? 'min-h-16 flex-1 flex-col gap-1 border-t-3 text-sm' : 'gap-2 border-b-3 px-3 whitespace-nowrap',
+              'group flex items-center justify-center font-semibold outline-none',
+              bottom
+                ? 'min-h-16 flex-1 flex-col gap-0.5 text-sm text-muted-foreground aria-[current=page]:text-foreground'
+                : 'gap-2 px-3 whitespace-nowrap text-white/80 hover:text-white focus-visible:underline aria-[current=page]:text-cupo',
             )}
           >
-            <Icon className={bottom ? 'size-6' : 'size-5'} aria-hidden="true" />
+            <span
+              className={cn(
+                bottom &&
+                  'grid h-8 w-14 place-items-center rounded-md transition-colors duration-200 group-focus-visible:ring-3 group-focus-visible:ring-ring/50 group-aria-[current=page]:bg-cupo',
+              )}
+            >
+              <Icon className={bottom ? 'size-5.5' : 'size-5'} aria-hidden="true" />
+            </span>
             {label}
-          </Link>
+          </GoLink>
         );
       })}
     </nav>

@@ -25,7 +25,7 @@ export default async function PayPage({ params }: { params: Promise<{ link: stri
 
   return (
     <div className="flex flex-col gap-5 pt-3">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">
+      <h1 className="letrero-1">
         Paga {formatCents(payment.amountCents)} para apartar
       </h1>
       <p>

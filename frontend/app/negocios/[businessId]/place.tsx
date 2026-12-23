@@ -1,25 +1,14 @@
-import { BarberImage } from '@/components/barber-pole';
-import { CourtStrip, photoUrl } from '@/components/court-image';
+import { Storefront } from '@/components/storefront';
 import { summarizeHours } from '@/components/wizard/summary';
-import { hasStaff } from '@/lib/verticals';
 import type { Business, Service } from '@/lib/types/api';
 
-const BANNER = 'mt-4 h-36 rounded-2xl sm:h-52';
-
-export function Place({ business, courts = [] }: { business: Business; courts?: Service[] }) {
+export function Place({ business, services }: { business: Business; services: Service[] }) {
   return (
     <>
-      <p className="font-heading text-2xl font-semibold tracking-tight">{business.name}</p>
-      <p className="text-muted-foreground">
+      <Storefront business={business} services={services} className="h-44 sm:h-56" />
+      <p className="mt-2.5 text-muted-foreground">
         {business.address}, {business.city}
       </p>
-      {hasStaff(business) && <BarberImage className={`${BANNER} w-full`} />}
-      {courts.length > 0 && (
-        <CourtStrip
-          courts={courts.map((court) => ({ ...court, photo: photoUrl(court) }))}
-          className={BANNER}
-        />
-      )}
     </>
   );
 }

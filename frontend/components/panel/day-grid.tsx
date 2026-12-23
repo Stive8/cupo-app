@@ -111,7 +111,7 @@ export function DayGrid({
           </div>
           {columns.map((column) => (
             <div key={column.key} className="min-w-23 flex-1 basis-0">
-              <ColumnHeader {...column} />
+              <ColumnHeader name={column.name} note={column.note} onOpen={column.onOpen} />
               <div className="relative" style={{ height }}>
                 {column.cells.filter(isVisible).map((cell) => cell.render(place(cell)))}
               </div>
@@ -126,7 +126,7 @@ export function DayGrid({
 
 function ColumnHeader({ name, note, onOpen }: Pick<DayColumn, 'name' | 'note' | 'onOpen'>) {
   const box =
-    'mb-2 flex h-15 w-full flex-col justify-center gap-0.5 rounded-[10px] bg-accent px-2 text-left';
+    'mb-2 flex h-15 w-full flex-col justify-center gap-0.5 rounded-[10px] bg-muted px-2 text-left';
   const content = (
     <>
       <span className="block truncate leading-tight font-bold">{name}</span>
@@ -144,7 +144,7 @@ function ColumnHeader({ name, note, onOpen }: Pick<DayColumn, 'name' | 'note' | 
       onClick={onOpen}
       className={cn(
         box,
-        'cursor-pointer outline-none hover:bg-[#DDEBE2] focus-visible:ring-3 focus-visible:ring-ring/50',
+        'cursor-pointer outline-none hover:bg-closed focus-visible:ring-3 focus-visible:ring-ring/50',
       )}
     >
       {content}

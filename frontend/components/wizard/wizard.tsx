@@ -159,8 +159,10 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex min-h-17 items-center justify-between px-6 py-3">
-        <Logo href="/" />
+      <header className="flex min-h-17 bg-primary text-white items-center justify-between px-6 py-3">
+        <span className="text-cupo">
+          <Logo href="/" />
+        </span>
         <LogoutButton />
       </header>
       <form
@@ -269,9 +271,9 @@ function Intro() {
       <ol>
         {INTRO.map(([title, text], i) => (
           <li key={title} className="flex gap-5 border-b py-5.5 last:border-b-0">
-            <span className="w-6 shrink-0 font-heading text-2xl font-semibold">{i + 1}</span>
+            <span className="w-6 shrink-0 letrero-2">{i + 1}</span>
             <div>
-              <h2 className="font-heading text-xl font-semibold">{title}</h2>
+              <h2 className="letrero-2">{title}</h2>
               <p className="text-muted-foreground">{text}</p>
             </div>
           </li>
@@ -334,7 +336,7 @@ function Published({ draft }: { draft: Draft }) {
       <div className="flex flex-col gap-4.5">
         {steps.map(([title, text]) => (
           <div key={title}>
-            <h2 className="font-heading text-[19px] font-semibold">{title}</h2>
+            <h2 className="letrero-3">{title}</h2>
             <p className="text-muted-foreground">{text}</p>
           </div>
         ))}

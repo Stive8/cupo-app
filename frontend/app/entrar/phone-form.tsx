@@ -47,7 +47,7 @@ export function PhoneForm() {
   if (!sent) {
     return (
       <form onSubmit={send} className="flex flex-col gap-5" noValidate>
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">Entra con tu celular</h1>
+        <h1 className="letrero-1">Entra con tu celular</h1>
         {expired && <Note>Tu sesión terminó. Entra otra vez con tu celular.</Note>}
         <p>Usa el mismo número con el que reservas. Te enviamos un código, sin contraseñas.</p>
         <PhoneField value={phone} onChange={setPhone} />

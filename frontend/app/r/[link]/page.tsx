@@ -1,7 +1,15 @@
 import Link from 'next/link';
 import { CheckIcon } from 'lucide-react';
 import { actionClass, Note } from '@/components/kit';
-import { bookingTitle, cancelledNote, contactUrl, mapUrl, placeOf, shareText, whatOf } from '@/lib/booking-text';
+import {
+  bookingTitle,
+  cancelledNote,
+  contactUrl,
+  mapUrl,
+  placeOf,
+  shareText,
+  whatOf,
+} from '@/lib/booking-text';
 import {
   dayKey,
   formatCents,
@@ -26,15 +34,23 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
   return (
     <div className="flex flex-col gap-5 pt-3">
       <section
-        className={`flex flex-col gap-1 rounded-[18px] px-5 py-6 ${
-          isReady ? 'bg-primary text-primary-foreground' : 'bg-muted'
+        className={`flex flex-col gap-1 rounded-[14px] px-5 py-6 ${
+          isReady
+            ? 'origin-top animate-[colgar_700ms_cubic-bezier(0.2,0.8,0.3,1)_both] bg-primary text-white'
+            : 'bg-muted'
         }`}
       >
-        {isReady && <CheckIcon className="mb-1 size-10" strokeWidth={2.4} aria-hidden="true" />}
-        <h1 className="mb-1 font-heading text-3xl leading-tight font-semibold tracking-tight">
+        <h1
+          className={isReady ? 'flex items-center gap-2 text-lg font-semibold' : 'mb-1 letrero-1'}
+        >
+          {isReady && <CheckIcon className="size-6 text-cupo" strokeWidth={3} aria-hidden="true" />}
           {bookingTitle(booking)}
         </h1>
-        <p className="text-lg font-semibold">
+        <p
+          className={
+            isReady ? 'letrero my-2 text-[44px] leading-[0.95] text-cupo' : 'text-lg font-semibold'
+          }
+        >
           {formatRelativeDay(dayKey(booking.startTime))}, {formatTimeRange(booking)}
         </p>
         <p>{whatOf(booking)}</p>
@@ -45,7 +61,9 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
 
       {status === 'pending' && <Unpaid booking={booking} />}
       {isReady && <Ready booking={booking} />}
-      {status === 'completed' && booking.paidCents > 0 && <p>Pagaste {formatCents(booking.paidCents)}.</p>}
+      {status === 'completed' && booking.paidCents > 0 && (
+        <p>Pagaste {formatCents(booking.paidCents)}.</p>
+      )}
       {status === 'cancelled' && <p>{cancelledNote(booking)}</p>}
       {(isReady || status === 'completed' || booking.refundCents > 0) && (
         <Contact booking={booking} />
@@ -106,12 +124,7 @@ function Contact({ booking }: { booking: OwnBooking }) {
   const url = contactUrl(booking);
   if (!url) return null;
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noreferrer"
-      className={actionClass('link', 'self-start')}
-    >
+    <a href={url} target="_blank" rel="noreferrer" className={actionClass('link', 'self-start')}>
       Escribirle a {booking.businessName} por WhatsApp
     </a>
   );
@@ -139,8 +152,8 @@ async function Ready({ booking }: { booking: OwnBooking }) {
       )}
       {!whatsapp && (
         <Note>
-          Todavía no enviamos mensajes. Guarda esta página, o vuelve a verla en “Mis reservas” con tu
-          celular.
+          Todavía no enviamos mensajes. Guarda esta página, o vuelve a verla en “Mis reservas” con
+          tu celular.
         </Note>
       )}
       <div className="flex flex-col gap-2.5">

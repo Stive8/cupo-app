@@ -128,7 +128,7 @@ export function Agenda({
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-heading text-3xl leading-[1.15] font-semibold tracking-tight">
+          <h1 className="letrero-1">
             {isBoard ? formatRelativeDay(day, today) : 'Próximas reservas'}
           </h1>
           {isBoard && (
@@ -311,8 +311,8 @@ function Tasks({
 
   const row = 'flex items-center justify-between gap-3 py-2';
   return (
-    <section className="rounded-[14px] bg-[#FFF1DC] px-4.5 py-3.5 text-[#6B3D00]">
-      <h2 className="font-heading text-lg font-semibold">Te falta</h2>
+    <section className="rounded-[14px] bg-notice px-4.5 py-3.5 text-notice-foreground">
+      <h2 className="letrero-3">Te falta</h2>
       {tasks.collect.map((booking) => (
         <div key={booking.id} className={row}>
           <p className="min-w-0">
@@ -355,7 +355,7 @@ function Tasks({
         </div>
       ))}
       {error && (
-        <p role="alert" className="font-semibold text-[#8A2508]">
+        <p role="alert" className="font-semibold text-destructive">
           {error}
         </p>
       )}
@@ -444,7 +444,7 @@ function TurnCell({
   const label = { free: 'Libre', closed: 'Cerrado', past: 'Sin reserva' }[turn.status];
   if (turn.status === 'past') {
     return (
-      <div style={style} className={cn(CELL, 'cursor-default bg-[#F4F6F5] text-[#46534B]')}>
+      <div style={style} className={cn(CELL, 'cursor-default bg-muted text-muted-foreground')}>
         {label}
       </div>
     );
@@ -458,8 +458,8 @@ function TurnCell({
       className={cn(
         CELL,
         turn.status === 'free'
-          ? 'border-[#AEBBB2] bg-background text-[#46534B] hover:border-foreground'
-          : 'bg-[#E6EAE7] text-[#46534B]',
+          ? 'border-cupo-edge bg-cupo-soft text-muted-foreground transition-colors hover:border-foreground hover:bg-[#FFEDB3]'
+          : 'bg-closed text-muted-foreground',
       )}
     >
       {style.height > ONE_LINE_PX && (
@@ -499,7 +499,7 @@ function Upcoming({
   }
   return [...groupBy(bookings, (booking) => dayKey(booking.startTime))].map(([day, list]) => (
     <section key={day}>
-      <h2 className="border-b border-foreground pb-2 font-heading text-xl font-semibold">
+      <h2 className="border-b border-foreground pb-2 letrero-2">
         {formatRelativeDay(day, today)}
       </h2>
       {list.map((booking) => {
