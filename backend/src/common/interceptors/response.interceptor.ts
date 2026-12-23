@@ -3,6 +3,7 @@ import {
   ExecutionContext,
   Injectable,
   NestInterceptor,
+  StreamableFile,
 } from '@nestjs/common';
 import { map, Observable } from 'rxjs';
 
@@ -14,14 +15,24 @@ export interface ApiResponse<T> {
 }
 
 @Injectable()
-export class ResponseInterceptor<T> implements NestInterceptor<T, ApiResponse<T>> {
-  intercept(context: ExecutionContext, next: CallHandler): Observable<ApiResponse<T>> {
+export class ResponseInterceptor<T> implements NestInterceptor<
+  T,
+  ApiResponse<T> | T
+> {
+  intercept(
+    context: ExecutionContext,
+    next: CallHandler,
+  ): Observable<ApiResponse<T> | T> {
     return next.handle().pipe(
-      map((data) => ({
-        success: true,
-        data: data ?? null,
-        timestamp: new Date().toISOString(),
-      })),
+      map((data: T) => {
+        // Las fotos van como archivo, no dentro de un JSON.
+        if (data instanceof StreamableFile) return data;
+        return {
+          success: true,
+          data: data ?? (null as T),
+          timestamp: new Date().toISOString(),
+        };
+      }),
     );
   }
 }

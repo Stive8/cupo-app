@@ -2,11 +2,12 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { createTestApp } from './utils/test-app';
 import {
+  bogotaDay,
   createActiveBusiness,
   createService,
-  createSlot,
   registerAndLogin,
   simulatePayment,
+  turnIn,
 } from './utils/fixtures';
 
 describe('Bookings (e2e)', () => {
@@ -33,20 +34,13 @@ describe('Bookings (e2e)', () => {
   }
 
   it('creates a booking with the deposit calculated from the business percentage', async () => {
-    const { businessId, serviceId, customer, owner } = await setup(30);
-    const slotId = await createSlot(
-      app,
-      owner.token,
-      businessId,
-      serviceId,
-      '2037-03-01T10:00:00.000Z',
-      '2037-03-01T11:00:00.000Z',
-    );
+    const { serviceId, customer } = await setup(30);
+    const startTime = turnIn(72);
 
     const res = await request(app.getHttpServer())
       .post('/bookings')
       .set('Authorization', `Bearer ${customer.token}`)
-      .send({ slotId })
+      .send({ serviceId, startTime })
       .expect(201);
 
     expect(res.body.data.totalCents).toBe(5_000_000);
@@ -54,63 +48,42 @@ describe('Bookings (e2e)', () => {
     expect(res.body.data.status).toBe('pending');
   });
 
-  it('rejects booking the same slot twice (capacity 1)', async () => {
-    const { businessId, serviceId, customer, owner } = await setup();
-    const slotId = await createSlot(
-      app,
-      owner.token,
-      businessId,
-      serviceId,
-      '2037-03-02T10:00:00.000Z',
-      '2037-03-02T11:00:00.000Z',
-    );
+  it('rejects booking the same turn twice', async () => {
+    const { serviceId, customer } = await setup();
+    const startTime = turnIn(72);
 
     await request(app.getHttpServer())
       .post('/bookings')
       .set('Authorization', `Bearer ${customer.token}`)
-      .send({ slotId })
+      .send({ serviceId, startTime })
       .expect(201);
 
     const otherCustomer = await registerAndLogin(app, 'customer');
     await request(app.getHttpServer())
       .post('/bookings')
       .set('Authorization', `Bearer ${otherCustomer.token}`)
-      .send({ slotId })
+      .send({ serviceId, startTime })
       .expect(409);
   });
 
   it('forbids a business_owner from creating a booking', async () => {
-    const { businessId, serviceId, owner } = await setup();
-    const slotId = await createSlot(
-      app,
-      owner.token,
-      businessId,
-      serviceId,
-      '2037-03-03T10:00:00.000Z',
-      '2037-03-03T11:00:00.000Z',
-    );
+    const { serviceId, owner } = await setup();
+    const startTime = turnIn(72);
 
     await request(app.getHttpServer())
       .post('/bookings')
       .set('Authorization', `Bearer ${owner.token}`)
-      .send({ slotId })
+      .send({ serviceId, startTime })
       .expect(403);
   });
 
   it('cancels a booking outside the 24h window and frees the slot', async () => {
-    const { businessId, serviceId, customer, owner } = await setup();
-    const slotId = await createSlot(
-      app,
-      owner.token,
-      businessId,
-      serviceId,
-      '2037-03-04T10:00:00.000Z',
-      '2037-03-04T11:00:00.000Z',
-    );
+    const { businessId, serviceId, customer } = await setup();
+    const startTime = turnIn(72);
     const booking = await request(app.getHttpServer())
       .post('/bookings')
       .set('Authorization', `Bearer ${customer.token}`)
-      .send({ slotId })
+      .send({ serviceId, startTime })
       .expect(201);
 
     const cancelRes = await request(app.getHttpServer())
@@ -119,30 +92,25 @@ describe('Bookings (e2e)', () => {
       .expect(201);
     expect(cancelRes.body.data.status).toBe('cancelled');
 
-    const slots = await request(app.getHttpServer())
-      .get(`/slots/business/${businessId}`)
+    const free = await request(app.getHttpServer())
+      .get(`/agenda/${businessId}/free`)
+      .query({ from: bogotaDay(startTime), days: 2 })
       .expect(200);
-    expect(slots.body.data.some((s: { id: string }) => s.id === slotId)).toBe(
-      true,
-    );
+    const turns = free.body.data.find(
+      (s: { serviceId: string }) => s.serviceId === serviceId,
+    ).turns;
+    expect(
+      turns.some((t: { startTime: string }) => t.startTime === startTime),
+    ).toBe(true);
   });
 
   it('rejects cancelling a paid booking inside the 24h window', async () => {
-    const { businessId, serviceId, customer, owner } = await setup();
-    const soon = new Date(Date.now() + 2 * 60 * 60 * 1000);
-    const soonEnd = new Date(soon.getTime() + 60 * 60 * 1000);
-    const slotId = await createSlot(
-      app,
-      owner.token,
-      businessId,
-      serviceId,
-      soon.toISOString(),
-      soonEnd.toISOString(),
-    );
+    const { serviceId, customer } = await setup();
+    const startTime = turnIn(2);
     const booking = await request(app.getHttpServer())
       .post('/bookings')
       .set('Authorization', `Bearer ${customer.token}`)
-      .send({ slotId })
+      .send({ serviceId, startTime })
       .expect(201);
 
     await simulatePayment(app, customer.token, booking.body.data.id);
@@ -154,19 +122,12 @@ describe('Bookings (e2e)', () => {
   });
 
   it('forbids cancelling someone else booking', async () => {
-    const { businessId, serviceId, customer, owner } = await setup();
-    const slotId = await createSlot(
-      app,
-      owner.token,
-      businessId,
-      serviceId,
-      '2037-03-05T10:00:00.000Z',
-      '2037-03-05T11:00:00.000Z',
-    );
+    const { serviceId, customer } = await setup();
+    const startTime = turnIn(72);
     const booking = await request(app.getHttpServer())
       .post('/bookings')
       .set('Authorization', `Bearer ${customer.token}`)
-      .send({ slotId })
+      .send({ serviceId, startTime })
       .expect(201);
 
     const otherCustomer = await registerAndLogin(app, 'customer');

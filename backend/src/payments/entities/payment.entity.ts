@@ -1,6 +1,7 @@
 import {
   Column,
   CreateDateColumn,
+  DeleteDateColumn,
   Entity,
   JoinColumn,
   ManyToOne,
@@ -17,6 +18,13 @@ export enum PaymentStatus {
   REFUNDED = 'refunded',
 }
 
+/** De dónde vino el dinero. Lo cobrado en el sitio lo anota el negocio. */
+export enum PaymentProvider {
+  WOMPI = 'wompi',
+  CASH = 'cash',
+  TRANSFER = 'transfer',
+}
+
 @Entity('payments')
 export class Payment {
   @PrimaryGeneratedColumn('uuid')
@@ -29,8 +37,8 @@ export class Payment {
   @JoinColumn({ name: 'booking_id' })
   booking: Booking;
 
-  @Column({ default: 'wompi' })
-  provider: string;
+  @Column({ type: 'varchar', default: PaymentProvider.WOMPI })
+  provider: PaymentProvider;
 
   @Column({ unique: true })
   reference: string;
@@ -49,4 +57,16 @@ export class Payment {
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
+
+  /** Cuándo entró el dinero. */
+  @Column({ name: 'paid_at', type: 'timestamptz', nullable: true })
+  paidAt: Date | null;
+
+  /** Cuándo se devolvió. */
+  @Column({ name: 'refunded_at', type: 'timestamptz', nullable: true })
+  refundedAt: Date | null;
+
+  /** Un cobro anotado por error se borra. */
+  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz' })
+  deletedAt: Date | null;
 }

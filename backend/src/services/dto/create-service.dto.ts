@@ -2,7 +2,7 @@ import {
   IsIn,
   IsInt,
   IsNotEmpty,
-  IsPositive,
+  IsOptional,
   IsString,
   IsUUID,
   Max,
@@ -12,28 +12,54 @@ import {
 import { OptionalNotNull } from '../../common/decorators/optional-not-null.decorator';
 import { Trim } from '../../common/transforms';
 
-export class CreateServiceDto {
-  @IsUUID()
-  businessId: string;
+export const SPORT_KINDS = [
+  'football_5',
+  'football_8',
+  'football_11',
+  'tennis',
+  'padel',
+  'basketball',
+];
 
+// Entre COP $1.000 y $7.000.000: tres turnos seguidos caben en la columna INT.
+const MIN_PRICE = 100_000;
+const MAX_PRICE = 700_000_000;
+const MIN_MESSAGE = 'El precio mínimo es $1.000';
+const MAX_MESSAGE = 'El precio máximo es $7.000.000';
+
+export class ServiceDataDto {
   @Trim()
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Ponle un nombre a la cancha' })
   @MaxLength(120)
   name: string;
 
+  @IsOptional()
+  @IsIn(SPORT_KINDS)
+  kind?: string | null;
+
   @IsInt()
-  @IsPositive()
-  @Max(1440)
+  @Min(15)
+  @Max(720)
   durationMinutes: number;
 
-  // Entre COP $1.000 y $20.000.000: el máximo cabe en la columna INT.
   @IsInt()
-  @Min(100_000, { message: 'El precio mínimo es $1.000' })
-  @Max(2_000_000_000, { message: 'El precio máximo es $20.000.000' })
+  @Min(MIN_PRICE, { message: MIN_MESSAGE })
+  @Max(MAX_PRICE, { message: MAX_MESSAGE })
   priceCents: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(MIN_PRICE, { message: MIN_MESSAGE })
+  @Max(MAX_PRICE, { message: MAX_MESSAGE })
+  nightPriceCents?: number | null;
 
   @OptionalNotNull()
   @IsIn(['COP'])
   currency?: string;
+}
+
+export class CreateServiceDto extends ServiceDataDto {
+  @IsUUID()
+  businessId: string;
 }

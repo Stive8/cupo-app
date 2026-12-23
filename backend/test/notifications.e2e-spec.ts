@@ -7,8 +7,8 @@ import {
   createActiveBusiness,
   createBooking,
   createService,
-  createSlot,
   registerAndLogin,
+  turnIn,
 } from './utils/fixtures';
 import { buildWompiEvent } from './utils/wompi';
 import {
@@ -36,15 +36,13 @@ describe('Notifications (e2e)', () => {
     const businessId = await createActiveBusiness(app, owner.token);
     const serviceId = await createService(app, owner.token, businessId);
     const customer = await registerAndLogin(app, 'customer');
-    const slotId = await createSlot(
+    const startTime = turnIn(72);
+    const booking = await createBooking(
       app,
-      owner.token,
-      businessId,
+      customer.token,
       serviceId,
-      '2037-05-01T10:00:00.000Z',
-      '2037-05-01T11:00:00.000Z',
+      startTime,
     );
-    const booking = await createBooking(app, customer.token, slotId);
 
     const payment = await request(app.getHttpServer())
       .post('/payments')
@@ -92,15 +90,13 @@ describe('Notifications (e2e)', () => {
     const businessId = await createActiveBusiness(app, owner.token);
     const serviceId = await createService(app, owner.token, businessId);
     const customer = await registerAndLogin(app, 'customer');
-    const slotId = await createSlot(
+    const startTime = turnIn(72);
+    const booking = await createBooking(
       app,
-      owner.token,
-      businessId,
+      customer.token,
       serviceId,
-      '2037-05-02T10:00:00.000Z',
-      '2037-05-02T11:00:00.000Z',
+      startTime,
     );
-    const booking = await createBooking(app, customer.token, slotId);
 
     await request(app.getHttpServer())
       .post(`/bookings/${booking.id}/cancel`)
@@ -123,15 +119,13 @@ describe('Notifications (e2e)', () => {
     const businessId = await createActiveBusiness(app, owner.token);
     const serviceId = await createService(app, owner.token, businessId);
     const customer = await registerAndLogin(app, 'customer');
-    const slotId = await createSlot(
+    const startTime = turnIn(72);
+    const booking = await createBooking(
       app,
-      owner.token,
-      businessId,
+      customer.token,
       serviceId,
-      '2037-05-03T10:00:00.000Z',
-      '2037-05-03T11:00:00.000Z',
+      startTime,
     );
-    const booking = await createBooking(app, customer.token, slotId);
     const waiting = await notificationsRepository.save(
       notificationsRepository.create({
         userId: customer.userId,

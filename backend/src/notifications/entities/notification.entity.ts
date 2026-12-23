@@ -19,6 +19,7 @@ export enum NotificationType {
   REMINDER_24H = 'reminder_24h',
   REMINDER_1H = 'reminder_1h',
   CANCELLATION = 'cancellation',
+  RESCHEDULED = 'rescheduled',
 }
 
 export enum NotificationStatus {
@@ -36,12 +37,13 @@ export class Notification {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ name: 'user_id', type: 'uuid' })
-  userId: string;
+  /** Null cuando el cliente no tiene cuenta: se le escribe al celular de la reserva. */
+  @Column({ name: 'user_id', type: 'uuid', nullable: true })
+  userId: string | null;
 
-  @ManyToOne(() => User)
+  @ManyToOne(() => User, { nullable: true })
   @JoinColumn({ name: 'user_id' })
-  user: User;
+  user: User | null;
 
   @Column({ name: 'booking_id', type: 'uuid' })
   bookingId: string;

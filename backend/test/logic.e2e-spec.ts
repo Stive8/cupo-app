@@ -5,17 +5,18 @@ import { DataSource } from 'typeorm';
 import { BookingsService } from '../src/bookings/bookings.service';
 import { Booking } from '../src/bookings/entities/booking.entity';
 import { Notification } from '../src/notifications/entities/notification.entity';
-import { AvailabilitySlot } from '../src/slots/entities/availability-slot.entity';
 import { createTestApp } from './utils/test-app';
 import {
+  at,
+  bogotaDay,
   createActiveBusiness,
   createBooking,
   createService,
-  createSlot,
   registerAndLogin,
   simulatePayment,
   TEST_PASSWORD,
   TestUser,
+  turnIn,
   uniqueEmail,
 } from './utils/fixtures';
 import { buildWompiEvent } from './utils/wompi';
@@ -30,7 +31,7 @@ describe('Booking logic (e2e)', () => {
   let other: TestUser;
   let businessId: string;
   let serviceId: string;
-  let nextStart: number;
+  let nextHour: number;
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -53,7 +54,7 @@ describe('Booking logic (e2e)', () => {
     ]);
     businessId = await createActiveBusiness(app, owner.token);
     serviceId = await createService(app, owner.token, businessId);
-    nextStart = Date.now() + 72 * HOUR;
+    nextHour = 72;
   });
 
   const api = (
@@ -65,22 +66,30 @@ describe('Booking logic (e2e)', () => {
     return token ? req.set('Authorization', `Bearer ${token}`) : req;
   };
 
-  const newSlot = (start?: number) => {
-    const at = start ?? nextStart;
-    if (start === undefined) nextStart += 2 * HOUR;
-    return createSlot(
-      app,
-      owner.token,
-      businessId,
-      serviceId,
-      new Date(at).toISOString(),
-      new Date(at + HOUR).toISOString(),
-    );
+  /** Cada llamada da una hora distinta, para que las pruebas no se estorben. */
+  const newTurn = (hours?: number) => {
+    if (hours === undefined) nextHour += 2;
+    return turnIn(hours ?? nextHour);
   };
+  const isFree = async (startTime: string) => {
+    const res = await api(
+      'get',
+      `/agenda/${businessId}/free?from=${bogotaDay(startTime)}&days=2`,
+    ).expect(200);
+    return res.body.data
+      .find((s: { serviceId: string }) => s.serviceId === serviceId)
+      .turns.some((t: { startTime: string }) => t.startTime === startTime);
+  };
+  const book = (token: string, startTime: string) =>
+    createBooking(app, token, serviceId, startTime);
+  /** Mueve la reserva al pasado, como si ya se hubiera jugado. */
+  const moveBack = (id: string, hours: number) =>
+    db.query(
+      `UPDATE bookings SET start_time = now() - $2 * interval '1 hour', end_time = now() - ($2 - 1) * interval '1 hour' WHERE id = $1`,
+      [id, hours],
+    );
 
   const bookingOf = (id: string) => db.manager.findOneByOrFail(Booking, { id });
-  const slotOf = (id: string) =>
-    db.manager.findOneByOrFail(AvailabilitySlot, { id });
   const ageBooking = (id: string, minutes: number) =>
     db.manager.update(
       Booking,
@@ -109,11 +118,12 @@ describe('Booking logic (e2e)', () => {
 
   describe('concurrency', () => {
     it('accepts a single booking out of 10 simultaneous ones', async () => {
-      const slotId = await newSlot();
+      const startTime = newTurn();
       const results = await Promise.all(
         Array.from({ length: 10 }, (_, i) =>
           api('post', '/bookings', i % 2 ? customer.token : other.token).send({
-            slotId,
+            serviceId,
+            startTime,
           }),
         ),
       );
@@ -121,79 +131,94 @@ describe('Booking logic (e2e)', () => {
       expect(results.filter((r) => r.status === 409)).toHaveLength(9);
     });
 
-    it('never blocks or deletes a slot that is being booked', async () => {
-      for (let i = 0; i < 8; i++) {
-        const slotId = await newSlot();
+    it('never closes a turn and books it at the same time', async () => {
+      for (let i = 0; i < 6; i++) {
+        const startTime = newTurn();
         const user = await registerAndLogin(app, 'customer');
-        const change =
-          i % 2
-            ? api('post', `/slots/${slotId}/block`, owner.token)
-            : api('delete', `/slots/${slotId}`, owner.token);
-        const [booking, edit] = await Promise.all([
-          api('post', '/bookings', user.token).send({ slotId }),
-          change,
+        const endTime = new Date(Date.parse(startTime) + HOUR).toISOString();
+        await Promise.all([
+          api('post', '/bookings', user.token).send({ serviceId, startTime }),
+          api('post', `/agenda/${businessId}/close`, owner.token).send({
+            startTime,
+            endTime,
+          }),
         ]);
-        expect(
-          [booking.status < 300, edit.status < 300].filter(Boolean),
-        ).toHaveLength(1);
+        // Gane quien gane, nadie más puede tomar la hora.
+        await api('post', '/bookings', other.token)
+          .send({ serviceId, startTime })
+          .expect(409);
       }
     });
 
-    it('releases the slot once when the same booking is cancelled several times', async () => {
-      const slotId = await newSlot();
-      await api('patch', `/slots/${slotId}`, owner.token)
-        .send({ capacity: 3 })
-        .expect(200);
-      const booking = await createBooking(app, customer.token, slotId);
-      await createBooking(app, other.token, slotId);
-
+    it('cancels once when the same booking is cancelled several times', async () => {
+      const startTime = newTurn();
+      const booking = await book(customer.token, startTime);
       const results = await Promise.all(
         [1, 2, 3, 4].map(() =>
           api('post', `/bookings/${booking.id}/cancel`, customer.token),
         ),
       );
       expect(results.filter((r) => r.status === 201)).toHaveLength(1);
-      expect((await slotOf(slotId)).bookedCount).toBe(1);
+      expect(await isFree(startTime)).toBe(true);
     });
 
     it('creates one payment when the pay page is opened several times at once', async () => {
-      const booking = await createBooking(app, customer.token, await newSlot());
+      const booking = await book(customer.token, newTurn());
       const payments = await Promise.all(
         [1, 2, 3, 4].map(() => startPayment(customer.token, booking.id)),
       );
       expect(new Set(payments.map((p) => p.reference)).size).toBe(1);
     });
 
-    it('creates a single slot out of simultaneous overlapping ones', async () => {
-      const body = {
-        businessId,
-        serviceId,
-        startTime: new Date(nextStart).toISOString(),
-        endTime: new Date(nextStart + HOUR).toISOString(),
-      };
+    it('accepts one of several overlapping bookings of different length', async () => {
+      const first = at(4, 10);
+      const second = at(4, 11);
+      const users = await Promise.all(
+        [1, 2, 3, 4].map(() => registerAndLogin(app, 'customer')),
+      );
       const results = await Promise.all(
-        [1, 2, 3, 4].map(() => api('post', '/slots', owner.token).send(body)),
+        users.map((user, i) =>
+          api('post', '/bookings', user.token).send(
+            i % 2
+              ? { serviceId, startTime: first, turns: 2 }
+              : { serviceId, startTime: second, turns: 1 + i },
+          ),
+        ),
       );
       expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+      expect(results.filter((r) => r.status === 409)).toHaveLength(3);
+    });
+
+    it('the database itself refuses two active bookings at the same time', async () => {
+      const booking = await book(customer.token, newTurn());
+      await expect(
+        db.query(
+          `INSERT INTO bookings (business_id, service_id, status, total_cents, deposit_cents, start_time, end_time)
+           SELECT business_id, service_id, 'confirmed', 1, 0, start_time + interval '30 min', end_time FROM bookings WHERE id = $1`,
+          [booking.id],
+        ),
+      ).rejects.toThrow('EX_bookings_no_overlap');
     });
 
     it('survives booking, cancelling and paying at the same time', async () => {
       for (let i = 0; i < 5; i++) {
-        const slotId = await newSlot();
+        const startTime = newTurn();
         const user = await registerAndLogin(app, 'customer');
-        const booking = await createBooking(app, user.token, slotId);
+        const booking = await book(user.token, startTime);
         const payment = await startPayment(user.token, booking.id);
         const results = await Promise.all([
           sendWebhook(payment, 'APPROVED'),
           api('post', `/bookings/${booking.id}/cancel`, user.token),
-          api('post', '/bookings', user.token).send({ slotId }),
+          api('post', '/bookings', user.token).send({ serviceId, startTime }),
         ]);
         expect(results.every((r) => r.status < 500)).toBe(true);
-        const active = await db.manager.find(Booking, { where: { slotId } });
+        const active = await db.manager.find(Booking, {
+          where: { serviceId, startTime: new Date(startTime) },
+        });
         const count = active.filter((b) =>
           ['pending', 'confirmed'].includes(b.status),
         ).length;
-        expect((await slotOf(slotId)).bookedCount).toBe(count);
+        expect(await isFree(startTime)).toBe(count === 0);
         expect(count).toBeLessThanOrEqual(1);
       }
     });
@@ -201,8 +226,8 @@ describe('Booking logic (e2e)', () => {
 
   describe('unpaid bookings', () => {
     it('expire after the hold and free the slot', async () => {
-      const slotId = await newSlot();
-      const booking = await createBooking(app, customer.token, slotId);
+      const startTime = newTurn();
+      const booking = await book(customer.token, startTime);
       await ageBooking(booking.id, 16);
       await app.get(BookingsService).runMaintenance();
 
@@ -210,29 +235,29 @@ describe('Booking logic (e2e)', () => {
         status: 'cancelled',
         cancellationReason: 'expired',
       });
-      expect((await slotOf(slotId)).status).toBe('available');
+      expect(await isFree(startTime)).toBe(true);
       await api('post', '/payments', customer.token)
         .send({ bookingId: booking.id })
         .expect(409);
     });
 
     it('do not expire before the hold ends', async () => {
-      const booking = await createBooking(app, customer.token, await newSlot());
+      const booking = await book(customer.token, newTurn());
       await ageBooking(booking.id, 13);
       await app.get(BookingsService).runMaintenance();
       expect((await bookingOf(booking.id)).status).toBe('pending');
     });
 
     it('do not hold up another customer once expired', async () => {
-      const slotId = await newSlot();
-      const booking = await createBooking(app, customer.token, slotId);
+      const startTime = newTurn();
+      const booking = await book(customer.token, startTime);
       await ageBooking(booking.id, 16);
-      await createBooking(app, other.token, slotId);
+      await book(other.token, startTime);
     });
 
     it('can be cancelled close to the start time', async () => {
-      const slotId = await newSlot(Date.now() + 2 * HOUR);
-      const booking = await createBooking(app, customer.token, slotId);
+      const startTime = newTurn(2);
+      const booking = await book(customer.token, startTime);
       await api(
         'post',
         `/bookings/${booking.id}/cancel`,
@@ -241,28 +266,21 @@ describe('Booking logic (e2e)', () => {
     });
 
     it('are limited to 3 per customer', async () => {
-      const slots = [
-        await newSlot(),
-        await newSlot(),
-        await newSlot(),
-        await newSlot(),
-      ];
-      for (const slotId of slots.slice(0, 3))
-        await createBooking(app, customer.token, slotId);
+      for (let i = 0; i < 3; i++) await book(customer.token, newTurn());
       await api('post', '/bookings', customer.token)
-        .send({ slotId: slots[3] })
+        .send({ serviceId, startTime: newTurn() })
         .expect(409);
     });
   });
 
   describe('payments', () => {
     it('a late approval never double-books: the money is flagged for refund', async () => {
-      const slotId = await newSlot();
-      const first = await createBooking(app, customer.token, slotId);
+      const startTime = newTurn();
+      const first = await book(customer.token, startTime);
       const firstPayment = await startPayment(customer.token, first.id);
       await ageBooking(first.id, 16);
 
-      const second = await createBooking(app, other.token, slotId);
+      const second = await book(other.token, startTime);
       await simulatePayment(app, other.token, second.id);
       await sendWebhook(firstPayment, 'APPROVED').expect(200);
 
@@ -277,20 +295,20 @@ describe('Booking logic (e2e)', () => {
     });
 
     it('a late approval recovers the booking when the slot is still free', async () => {
-      const slotId = await newSlot();
-      const booking = await createBooking(app, customer.token, slotId);
+      const startTime = newTurn();
+      const booking = await book(customer.token, startTime);
       const payment = await startPayment(customer.token, booking.id);
       await ageBooking(booking.id, 16);
       await app.get(BookingsService).runMaintenance();
       await sendWebhook(payment, 'APPROVED').expect(200);
 
       expect((await bookingOf(booking.id)).status).toBe('confirmed');
-      expect((await slotOf(slotId)).status).toBe('booked');
+      expect(await isFree(startTime)).toBe(false);
     });
 
     it('a payment approved after the customer cancelled is refunded, not confirmed', async () => {
-      const slotId = await newSlot();
-      const booking = await createBooking(app, customer.token, slotId);
+      const startTime = newTurn();
+      const booking = await book(customer.token, startTime);
       const payment = await startPayment(customer.token, booking.id);
       await api(
         'post',
@@ -299,12 +317,12 @@ describe('Booking logic (e2e)', () => {
       ).expect(201);
       await sendWebhook(payment, 'APPROVED').expect(200);
       expect((await bookingOf(booking.id)).status).toBe('cancelled');
-      expect((await slotOf(slotId)).status).toBe('available');
+      expect(await isFree(startTime)).toBe(true);
     });
 
     it('rejects wrong amounts, malformed events and reused transactions', async () => {
-      const a = await createBooking(app, customer.token, await newSlot());
-      const b = await createBooking(app, customer.token, await newSlot());
+      const a = await book(customer.token, newTurn());
+      const b = await book(customer.token, newTurn());
       const paymentA = await startPayment(customer.token, a.id);
       const paymentB = await startPayment(customer.token, b.id);
 
@@ -318,7 +336,7 @@ describe('Booking logic (e2e)', () => {
     });
 
     it('tracks the refund of a paid booking until the owner returns the money', async () => {
-      const booking = await createBooking(app, customer.token, await newSlot());
+      const booking = await book(customer.token, newTurn());
       await simulatePayment(app, customer.token, booking.id);
       await api(
         'post',
@@ -326,12 +344,17 @@ describe('Booking logic (e2e)', () => {
         customer.token,
       ).expect(201);
 
-      const stats = () =>
-        api('get', `/bookings/business/${businessId}/stats`, owner.token);
-      expect((await stats()).body.data).toMatchObject({
-        depositCents: 0,
-        refundPendingCents: booking.depositCents,
-      });
+      const refunds = async () =>
+        (
+          await api(
+            'get',
+            `/bookings/business/${businessId}/tasks`,
+            owner.token,
+          )
+        ).body.data.refund;
+      expect(await refunds()).toMatchObject([
+        { id: booking.id, paidCents: 0, refundCents: booking.depositCents },
+      ]);
 
       const refund = `/payments/booking/${booking.id}/refunded`;
       await api(
@@ -341,114 +364,31 @@ describe('Booking logic (e2e)', () => {
       ).expect(403);
       await api('post', refund, owner.token).expect(201);
       await api('post', refund, owner.token).expect(409);
-      expect((await stats()).body.data.refundPendingCents).toBe(0);
+      expect(await refunds()).toEqual([]);
     });
 
     it('a rejected simulated payment frees the slot', async () => {
-      const slotId = await newSlot();
-      const booking = await createBooking(app, customer.token, slotId);
+      const startTime = newTurn();
+      const booking = await book(customer.token, startTime);
       await simulatePayment(app, customer.token, booking.id, 'rejected');
       expect((await bookingOf(booking.id)).cancellationReason).toBe(
         'payment_rejected',
       );
-      expect((await slotOf(slotId)).status).toBe('available');
+      expect(await isFree(startTime)).toBe(true);
     });
 
     it('only the customer who booked can simulate the payment', async () => {
-      const booking = await createBooking(app, customer.token, await newSlot());
+      const booking = await book(customer.token, newTurn());
       await api('post', `/payments/booking/${booking.id}/simulate`, other.token)
         .send({ outcome: 'approved' })
         .expect(403);
     });
   });
 
-  describe('schedule', () => {
-    const slotBody = (start: number, minutes = 60) => ({
-      businessId,
-      serviceId,
-      startTime: new Date(start).toISOString(),
-      endTime: new Date(start + minutes * 60_000).toISOString(),
-    });
-
-    it('rejects past, overlapping, wrong-length and zone-less slots', async () => {
-      const post = (body: object) =>
-        api('post', '/slots', owner.token).send(body);
-      await newSlot(nextStart);
-      await post(slotBody(Date.now() - HOUR)).expect(400);
-      await post(slotBody(nextStart + HOUR / 2)).expect(409);
-      await post(slotBody(nextStart + 5 * HOUR, 90)).expect(400);
-      await post({
-        ...slotBody(nextStart),
-        startTime: '2037-01-01T10:00:00',
-        endTime: '2037-01-01T11:00:00',
-      }).expect(400);
-      // Seguidos sí: uno termina cuando empieza el otro.
-      await post(slotBody(nextStart + HOUR)).expect(201);
-    });
-
-    it('hides started slots and refuses to book them', async () => {
-      const slotId = await newSlot();
-      await db.manager.update(
-        AvailabilitySlot,
-        { id: slotId },
-        { startTime: new Date(Date.now() - 60_000) },
-      );
-      const list = await api('get', `/slots/business/${businessId}`).expect(
-        200,
-      );
-      expect(list.body.data.some((s: { id: string }) => s.id === slotId)).toBe(
-        false,
-      );
-      await api('post', '/bookings', customer.token)
-        .send({ slotId })
-        .expect(409);
-    });
-
-    it('creates repeated slots in Colombian time and skips existing ones', async () => {
-      // 2037-06-01 es lunes; lunes y miércoles de esa semana, de 6 p. m. a medianoche.
-      const body = {
-        businessId,
-        serviceId,
-        fromDate: '2037-06-01',
-        toDate: '2037-06-07',
-        weekdays: [1, 3],
-        openTime: '18:00',
-        closeTime: '00:00',
-      };
-      const first = await api('post', '/slots/bulk', owner.token)
-        .send(body)
-        .expect(201);
-      expect(first.body.data).toEqual({ created: 12, skipped: 0 });
-      const again = await api('post', '/slots/bulk', owner.token)
-        .send(body)
-        .expect(201);
-      expect(again.body.data).toEqual({ created: 0, skipped: 12 });
-
-      const list = await api(
-        'get',
-        `/slots/business/${businessId}?from=2037-05-31`,
-      ).expect(200);
-      expect(list.body.data[0].startTime).toBe('2037-06-01T23:00:00.000Z');
-    });
-
-    it('deletes a slot with cancelled history and keeps the history readable', async () => {
-      const slotId = await newSlot();
-      const booking = await createBooking(app, customer.token, slotId);
-      await api(
-        'post',
-        `/bookings/${booking.id}/cancel`,
-        customer.token,
-      ).expect(201);
-      await api('delete', `/slots/${slotId}`, owner.token).expect(200);
-      const mine = await api('get', '/bookings/me', customer.token).expect(200);
-      expect(mine.body.data[0].startTime).toBeDefined();
-    });
-  });
-
   describe('owner panel', () => {
     it('shows who booked and when, without sensitive data', async () => {
-      const slotId = await newSlot();
-      const booking = await createBooking(app, customer.token, slotId);
+      const startTime = newTurn();
+      const booking = await book(customer.token, startTime);
       await simulatePayment(app, customer.token, booking.id);
       const res = await api(
         'get',
@@ -456,7 +396,7 @@ describe('Booking logic (e2e)', () => {
         owner.token,
       ).expect(200);
       expect(res.body.data[0]).toMatchObject({
-        startTime: (await slotOf(slotId)).startTime.toISOString(),
+        startTime,
         paymentStatus: 'approved',
         customer: { fullName: 'Ana Cliente', phone: '+573109876543' },
       });
@@ -465,48 +405,21 @@ describe('Booking logic (e2e)', () => {
       expect(mine.body.data[0].customer).toBeUndefined();
     });
 
-    it('counts stats and completes finished bookings', async () => {
-      const paid = await createBooking(app, customer.token, await newSlot());
+    it('completes finished bookings and keeps the others', async () => {
+      const paid = await book(customer.token, newTurn());
       await simulatePayment(app, customer.token, paid.id);
-      const finishedSlot = await newSlot();
-      const finished = await createBooking(app, customer.token, finishedSlot);
+      const finished = await book(customer.token, newTurn());
       await simulatePayment(app, customer.token, finished.id);
-      await createBooking(app, customer.token, await newSlot());
-      await db.manager.update(
-        AvailabilitySlot,
-        { id: finishedSlot },
-        {
-          startTime: new Date(Date.now() - 2 * HOUR),
-          endTime: new Date(Date.now() - HOUR),
-        },
-      );
+      await moveBack(finished.id, 2);
       await app.get(BookingsService).runMaintenance();
 
-      const res = await api(
-        'get',
-        `/bookings/business/${businessId}/stats`,
-        owner.token,
-      );
-      expect(res.body.data).toMatchObject({
-        pending: 1,
-        confirmed: 1,
-        completed: 1,
-        cancelled: 0,
-        depositCents: paid.depositCents + finished.depositCents,
-      });
-      expect(res.body.data.upcoming.map((b: { id: string }) => b.id)).toEqual([
-        paid.id,
-      ]);
-      await api(
-        'get',
-        `/bookings/business/${businessId}/stats`,
-        customer.token,
-      ).expect(403);
+      expect((await bookingOf(paid.id)).status).toBe('confirmed');
+      expect((await bookingOf(finished.id)).status).toBe('completed');
     });
 
     it('lets the owner cancel, notifies the customer and drops the reminders', async () => {
-      const slotId = await newSlot(Date.now() + 30 * HOUR);
-      const booking = await createBooking(app, customer.token, slotId);
+      const startTime = newTurn(30);
+      const booking = await book(customer.token, startTime);
       await simulatePayment(app, customer.token, booking.id);
       const stranger = await registerAndLogin(app, 'business_owner');
       const path = `/bookings/${booking.id}/cancel-by-business`;
@@ -525,12 +438,9 @@ describe('Booking logic (e2e)', () => {
     });
 
     it('protects services and businesses with active bookings', async () => {
-      const booking = await createBooking(app, customer.token, await newSlot());
+      const booking = await book(customer.token, newTurn());
       await api('delete', `/services/${serviceId}`, owner.token).expect(409);
       await api('delete', `/businesses/${businessId}`, owner.token).expect(409);
-      await api('patch', `/services/${serviceId}`, owner.token)
-        .send({ durationMinutes: 90 })
-        .expect(409);
 
       await api(
         'post',
@@ -538,26 +448,12 @@ describe('Booking logic (e2e)', () => {
         customer.token,
       ).expect(201);
       await api('delete', `/services/${serviceId}`, owner.token).expect(200);
-      const list = await api('get', `/slots/business/${businessId}`).expect(
-        200,
-      );
-      expect(
-        list.body.data.some(
-          (s: { serviceId: string }) => s.serviceId === serviceId,
-        ),
-      ).toBe(false);
+      await api('post', '/bookings', customer.token)
+        .send({ serviceId, startTime: newTurn() })
+        .expect(404);
     });
 
-    it('requires a service and a slot to publish, and keeps suspensions', async () => {
-      const res = await api('post', '/businesses', owner.token)
-        .send({ name: 'Vacía', address: 'x', city: 'Cali' })
-        .expect(201);
-      await api(
-        'post',
-        `/businesses/${res.body.data.id}/publish`,
-        owner.token,
-      ).expect(400);
-
+    it('keeps suspensions and refuses to book a suspended business', async () => {
       await db.query(
         `UPDATE businesses SET status = 'suspended' WHERE id = $1`,
         [businessId],
@@ -567,9 +463,8 @@ describe('Booking logic (e2e)', () => {
         `/businesses/${businessId}/publish`,
         owner.token,
       ).expect(403);
-      const slotId = await newSlot();
       await api('post', '/bookings', customer.token)
-        .send({ slotId })
+        .send({ serviceId, startTime: newTurn() })
         .expect(404);
     });
   });
@@ -624,19 +519,16 @@ describe('Booking logic (e2e)', () => {
       expect(res.body.data.name).toBe('Cancha de prueba');
     });
 
-    it('finds cities regardless of case and accents', async () => {
-      const city = `Bogotá ${Date.now()}`;
+    it('only accepts cities from the list', async () => {
       await api('patch', `/businesses/${businessId}`, owner.token)
-        .send({ city })
+        .send({ cityCode: '99999' })
+        .expect(400);
+      const res = await api('patch', `/businesses/${businessId}`, owner.token)
+        .send({ cityCode: '63001' })
         .expect(200);
-      const find = (q: string) =>
-        api('get', `/businesses?city=${encodeURIComponent(q)}`);
-      const plain = await find(city.toLowerCase().replace('á', 'a')).expect(
-        200,
-      );
-      expect(plain.body.data).toHaveLength(1);
-      expect(plain.body.data[0].services.length).toBeGreaterThan(0);
-      expect((await find('%')).body.data).toHaveLength(0);
+      expect(res.body.data.city).toBe('Armenia');
+      const cities = await api('get', '/cities').expect(200);
+      expect(cities.body.data).toHaveLength(1122);
     });
   });
 });

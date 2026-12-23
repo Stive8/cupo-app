@@ -1,16 +1,34 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, MoreThan, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { Booking, BookingStatus } from '../bookings/entities/booking.entity';
-import { AvailabilitySlot } from '../slots/entities/availability-slot.entity';
 import { BusinessesService } from '../businesses/businesses.service';
+import { ServicePhoto } from './entities/service-photo.entity';
 import { Service } from './entities/service.entity';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
+
+/** Se mira el contenido, no la extensión: el tipo que manda el navegador no es confiable. */
+function detectImageType(content: Buffer): string | null {
+  if (content.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) {
+    return 'image/jpeg';
+  }
+  if (content.subarray(0, 8).toString('latin1') === '\x89PNG\r\n\x1a\n') {
+    return 'image/png';
+  }
+  if (
+    content.subarray(0, 4).toString('latin1') === 'RIFF' &&
+    content.subarray(8, 12).toString('latin1') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  return null;
+}
 
 @Injectable()
 export class ServicesService {
@@ -21,8 +39,8 @@ export class ServicesService {
     private readonly businessesService: BusinessesService,
   ) {}
 
-  async create(ownerId: string, dto: CreateServiceDto): Promise<Service> {
-    await this.businessesService.findOneOwned(dto.businessId, ownerId);
+  async create(userId: string, dto: CreateServiceDto): Promise<Service> {
+    await this.businessesService.findOneManaged(dto.businessId, userId);
     const service = this.servicesRepository.create(dto);
     return this.servicesRepository.save(service);
   }
@@ -30,54 +48,37 @@ export class ServicesService {
   findAllByBusiness(businessId: string): Promise<Service[]> {
     return this.servicesRepository.find({
       where: { businessId, isActive: true },
+      order: { name: 'ASC' },
     });
   }
 
-  private async findOneOwned(id: string, ownerId: string): Promise<Service> {
+  private async findOneManaged(id: string, userId: string): Promise<Service> {
     const service = await this.servicesRepository.findOne({ where: { id } });
     if (!service) {
       throw new NotFoundException('Servicio no encontrado');
     }
-    await this.businessesService.findOneOwned(service.businessId, ownerId);
+    await this.businessesService.findOneManaged(service.businessId, userId);
     return service;
   }
 
   async update(
     id: string,
-    ownerId: string,
+    userId: string,
     dto: UpdateServiceDto,
   ): Promise<Service> {
-    await this.findOneOwned(id, ownerId);
+    await this.findOneManaged(id, userId);
+    // Solo cambia los turnos libres: cada reserva guarda su hora y su precio.
     return this.dataSource.transaction(async (manager) => {
       const service = await this.lockService(manager, id);
-      if (
-        dto.durationMinutes !== undefined &&
-        dto.durationMinutes !== service.durationMinutes
-      ) {
-        const hasSlots = await manager.exists(AvailabilitySlot, {
-          where: { serviceId: id, startTime: MoreThan(new Date()) },
-        });
-        if (hasSlots) {
-          throw new ConflictException(
-            'Elimina los horarios futuros de este servicio antes de cambiar su duración',
-          );
-        }
-      }
       Object.assign(service, dto);
       return manager.save(service);
     });
   }
 
-  async remove(id: string, ownerId: string): Promise<void> {
-    await this.findOneOwned(id, ownerId);
+  async remove(id: string, userId: string): Promise<void> {
+    await this.findOneManaged(id, userId);
     await this.dataSource.transaction(async (manager) => {
       const service = await this.lockService(manager, id);
-      // Bloquear los horarios evita que entre una reserva mientras se elimina.
-      const slots = await manager.find(AvailabilitySlot, {
-        where: { serviceId: id, startTime: MoreThan(new Date()) },
-        order: { id: 'ASC' },
-        lock: { mode: 'pessimistic_write' },
-      });
       const hasBookings = await manager.exists(Booking, {
         where: {
           serviceId: id,
@@ -86,12 +87,38 @@ export class ServicesService {
       });
       if (hasBookings) {
         throw new ConflictException(
-          'No puedes eliminar un servicio con reservas activas',
+          'Esta cancha tiene reservas. Cancélalas antes de quitarla',
         );
       }
-      await manager.softRemove(slots);
       await manager.softRemove(service);
     });
+  }
+
+  async setPhoto(
+    id: string,
+    userId: string,
+    content: Buffer,
+  ): Promise<Service> {
+    const service = await this.findOneManaged(id, userId);
+    const mimeType = detectImageType(content);
+    if (!mimeType) {
+      throw new BadRequestException('La foto debe ser JPG, PNG o WebP');
+    }
+    service.photoUpdatedAt = new Date();
+    return this.dataSource.transaction(async (manager) => {
+      await manager.save(ServicePhoto, { serviceId: id, mimeType, content });
+      return manager.save(service);
+    });
+  }
+
+  async getPhoto(id: string): Promise<ServicePhoto> {
+    const photo = await this.dataSource.manager.findOne(ServicePhoto, {
+      where: { serviceId: id },
+    });
+    if (!photo) {
+      throw new NotFoundException('Esta cancha no tiene foto');
+    }
+    return photo;
   }
 
   private async lockService(

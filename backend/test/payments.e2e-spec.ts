@@ -2,11 +2,12 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { createTestApp } from './utils/test-app';
 import {
+  bogotaDay,
   createActiveBusiness,
   createBooking,
   createService,
-  createSlot,
   registerAndLogin,
+  turnIn,
 } from './utils/fixtures';
 import { buildWompiEvent } from './utils/wompi';
 
@@ -21,30 +22,25 @@ describe('Payments (e2e)', () => {
     await app.close();
   });
 
-  async function setupPendingBooking(startTime: string, endTime: string) {
+  async function setupPendingBooking() {
     const owner = await registerAndLogin(app, 'business_owner');
     const businessId = await createActiveBusiness(app, owner.token);
     const serviceId = await createService(app, owner.token, businessId, {
       priceCents: 5_000_000,
     });
     const customer = await registerAndLogin(app, 'customer');
-    const slotId = await createSlot(
+    const startTime = turnIn(72);
+    const booking = await createBooking(
       app,
-      owner.token,
-      businessId,
+      customer.token,
       serviceId,
       startTime,
-      endTime,
     );
-    const booking = await createBooking(app, customer.token, slotId);
-    return { owner, businessId, serviceId, customer, slotId, booking };
+    return { owner, businessId, serviceId, customer, startTime, booking };
   }
 
   it('initiates a payment and returns a reference with an integrity signature', async () => {
-    const { customer, booking } = await setupPendingBooking(
-      '2037-04-01T10:00:00.000Z',
-      '2037-04-01T11:00:00.000Z',
-    );
+    const { customer, booking } = await setupPendingBooking();
 
     const res = await request(app.getHttpServer())
       .post('/payments')
@@ -58,10 +54,7 @@ describe('Payments (e2e)', () => {
   });
 
   it('re-initiating a payment while one is still pending returns the same reference (idempotent)', async () => {
-    const { customer, booking } = await setupPendingBooking(
-      '2037-04-06T10:00:00.000Z',
-      '2037-04-06T11:00:00.000Z',
-    );
+    const { customer, booking } = await setupPendingBooking();
 
     const first = await request(app.getHttpServer())
       .post('/payments')
@@ -82,10 +75,7 @@ describe('Payments (e2e)', () => {
   });
 
   it('rejects initiating a new payment once one is already approved', async () => {
-    const { customer, booking } = await setupPendingBooking(
-      '2037-04-07T10:00:00.000Z',
-      '2037-04-07T11:00:00.000Z',
-    );
+    const { customer, booking } = await setupPendingBooking();
     const payment = await request(app.getHttpServer())
       .post('/payments')
       .set('Authorization', `Bearer ${customer.token}`)
@@ -110,10 +100,7 @@ describe('Payments (e2e)', () => {
   });
 
   it('rejects a webhook with an invalid signature', async () => {
-    const { customer, booking } = await setupPendingBooking(
-      '2037-04-02T10:00:00.000Z',
-      '2037-04-02T11:00:00.000Z',
-    );
+    const { customer, booking } = await setupPendingBooking();
     const payment = await request(app.getHttpServer())
       .post('/payments')
       .set('Authorization', `Bearer ${customer.token}`)
@@ -134,10 +121,7 @@ describe('Payments (e2e)', () => {
   });
 
   it('approves a payment and confirms the booking', async () => {
-    const { customer, booking } = await setupPendingBooking(
-      '2037-04-03T10:00:00.000Z',
-      '2037-04-03T11:00:00.000Z',
-    );
+    const { customer, booking } = await setupPendingBooking();
     const payment = await request(app.getHttpServer())
       .post('/payments')
       .set('Authorization', `Bearer ${customer.token}`)
@@ -183,10 +167,8 @@ describe('Payments (e2e)', () => {
   });
 
   it('declines a payment, cancels the booking and frees the slot', async () => {
-    const { customer, booking, slotId, businessId } = await setupPendingBooking(
-      '2037-04-04T10:00:00.000Z',
-      '2037-04-04T11:00:00.000Z',
-    );
+    const { customer, booking, startTime, businessId, serviceId } =
+      await setupPendingBooking();
     const payment = await request(app.getHttpServer())
       .post('/payments')
       .set('Authorization', `Bearer ${customer.token}`)
@@ -213,19 +195,20 @@ describe('Payments (e2e)', () => {
     );
     expect(updated.status).toBe('cancelled');
 
-    const slots = await request(app.getHttpServer())
-      .get(`/slots/business/${businessId}`)
+    const free = await request(app.getHttpServer())
+      .get(`/agenda/${businessId}/free`)
+      .query({ from: bogotaDay(startTime), days: 2 })
       .expect(200);
-    expect(slots.body.data.some((s: { id: string }) => s.id === slotId)).toBe(
-      true,
-    );
+    const turns = free.body.data.find(
+      (s: { serviceId: string }) => s.serviceId === serviceId,
+    ).turns;
+    expect(
+      turns.some((t: { startTime: string }) => t.startTime === startTime),
+    ).toBe(true);
   });
 
   it('forbids a customer from viewing another customer payment', async () => {
-    const { customer, booking } = await setupPendingBooking(
-      '2037-04-05T10:00:00.000Z',
-      '2037-04-05T11:00:00.000Z',
-    );
+    const { customer, booking } = await setupPendingBooking();
     await request(app.getHttpServer())
       .post('/payments')
       .set('Authorization', `Bearer ${customer.token}`)
