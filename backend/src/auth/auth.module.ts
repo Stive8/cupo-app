@@ -36,6 +36,6 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     OneTimeCodesService,
     JwtStrategy,
   ],
-  exports: [AuthService],
+  exports: [AuthService, OneTimeCodesService],
 })
 export class AuthModule {}

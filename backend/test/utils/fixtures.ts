@@ -86,6 +86,8 @@ export interface NewBusiness {
   openingHours?: ({ open: number; close: number } | null)[];
   nightStartsAt?: number;
   services?: object[];
+  vertical?: string;
+  staff?: object[];
 }
 
 export const businessBody = (overrides: NewBusiness = {}) => ({

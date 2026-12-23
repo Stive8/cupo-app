@@ -17,6 +17,8 @@ import {
   BusinessStatus,
   BusinessVertical,
 } from './entities/business.entity';
+import { StaffMember } from './entities/staff-member.entity';
+import { rulesOf } from './verticals';
 import { CreateBusinessDto } from './dto/create-business.dto';
 import { UpdateBusinessDto } from './dto/update-business.dto';
 
@@ -34,24 +36,56 @@ export class BusinessesService {
     private readonly businessesRepository: Repository<Business>,
   ) {}
 
-  /** Crea el negocio con sus canchas y lo publica. */
-  create(
+  /** Crea el negocio con sus canchas, o servicios y equipo, y lo publica. */
+  async create(
     ownerId: string,
-    { services, ...dto }: CreateBusinessDto,
+    { services, staff = [], ...dto }: CreateBusinessDto,
   ): Promise<BusinessWithServices> {
+    const vertical = dto.vertical ?? BusinessVertical.SPORTS_FIELD;
+    const { hasStaff, defaultDepositPercentage } = rulesOf({ vertical });
+    const depositPercentage = dto.depositPercentage ?? defaultDepositPercentage;
+    this.assertDeposit(vertical, depositPercentage);
+    if (hasStaff !== staff.length > 0) {
+      throw new BadRequestException(
+        hasStaff
+          ? 'Agrega al menos a una persona que atienda'
+          : 'En este negocio la agenda no va por persona',
+      );
+    }
+    if (
+      staff.some(({ serviceIndexes }) =>
+        serviceIndexes?.some((index) => index >= services.length),
+      )
+    ) {
+      throw new BadRequestException('Elige servicios de este negocio');
+    }
+
     return this.dataSource.transaction(async (manager) => {
       const business = await manager.save(
         manager.create(Business, {
           ...dto,
           city: findCity(dto.cityCode)!.name,
           ownerId,
-          vertical: BusinessVertical.SPORTS_FIELD,
+          vertical,
+          depositPercentage,
           status: BusinessStatus.ACTIVE,
         }),
       );
       const saved = await manager.save(
         services.map((service) =>
           manager.create(Service, { ...service, businessId: business.id }),
+        ),
+      );
+      await manager.save(
+        staff.map(({ name, daysOff, serviceIndexes }, index) =>
+          manager.create(StaffMember, {
+            businessId: business.id,
+            name,
+            daysOff,
+            serviceIds: serviceIndexes?.map((i) => saved[i].id) ?? null,
+            // Se guardan a la vez: así quedan en el orden en que los escribieron.
+            createdAt: new Date(Date.now() + index),
+          }),
         ),
       );
       return { ...business, services: saved };
@@ -160,9 +194,20 @@ export class BusinessesService {
     dto: UpdateBusinessDto,
   ): Promise<Business> {
     const business = await this.findOneManaged(id, userId);
+    this.assertDeposit(
+      business.vertical,
+      dto.depositPercentage ?? business.depositPercentage,
+    );
     Object.assign(business, dto);
     if (dto.cityCode) business.city = findCity(dto.cityCode)!.name;
     return this.businessesRepository.save(business);
+  }
+
+  /** Sin anticipo no hay nada que perder al faltar: solo donde el negocio lo asume. */
+  private assertDeposit(vertical: BusinessVertical, percentage: number): void {
+    if (percentage === 0 && !rulesOf({ vertical }).allowsNoDeposit) {
+      throw new BadRequestException('El anticipo mínimo es 1 %');
+    }
   }
 
   async publish(id: string, ownerId: string): Promise<Business> {
@@ -175,8 +220,18 @@ export class BusinessesService {
     });
     if (!hasService) {
       throw new BadRequestException(
-        'Agrega al menos una cancha antes de publicar',
+        'Agrega al menos una cancha o servicio antes de publicar',
       );
+    }
+    if (rulesOf(business).hasStaff) {
+      const hasStaff = await this.dataSource.manager.exists(StaffMember, {
+        where: { businessId: id },
+      });
+      if (!hasStaff) {
+        throw new BadRequestException(
+          'Agrega al menos a una persona que atienda antes de publicar',
+        );
+      }
     }
     business.status = BusinessStatus.ACTIVE;
     return this.businessesRepository.save(business);

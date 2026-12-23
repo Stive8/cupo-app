@@ -9,17 +9,9 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { ALL_KINDS } from '../../businesses/verticals';
 import { OptionalNotNull } from '../../common/decorators/optional-not-null.decorator';
 import { Trim } from '../../common/transforms';
-
-export const SPORT_KINDS = [
-  'football_5',
-  'football_8',
-  'football_11',
-  'tennis',
-  'padel',
-  'basketball',
-];
 
 // Entre COP $1.000 y $7.000.000: tres turnos seguidos caben en la columna INT.
 const MIN_PRICE = 100_000;
@@ -30,12 +22,12 @@ const MAX_MESSAGE = 'El precio máximo es $7.000.000';
 export class ServiceDataDto {
   @Trim()
   @IsString()
-  @IsNotEmpty({ message: 'Ponle un nombre a la cancha' })
+  @IsNotEmpty({ message: 'Ponle un nombre' })
   @MaxLength(120)
   name: string;
 
   @IsOptional()
-  @IsIn(SPORT_KINDS)
+  @IsIn(ALL_KINDS)
   kind?: string | null;
 
   @IsInt()

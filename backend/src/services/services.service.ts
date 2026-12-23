@@ -8,6 +8,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { Booking, BookingStatus } from '../bookings/entities/booking.entity';
 import { BusinessesService } from '../businesses/businesses.service';
+import { rulesOf } from '../businesses/verticals';
 import { ServicePhoto } from './entities/service-photo.entity';
 import { Service } from './entities/service.entity';
 import { CreateServiceDto } from './dto/create-service.dto';
@@ -76,7 +77,7 @@ export class ServicesService {
   }
 
   async remove(id: string, userId: string): Promise<void> {
-    await this.findOneManaged(id, userId);
+    const { businessId } = await this.findOneManaged(id, userId);
     await this.dataSource.transaction(async (manager) => {
       const service = await this.lockService(manager, id);
       const hasBookings = await manager.exists(Booking, {
@@ -86,8 +87,14 @@ export class ServicesService {
         },
       });
       if (hasBookings) {
+        const business = await this.businessesService.findById(
+          businessId,
+          manager,
+        );
         throw new ConflictException(
-          'Esta cancha tiene reservas. Cancélalas antes de quitarla',
+          rulesOf(business).hasStaff
+            ? 'Este servicio tiene citas. Cancélalas antes de quitarlo'
+            : 'Esta cancha tiene reservas. Cancélalas antes de quitarla',
         );
       }
       await manager.softRemove(service);
@@ -116,7 +123,7 @@ export class ServicesService {
       where: { serviceId: id },
     });
     if (!photo) {
-      throw new NotFoundException('Esta cancha no tiene foto');
+      throw new NotFoundException('Este servicio no tiene foto');
     }
     return photo;
   }

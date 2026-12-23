@@ -75,7 +75,7 @@ export class Booking {
   @JoinColumn({ name: 'service_id' })
   service: Service;
 
-  /** Sin uso en canchas; obligatorio cuando llegue el vertical de barberías. */
+  /** Quien atiende. Null en canchas; siempre puesto en barberías. */
   @Column({ name: 'staff_member_id', type: 'uuid', nullable: true })
   staffMemberId: string | null;
 

@@ -1,4 +1,5 @@
 import { Booking } from '../entities/booking.entity';
+import { BusinessVertical } from '../../businesses/entities/business.entity';
 import { PaymentStatus } from '../../payments/entities/payment.entity';
 
 /** Reserva con lo que muestran las pantallas de cliente y negocio. */
@@ -9,6 +10,7 @@ export interface BookingView {
   byBusiness: boolean;
   businessId: string;
   serviceId: string;
+  staffMemberId: string | null;
   status: Booking['status'];
   cancellationReason: Booking['cancellationReason'];
   totalCents: number;
@@ -35,6 +37,9 @@ export interface BookingView {
   noShow: boolean;
   serviceName: string;
   serviceKind: string | null;
+  /** Quien atiende; null en canchas. */
+  staffName: string | null;
+  businessVertical: BusinessVertical;
   businessName: string;
   businessCity: string;
   businessAddress: string;
@@ -60,7 +65,7 @@ export interface OwnBookingView extends BookingView {
 
 /** Lo que le falta por hacer al negocio. */
 export interface BusinessTasks {
-  /** Partidos que ya empezaron y no han pagado completo. */
+  /** Reservas que ya empezaron y no han pagado completo. */
   collect: BookingView[];
   /** Reservas canceladas cuyo dinero falta devolver. */
   refund: BookingView[];
@@ -78,6 +83,8 @@ export interface CustomerSummary {
 export interface MoveOption {
   serviceId: string;
   serviceName: string;
+  staffMemberId: string | null;
+  staffName: string | null;
   startTime: Date;
   endTime: Date;
   totalCents: number;

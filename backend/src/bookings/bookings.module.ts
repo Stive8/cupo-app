@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgendaModule } from '../agenda/agenda.module';
+import { AuthModule } from '../auth/auth.module';
 import { BusinessesModule } from '../businesses/businesses.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { Booking } from './entities/booking.entity';
@@ -11,6 +12,7 @@ import { BookingsController } from './bookings.controller';
   imports: [
     TypeOrmModule.forFeature([Booking]),
     AgendaModule,
+    AuthModule,
     BusinessesModule,
     NotificationsModule,
   ],

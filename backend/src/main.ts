@@ -13,7 +13,9 @@ async function bootstrap() {
   if ((process.env.NODE_ENV ?? 'development') === 'development') {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('Cupo API')
-      .setDescription('API del backend de Cupo — marketplace de reservas (MVP canchas deportivas)')
+      .setDescription(
+        'API del backend de Cupo — marketplace de reservas (MVP canchas deportivas)',
+      )
       .setVersion('1.0')
       .addBearerAuth()
       .build();

@@ -268,7 +268,12 @@ export class NotificationsService {
       const [booking, recipient] = await Promise.all([
         this.bookingsRepository.findOne({
           where: { id: notification.bookingId },
-          relations: { business: true, service: true, user: true },
+          relations: {
+            business: true,
+            service: true,
+            user: true,
+            staffMember: true,
+          },
           withDeleted: true,
         }),
         notification.userId
@@ -373,7 +378,9 @@ export class NotificationsService {
     refundCents: number,
   ): string {
     const businessName = booking.business.name;
-    const serviceName = booking.service.name;
+    const serviceName = booking.staffMember
+      ? `${booking.service.name} con ${booking.staffMember.name}`
+      : booking.service.name;
     const startTime = booking.startTime.toLocaleString('es-CO', {
       timeZone: APP_TIME_ZONE,
       dateStyle: 'full',
@@ -412,8 +419,8 @@ export class NotificationsService {
           .join(' ');
       case NotificationType.RESCHEDULED:
         return forOwner
-          ? `Cambió una reserva en ${businessName}: ahora es en "${serviceName}" el ${startTime}. Cliente: ${contact}.`
-          : `Tu reserva en ${businessName} cambió: ahora es en "${serviceName}" el ${startTime}.${link}`;
+          ? `Cambió una reserva en ${businessName}: ahora es "${serviceName}" el ${startTime}. Cliente: ${contact}.`
+          : `Tu reserva en ${businessName} cambió: ahora es "${serviceName}" el ${startTime}.${link}`;
     }
   }
 

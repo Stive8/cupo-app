@@ -6,38 +6,62 @@ import {
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, LessThan, MoreThan } from 'typeorm';
 import { BusinessesService } from '../businesses/businesses.service';
-import { DayHours } from '../businesses/entities/business.entity';
+import { Business, DayHours } from '../businesses/entities/business.entity';
+import { StaffMember } from '../businesses/entities/staff-member.entity';
+import { rulesOf } from '../businesses/verticals';
 import {
+  atMinute,
   DAY_MINUTES,
   dayOf,
   lastBookableDay,
   MINUTE_MS,
+  overlaps,
+  Range,
   weekdayOf,
 } from '../common/time';
 import { Service } from '../services/entities/service.entity';
 import {
   AvailabilityService,
-  Range,
+  Resource,
   ServiceTurns,
+  TurnStatus,
 } from './availability.service';
 import { AvailabilityQueryDto, ClosureDto } from './dto/agenda.dto';
 import { Closure } from './entities/closure.entity';
-import { Turn } from './turns';
+import { hoursOf, subtract, Turn } from './turns';
 
 const DEFAULT_DAYS = 7;
 const MAX_CLOSURE_DAYS = 31;
 const NEXT_FREE_TURNS = 3;
+/** Quien llega sin cita queda anotado desde el último cuarto de hora. */
+const WALK_IN_MS = 15 * MINUTE_MS;
 
 export interface NextFree {
   businessId: string;
   kind: string | null;
+  serviceName: string;
   turns: { serviceId: string; startTime: Date }[];
 }
 
 export interface DayBoard {
   day: string;
   hours: DayHours;
+  /** Turnos por cancha; vacío si la agenda es de cada persona. */
   services: ServiceTurns[];
+  /** Una columna por persona; vacío en canchas. */
+  staff: StaffDay[];
+}
+
+/** Día de una persona, sin sus citas: qué ratos le quedan libres o cerró. */
+export interface StaffDay {
+  id: string;
+  name: string;
+  serviceIds: string[] | null;
+  /** Null si ese día descansa o el negocio no abre. */
+  hours: DayHours;
+  /** Ya no trabaja aquí, pero ese día tuvo citas. */
+  isGone: boolean;
+  ranges: (Range & { status: TurnStatus })[];
 }
 
 @Injectable()
@@ -57,28 +81,101 @@ export class AgendaService {
       businessId,
       userId,
     );
+    const { hasStaff } = rulesOf(business);
     return {
       day,
       hours: business.openingHours[weekdayOf(day)],
-      services: await this.availability.turnsBetween(business, day, 1),
+      services: hasStaff
+        ? []
+        : await this.availability.turnsBetween(business, day, 1),
+      staff: hasStaff ? await this.getStaffDay(business, day) : [],
     };
+  }
+
+  private async getStaffDay(
+    business: Business,
+    day: string,
+  ): Promise<StaffDay[]> {
+    const { taken, closed } = await this.availability.findBusy(
+      [business.id],
+      day,
+      1,
+    );
+    const everyone = await this.dataSource.manager.find(StaffMember, {
+      where: { businessId: business.id },
+      order: { createdAt: 'ASC', name: 'ASC' },
+      withDeleted: true,
+    });
+    const now = new Date(Math.floor(Date.now() / WALK_IN_MS) * WALK_IN_MS);
+
+    return everyone
+      .filter((member) => !member.deletedAt || taken.has(member.id))
+      .map((member) => {
+        const isGone = !!member.deletedAt;
+        const hours = isGone ? null : hoursOf(business, member, day);
+        const open = hours && {
+          startTime: atMinute(day, hours.open),
+          endTime: atMinute(day, hours.close),
+        };
+        const bookings = taken.get(member.id) ?? [];
+        const closures = closed.get(member.id) ?? [];
+        const mark = (ranges: Range[], status: TurnStatus) =>
+          ranges.map(({ startTime, endTime }) => ({
+            startTime,
+            endTime,
+            status,
+          }));
+        const ranges = open
+          ? [
+              ...subtract(open, [...bookings, ...closures]).flatMap((gap) =>
+                gap.startTime < now && now < gap.endTime
+                  ? [
+                      ...mark([{ ...gap, endTime: now }], 'past'),
+                      ...mark([{ ...gap, startTime: now }], 'free'),
+                    ]
+                  : mark([gap], gap.endTime <= now ? 'past' : 'free'),
+              ),
+              // Un cierre puede pisar una cita que ya estaba: ahí manda la cita.
+              ...mark(
+                closures
+                  .filter((closure) => overlaps(closure, open))
+                  .map((closure) => ({
+                    startTime: new Date(
+                      Math.max(+closure.startTime, +open.startTime),
+                    ),
+                    endTime: new Date(
+                      Math.min(+closure.endTime, +open.endTime),
+                    ),
+                  }))
+                  .flatMap((closure) => subtract(closure, bookings)),
+                'closed',
+              ),
+            ].sort((a, b) => +a.startTime - +b.startTime)
+          : [];
+        const { id, name, serviceIds } = member;
+        return { id, name, serviceIds, hours, isGone, ranges };
+      });
   }
 
   /** Turnos que un cliente puede reservar en un negocio publicado. */
   async getFreeTurns(
     businessId: string,
     query: AvailabilityQueryDto,
-  ): Promise<{ serviceId: string; turns: Turn[] }[]> {
+  ): Promise<
+    { serviceId: string; staffMemberId: string | null; turns: Turn[] }[]
+  > {
     const business = await this.businessesService.findOnePublic(businessId);
     const services = await this.availability.turnsBetween(
       business,
       query.from,
       query.days ?? DEFAULT_DAYS,
+      { serviceId: query.serviceId },
     );
     const now = new Date();
     const last = lastBookableDay();
-    return services.map(({ service, turns }) => ({
+    return services.map(({ service, staffMember, turns }) => ({
       serviceId: service.id,
+      staffMemberId: staffMember?.id ?? null,
       turns: turns
         .filter(
           (turn) =>
@@ -103,7 +200,10 @@ export class AgendaService {
     if (businesses.length === 0) return [];
     const today = dayOf(new Date());
     const all = await this.availability.turnsOf(
-      businesses.map((business) => ({ business, services: business.services })),
+      businesses.map((business) => ({
+        business,
+        services: this.mainServices(business, business.services),
+      })),
       today,
       2,
     );
@@ -135,6 +235,7 @@ export class AgendaService {
         {
           businessId: id,
           kind: first.kind,
+          serviceName: first.name,
           turns: [...hours.values()]
             .reverse()
             .slice(0, NEXT_FREE_TURNS)
@@ -145,6 +246,18 @@ export class AgendaService {
         },
       ];
     });
+  }
+
+  /**
+   * En la lista se anuncian horas de un solo servicio por barbería: el corte o,
+   * si no lo tiene, el primero. Las canchas se anuncian todas.
+   */
+  private mainServices(business: Business, services: Service[]): Service[] {
+    const { hasStaff, kinds } = rulesOf(business);
+    if (!hasStaff) return services;
+    const main =
+      services.find((service) => service.kind === kinds[0]) ?? services[0];
+    return main ? [main] : [];
   }
 
   /** Cierra un rato. Las reservas que ya existen no se tocan. */
@@ -187,20 +300,18 @@ export class AgendaService {
     dto: ClosureDto,
     next: (range: Range, current: Range[]) => Range[],
   ): Promise<void> {
-    await this.businessesService.findOneManaged(businessId, userId);
+    const business = await this.businessesService.findOneManaged(
+      businessId,
+      userId,
+    );
     const range = this.parseRange(dto);
 
     await this.dataSource.transaction(async (manager) => {
-      const services = await this.findServices(
-        manager,
-        businessId,
-        dto.serviceId,
-      );
-      for (const { id: serviceId } of services) {
-        await this.availability.lockService(manager, serviceId);
+      const resources = await this.lockResources(manager, business, dto);
+      for (const resource of resources) {
         const current = await manager.find(Closure, {
           where: {
-            serviceId,
+            ...resource,
             startTime: LessThan(range.endTime),
             endTime: MoreThan(range.startTime),
           },
@@ -210,7 +321,7 @@ export class AgendaService {
           next(range, current).map(({ startTime, endTime }) =>
             manager.create(Closure, {
               businessId,
-              serviceId,
+              ...resource,
               startTime,
               endTime,
             }),
@@ -220,15 +331,26 @@ export class AgendaService {
     });
   }
 
-  private async findServices(
+  private async lockResources(
     manager: EntityManager,
-    businessId: string,
-    serviceId?: string,
-  ): Promise<Service[]> {
+    business: Business,
+    { serviceId, staffMemberId }: ClosureDto,
+  ): Promise<Resource[]> {
+    if (rulesOf(business).hasStaff) {
+      if (serviceId) {
+        throw new BadRequestException('Elige a quién le cierras la agenda');
+      }
+      const staff = await this.availability.lockStaff(
+        manager,
+        business.id,
+        staffMemberId,
+      );
+      return staff.map(({ id }) => ({ staffMemberId: id }));
+    }
     // Siempre en el mismo orden, para que dos cierres a la vez no se interbloqueen.
     const services = await manager.find(Service, {
       where: {
-        businessId,
+        businessId: business.id,
         isActive: true,
         ...(serviceId && { id: serviceId }),
       },
@@ -237,7 +359,10 @@ export class AgendaService {
     if (services.length === 0) {
       throw new NotFoundException('Cancha no encontrada');
     }
-    return services;
+    for (const { id } of services) {
+      await this.availability.lockService(manager, id);
+    }
+    return services.map(({ id }) => ({ serviceId: id }));
   }
 
   private parseRange(dto: ClosureDto): Range {

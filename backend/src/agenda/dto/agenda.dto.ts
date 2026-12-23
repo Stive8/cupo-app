@@ -29,13 +29,25 @@ export class AvailabilityQueryDto {
   @Min(1)
   @Max(31)
   days?: number;
+
+  /** Solo las horas de un servicio. */
+  @IsOptional()
+  @IsUUID()
+  serviceId?: string;
 }
 
-/** Rato que se cierra o se vuelve a abrir. Sin `serviceId`, todas las canchas. */
+/**
+ * Rato que se cierra o se vuelve a abrir, en una cancha o para una persona. Sin
+ * `serviceId` ni `staffMemberId`, para todos.
+ */
 export class ClosureDto {
   @IsOptional()
   @IsUUID()
   serviceId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  staffMemberId?: string;
 
   @IsDateString({ strict: true }, { message: 'La hora no es válida' })
   @Matches(HAS_OFFSET, { message: OFFSET_MESSAGE })

@@ -1,5 +1,7 @@
 import {
   Column,
+  CreateDateColumn,
+  DeleteDateColumn,
   Entity,
   JoinColumn,
   ManyToOne,
@@ -7,10 +9,7 @@ import {
 } from 'typeorm';
 import { Business } from './business.entity';
 
-/**
- * No se usa en ningún flujo del MVP (vertical sports_field).
- * Obligatorio a partir de V2 (vertical barbershop).
- */
+/** Quien atiende. En barberías cada barbero tiene su agenda; en canchas no se usa. */
 @Entity('staff_members')
 export class StaffMember {
   @PrimaryGeneratedColumn('uuid')
@@ -29,6 +28,25 @@ export class StaffMember {
   @Column({ type: 'varchar', nullable: true })
   role: string | null;
 
+  /** Servicios que hace. Null: todos, también los que se agreguen después. */
+  @Column({
+    name: 'service_ids',
+    type: 'uuid',
+    array: true,
+    nullable: true,
+  })
+  serviceIds: string[] | null;
+
+  /** Días de la semana en que no trabaja: 0 = domingo … 6 = sábado. */
+  @Column({ name: 'days_off', type: 'int', array: true, default: '{}' })
+  daysOff: number[];
+
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt: Date;
+
+  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz' })
+  deletedAt: Date | null;
 }

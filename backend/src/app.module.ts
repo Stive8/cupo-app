@@ -13,6 +13,7 @@ import { BusinessesModule } from './businesses/businesses.module';
 import { ServicesModule } from './services/services.module';
 import { AgendaModule } from './agenda/agenda.module';
 import { AccountsModule } from './accounts/accounts.module';
+import { StaffModule } from './staff/staff.module';
 import { TeamModule } from './team/team.module';
 import { CitiesController } from './cities/cities.controller';
 import { BookingsModule } from './bookings/bookings.module';
@@ -65,6 +66,7 @@ if (process.env.NODE_ENV !== 'test') {
     BusinessesModule,
     ServicesModule,
     AgendaModule,
+    StaffModule,
     AccountsModule,
     TeamModule,
     BookingsModule,

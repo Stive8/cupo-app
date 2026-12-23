@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   DeleteDateColumn,
@@ -8,10 +9,18 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { Business } from '../../businesses/entities/business.entity';
+import { StaffMember } from '../../businesses/entities/staff-member.entity';
 import { Service } from '../../services/entities/service.entity';
 
-/** Rato en que una cancha no recibe reservas aunque el horario la tenga abierta. */
+/**
+ * Rato en que una cancha, o quien atiende, no recibe reservas aunque el horario
+ * esté abierto. Es de una de las dos, nunca de ambas.
+ */
 @Entity('closures')
+@Check(
+  'CK_closures_one_resource',
+  `num_nonnulls("service_id", "staff_member_id") = 1`,
+)
 export class Closure {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -23,12 +32,19 @@ export class Closure {
   @JoinColumn({ name: 'business_id' })
   business: Business;
 
-  @Column({ name: 'service_id', type: 'uuid' })
-  serviceId: string;
+  @Column({ name: 'service_id', type: 'uuid', nullable: true })
+  serviceId: string | null;
 
-  @ManyToOne(() => Service)
+  @ManyToOne(() => Service, { nullable: true })
   @JoinColumn({ name: 'service_id' })
-  service: Service;
+  service: Service | null;
+
+  @Column({ name: 'staff_member_id', type: 'uuid', nullable: true })
+  staffMemberId: string | null;
+
+  @ManyToOne(() => StaffMember, { nullable: true })
+  @JoinColumn({ name: 'staff_member_id' })
+  staffMember: StaffMember | null;
 
   @Column({ name: 'start_time', type: 'timestamptz' })
   startTime: Date;
