@@ -7,14 +7,22 @@ import { createBusiness } from '@/app/panel/actions';
 import { Action, actionClass, ErrorText } from '@/components/kit';
 import { Logo } from '@/components/nav/logo';
 import { LogoutButton } from '@/components/nav/logout-button';
+import { BarberImage } from '@/components/barber-pole';
 import { plural } from '@/lib/format';
 import { uploadPhoto } from '@/lib/photos';
+import { joinNames } from '@/lib/staff-text';
 import type { City } from '@/lib/types/api';
+import { ServicesStep, StaffStep, TypeStep } from './barbershop-steps';
 import {
+  addTyped,
   EMPTY_DRAFT,
+  isBarbershop,
+  offeredServices,
   problemIn,
   toBusinessInput,
   toCourtInput,
+  toServiceInput,
+  toStaffInput,
   type Draft,
   type StepName,
 } from './draft';
@@ -32,12 +40,16 @@ import {
   type PhotoDrafts,
 } from './steps';
 
-const PHASES: StepName[][] = [
-  ['nombre', 'lugar'],
+const COURT_PHASES: StepName[][] = [
+  ['tipo', 'nombre', 'lugar'],
   ['canchas', 'nombres', 'duracion'],
   ['horario', 'precio', 'anticipo', 'revisar'],
 ];
-const STEPS = PHASES.flat();
+const BARBERSHOP_PHASES: StepName[][] = [
+  ['tipo', 'nombre', 'lugar'],
+  ['servicios', 'barberos'],
+  ['horario', 'anticipo', 'revisar'],
+];
 
 function readDraft(key: string): Draft {
   try {
@@ -56,15 +68,17 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
   const [draft, setDraft] = useState(() => readDraft(storageKey));
   const [photos, setPhotos] = useState<PhotoDrafts>({});
   const [error, setError] = useState('');
-  const [published, setPublished] = useState<{ id: string; courts: number } | null>(null);
+  const [published, setPublished] = useState<{ id: string } | null>(null);
   const [saving, startSaving] = useTransition();
   const returnToReview = useRef(false);
 
+  const phases = isBarbershop(draft) ? BARBERSHOP_PHASES : COURT_PHASES;
+  const steps = phases.flat();
   // Un enlace o el botón Atrás no pueden saltarse un paso sin completar.
-  const requestedIndex = requested ? STEPS.indexOf(requested) : -1;
-  const firstProblem = STEPS.findIndex((name) => problemIn(name, draft));
+  const requestedIndex = requested ? steps.indexOf(requested) : -1;
+  const firstProblem = steps.findIndex((name) => problemIn(name, draft));
   const index = firstProblem < 0 ? requestedIndex : Math.min(requestedIndex, firstProblem);
-  const step = STEPS[index];
+  const step = steps[index];
 
   useEffect(() => {
     if (!published) localStorage.setItem(storageKey, JSON.stringify(draft));
@@ -82,30 +96,42 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
   }
 
   function next() {
-    const problem = step && problemIn(step, draft);
+    const ready = addTyped(draft);
+    setDraft(ready);
+    const problem = step && problemIn(step, ready);
     if (problem) return setError(problem);
     if (step === 'revisar') return publish();
     if (returnToReview.current) {
-      // Al sumar una cancha de otro tipo hay que ponerle precio.
-      if (problemIn('precio', draft)) return goTo('precio');
+      // Al sumar una cancha hay que ponerle precio, y al cambiar de tipo falta todo lo suyo.
+      const missing = steps.find((name) => problemIn(name, ready));
+      if (missing) return goTo(missing);
       returnToReview.current = false;
       return goTo('revisar');
     }
-    goTo(STEPS[index + 1]);
+    goTo(steps[index + 1]);
   }
 
   function publish() {
     startSaving(async () => {
       const result = await createBusiness({
         ...toBusinessInput(draft),
-        services: draft.courts.map((court) => toCourtInput(court, draft.hasNightPrice)),
+        ...(isBarbershop(draft)
+          ? {
+              vertical: 'barbershop',
+              services: offeredServices(draft).map(toServiceInput),
+              staff: draft.staff.map((member) => toStaffInput(draft, member)),
+            }
+          : {
+              vertical: 'sports_field',
+              services: draft.courts.map((court) => toCourtInput(court, draft.hasNightPrice)),
+            }),
       });
       if (!result.ok) return setError(result.error);
 
       const { id, services } = result.data;
       // Las canchas vuelven en el mismo orden en que se enviaron.
       const uploads = await Promise.all(
-        draft.courts.map((court, i) =>
+        (isBarbershop(draft) ? [] : draft.courts).map((court, i) =>
           photos[court.id] ? uploadPhoto(services[i].id, photos[court.id].file) : null,
         ),
       );
@@ -113,7 +139,7 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
         toast.error('No pudimos subir una foto. Inténtalo de nuevo desde Mi negocio.');
       }
       localStorage.removeItem(storageKey);
-      setPublished({ id, courts: services.length });
+      setPublished({ id });
       window.scrollTo(0, 0);
     });
   }
@@ -125,9 +151,9 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
     });
   }
 
-  const progress = PHASES.map((phase) => {
+  const progress = phases.map((phase) => {
     if (published) return 100;
-    const start = STEPS.indexOf(phase[0]);
+    const start = steps.indexOf(phase[0]);
     return (Math.min(Math.max(index - start + 1, 0), phase.length) / phase.length) * 100;
   });
 
@@ -146,12 +172,15 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
         className="mx-auto flex w-full max-w-[680px] flex-1 flex-col gap-7 px-6 pt-6 pb-12"
       >
         {published ? (
-          <Published courts={published.courts} />
+          <Published draft={draft} />
         ) : (
           <>
             {!step && <Intro />}
+            {step === 'tipo' && <TypeStep draft={draft} change={change} />}
             {step === 'nombre' && <NameStep draft={draft} change={change} />}
             {step === 'lugar' && <PlaceStep draft={draft} change={change} cities={cities} />}
+            {step === 'servicios' && <ServicesStep draft={draft} change={change} />}
+            {step === 'barberos' && <StaffStep draft={draft} change={change} />}
             {step === 'canchas' && <CourtsStep draft={draft} change={change} />}
             {step === 'nombres' && (
               <NamesStep draft={draft} change={change} photos={photos} onPhoto={choosePhoto} />
@@ -177,7 +206,7 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
       <footer className="sticky bottom-0 z-10 bg-background">
         <div
           role="img"
-          aria-label={step ? `Paso ${index + 1} de ${STEPS.length}` : published ? 'Listo' : 'Sin empezar'}
+          aria-label={step ? `Paso ${index + 1} de ${steps.length}` : published ? 'Listo' : 'Sin empezar'}
           className="flex gap-1.5"
         >
           {progress.map((percent, phase) => (
@@ -194,7 +223,7 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
             <Action
               variant="link"
               disabled={saving}
-              onClick={() => goTo(index > 0 ? STEPS[index - 1] : null)}
+              onClick={() => goTo(index > 0 ? steps[index - 1] : null)}
             >
               Atrás
             </Action>
@@ -214,7 +243,7 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
                 : !step
                   ? 'Empezar'
                   : step === 'revisar'
-                    ? 'Publicar canchas'
+                    ? 'Publicar'
                     : 'Siguiente'}
             </Action>
           )}
@@ -226,9 +255,9 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
 
 const INTRO = [
   ['Cuéntanos de tu negocio', 'Cómo se llama y dónde queda.'],
-  ['Agrega tus canchas', 'Cuántas tienes, de qué tipo y cuánto dura un partido.'],
+  ['Agrega lo que ofreces', 'Tus canchas, o tus servicios y quién los hace.'],
   [
-    'Pon horario y precio, y publica',
+    'Pon tu horario y publica',
     'Con tu horario armamos la agenda completa. No creas los turnos uno por uno.',
   ],
 ];
@@ -236,7 +265,7 @@ const INTRO = [
 function Intro() {
   return (
     <>
-      <Question title="Pon tus canchas a recibir reservas" />
+      <Question title="Pon tu negocio a recibir reservas" />
       <ol>
         {INTRO.map(([title, text], i) => (
           <li key={title} className="flex gap-5 border-b py-5.5 last:border-b-0">
@@ -252,7 +281,7 @@ function Intro() {
   );
 }
 
-const NEXT_STEPS = [
+const COURT_NEXT = [
   [
     'Cuando alguien reserve',
     'El turno sale ocupado en tu agenda, con el nombre y el celular del cliente.',
@@ -264,7 +293,57 @@ const NEXT_STEPS = [
   ['Cuando no puedas abrir', 'Cierra un turno, una cancha o el día completo desde la agenda.'],
 ];
 
-function Published({ courts }: { courts: number }) {
+const BARBERSHOP_NEXT = [
+  [
+    'Cuando alguien reserve',
+    'La cita sale en la agenda de su barbero, con el nombre, el celular y el servicio.',
+  ],
+  [
+    'Cuando llegue alguien sin cita',
+    'Toca un espacio libre y anótalo. Así nadie más toma esa hora.',
+  ],
+  [
+    'Cuando un barbero no pueda venir',
+    'Cierra su día desde la agenda. Los demás siguen recibiendo reservas.',
+  ],
+];
+
+function PublishedBarbershop({ names }: { names: string[] }) {
+  return (
+    <>
+      <BarberImage className="aspect-3/2 w-45 rounded-[14px]" />
+      <Question title="Publicado. Ya te pueden reservar">
+        {names.length === 1
+          ? `La agenda de ${names[0]} ya está abierta`
+          : `Las agendas de ${joinNames(names)} ya están abiertas`}
+        , todas las semanas.
+      </Question>
+    </>
+  );
+}
+
+function Published({ draft }: { draft: Draft }) {
+  const steps = isBarbershop(draft) ? BARBERSHOP_NEXT : COURT_NEXT;
+  return (
+    <>
+      {isBarbershop(draft) ? (
+        <PublishedBarbershop names={draft.staff.map(({ name }) => name)} />
+      ) : (
+        <PublishedCourts courts={draft.courts.length} />
+      )}
+      <div className="flex flex-col gap-4.5">
+        {steps.map(([title, text]) => (
+          <div key={title}>
+            <h2 className="font-heading text-[19px] font-semibold">{title}</h2>
+            <p className="text-muted-foreground">{text}</p>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function PublishedCourts({ courts }: { courts: number }) {
   return (
     <>
       <svg viewBox="0 0 120 80" aria-hidden="true" className="w-45 rounded-[14px]">
@@ -289,14 +368,6 @@ function Published({ courts }: { courts: number }) {
         {plural(courts, 'cancha quedó abierta', 'canchas quedaron abiertas')} con sus turnos
         listos, todas las semanas.
       </Question>
-      <div className="flex flex-col gap-4.5">
-        {NEXT_STEPS.map(([title, text]) => (
-          <div key={title}>
-            <h2 className="font-heading text-[19px] font-semibold">{title}</h2>
-            <p className="text-muted-foreground">{text}</p>
-          </div>
-        ))}
-      </div>
     </>
   );
 }

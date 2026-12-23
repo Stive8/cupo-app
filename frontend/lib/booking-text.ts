@@ -1,6 +1,6 @@
 import { courtKind } from './courts';
 import { dayKey, formatCents, formatDay, formatTimeRange } from './format';
-import type { OwnBooking } from './types/api';
+import type { BookingView, OwnBooking } from './types/api';
 
 export function bookingTitle(booking: OwnBooking): string {
   switch (booking.status) {
@@ -50,8 +50,14 @@ export const contactUrl = (booking: OwnBooking) =>
 export const placeOf = (booking: OwnBooking) =>
   `${booking.businessAddress}, ${booking.businessCity}`;
 
+/** "Corte con Andrés", o el nombre de la cancha. */
+export const bookedName = ({ serviceName, staffName }: BookingView) =>
+  staffName ? `${serviceName} con ${staffName}` : serviceName;
+
 export const whatOf = (booking: OwnBooking) =>
-  `${courtKind(booking.serviceKind).label}, ${booking.serviceName}`;
+  booking.staffName
+    ? bookedName(booking)
+    : `${courtKind(booking.serviceKind).label}, ${booking.serviceName}`;
 
 export const mapUrl = (booking: OwnBooking) =>
   `https://www.google.com/maps/search/?${new URLSearchParams({

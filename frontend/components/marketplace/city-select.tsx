@@ -3,22 +3,29 @@
 import { useRouter } from 'next/navigation';
 import { SelectField } from '@/components/kit';
 
-/** Solo las ciudades donde ya hay canchas, para no llevar a una lista vacía. */
+/** Solo las ciudades donde ya hay negocios, para no llevar a una lista vacía. */
 export function CitySelect({
   cities,
   selected,
+  type,
 }: {
   cities: { code: string; name: string }[];
   selected?: string;
+  /** Tipo de negocio elegido, para no perderlo al cambiar de ciudad. */
+  type?: string;
 }) {
   const router = useRouter();
   return (
     <SelectField
-      label="¿En qué ciudad juegas?"
+      label="¿En qué ciudad?"
       value={selected ?? ''}
-      onChange={({ target }) =>
-        router.push(target.value ? `/buscar?ciudad=${target.value}` : '/buscar')
-      }
+      onChange={({ target }) => {
+        const query = new URLSearchParams({
+          ...(target.value && { ciudad: target.value }),
+          ...(type && { tipo: type }),
+        });
+        router.push(query.size ? `/?${query}` : '/', { scroll: false });
+      }}
     >
       <option value="">Todas las ciudades</option>
       {cities.map(({ code, name }) => (

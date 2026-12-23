@@ -13,6 +13,7 @@ const CASES = [
   ['Cancelas con 24 horas o menos', 'El negocio se queda con el anticipo'],
   ['Cancela el negocio, por lluvia u otra razón', 'Te devuelven todo el anticipo'],
   ['No llegas', 'El negocio se queda con el anticipo'],
+  ['La reserva no tenía anticipo', 'Cancelas hasta que empiece, sin costo'],
   ['No pagas en 15 minutos', 'La hora queda libre y no debes nada'],
   ['Tu pago es rechazado', 'La hora queda libre y no debes nada'],
   ['Tu pago entra tarde y la hora ya se ocupó', 'Te devuelven todo el anticipo'],
@@ -57,11 +58,14 @@ export default function CancellationsPage() {
       </InfoSection>
       <InfoSection title="Cambiar la hora en vez de cancelar">
         <InfoList>
-          <li>Puedes hacerlo tú hasta 24 horas antes. Después, habla con el negocio.</li>
+          <li>
+            Puedes hacerlo tú hasta 24 horas antes, o hasta que empiece si no pagaste anticipo.
+            Después, habla con el negocio.
+          </li>
           <li>Tu anticipo pasa a la nueva hora.</li>
           <li>
-            Solo puedes pasar a una cancha del mismo tipo, y a una hora que no valga menos de lo que
-            ya pagaste.
+            En canchas, solo puedes pasar a una del mismo tipo y a una hora que no valga menos de lo
+            que ya pagaste. En barberías, sigues con el mismo barbero.
           </li>
           <li>Si la nueva hora vale más, pagas la diferencia al llegar.</li>
         </InfoList>

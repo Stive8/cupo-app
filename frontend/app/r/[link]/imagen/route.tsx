@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { notFound } from 'next/navigation';
 import { ImageResponse } from 'next/og';
+import { BarberPole, POLE_BACKGROUND } from '@/components/barber-pole';
 import { fullDay, placeOf, whatOf } from '@/lib/booking-text';
 import { courtKind } from '@/lib/courts';
 import { formatTimeRange } from '@/lib/format';
@@ -28,6 +29,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ link: stri
   const booking = await getBookingByLink((await params).link);
   if (booking.status !== 'confirmed') notFound();
 
+  const isBarbershop = booking.businessVertical === 'barbershop';
   const { color, lines } = courtKind(booking.serviceKind);
   const [heading, body] = await Promise.all([
     font('BricolageGrotesque-SemiBold.ttf'),
@@ -53,11 +55,15 @@ export async function GET(_: Request, { params }: { params: Promise<{ link: stri
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: color,
+          background: isBarbershop ? POLE_BACKGROUND : color,
         }}
       >
         <svg width={840} height={560} viewBox="0 0 120 80">
-          <path d={lines} fill="none" stroke="#fff" strokeWidth="1.2" />
+          {isBarbershop ? (
+            BarberPole()
+          ) : (
+            <path d={lines} fill="none" stroke="#fff" strokeWidth="1.2" />
+          )}
         </svg>
       </div>
       <div

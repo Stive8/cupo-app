@@ -83,6 +83,16 @@ export interface BusinessWithServices extends Business {
   services: Service[];
 }
 
+/** Quien atiende en un negocio con agenda por persona. */
+export interface StaffMember {
+  id: string;
+  name: string;
+  /** Null si hace todos los servicios. */
+  serviceIds: string[] | null;
+  /** 0 es domingo. */
+  daysOff: number[];
+}
+
 export interface FreeTurn {
   startTime: string;
   endTime: string;
@@ -96,13 +106,35 @@ export interface BoardTurn extends FreeTurn {
 export interface DayBoard {
   day: string;
   hours: DayHours;
+  /** Turnos por cancha; vacío si la agenda es de cada persona. */
   services: { service: Service; turns: BoardTurn[] }[];
+  /** Una columna por persona; vacío en canchas. */
+  staff: StaffDay[];
+}
+
+/** Rato de la agenda de una persona, sin contar sus citas. */
+export interface StaffRange {
+  startTime: string;
+  endTime: string;
+  status: BoardTurn['status'];
+}
+
+export interface StaffDay {
+  id: string;
+  name: string;
+  serviceIds: string[] | null;
+  /** Null si ese día descansa o el negocio no abre. */
+  hours: DayHours;
+  /** Ya no trabaja aquí, pero ese día tuvo citas. */
+  isGone: boolean;
+  ranges: StaffRange[];
 }
 
 export interface BookingView {
   id: string;
   businessId: string;
   serviceId: string;
+  staffMemberId: string | null;
   status: BookingStatus;
   totalCents: number;
   depositCents: number;
@@ -126,6 +158,9 @@ export interface BookingView {
   noShow: boolean;
   serviceName: string;
   serviceKind: string | null;
+  /** Quien atiende; null en canchas. */
+  staffName: string | null;
+  businessVertical: BusinessVertical;
   businessName: string;
   businessCity: string;
   businessAddress: string;
@@ -153,6 +188,7 @@ export interface OwnBooking extends BookingView {
 export interface NextFree {
   businessId: string;
   kind: string | null;
+  serviceName: string;
   turns: { serviceId: string; startTime: string }[];
 }
 
@@ -173,6 +209,8 @@ export interface CustomerSummary {
 export interface MoveOption {
   serviceId: string;
   serviceName: string;
+  staffMemberId: string | null;
+  staffName: string | null;
   startTime: string;
   endTime: string;
   totalCents: number;

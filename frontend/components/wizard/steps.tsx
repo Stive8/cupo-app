@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { BarberImage } from '@/components/barber-pole';
 import { CourtImage, CourtStrip } from '@/components/court-image';
 import { Chip, Note, Option, RoundButton, SelectField, TextField, Action } from '@/components/kit';
 import { PhoneField } from '@/components/booking/phone-field';
@@ -15,17 +16,26 @@ import {
   plural,
 } from '@/lib/format';
 import { groupBy } from '@/lib/utils';
+import { VERTICALS } from '@/lib/verticals';
 import type { City, DayHours } from '@/lib/types/api';
 import {
   dayGroups,
   DEFAULT_HOURS,
+  isBarbershop,
+  offeredServices,
   sameWeekdays,
   WEEKDAYS,
   type CourtDraft,
   type Draft,
   type StepName,
 } from './draft';
-import { summarizeHours, summarizePrices } from './summary';
+import {
+  describeDeposit,
+  summarizeHours,
+  summarizePrices,
+  summarizeServices,
+  summarizeStaff,
+} from './summary';
 
 export interface StepProps {
   draft: Draft;
@@ -56,7 +66,7 @@ export function NameStep({ draft, change }: StepProps) {
         label="Nombre del negocio"
         value={draft.name}
         onChange={(event) => change({ name: event.target.value })}
-        placeholder="Ej.: Canchas La 80"
+        placeholder={isBarbershop(draft) ? 'Ej.: Barbería La 45' : 'Ej.: Canchas La 80'}
         maxLength={120}
       />
       <div>
@@ -104,7 +114,9 @@ export function PlaceStep({ draft, change, cities }: StepProps & { cities: City[
 
   return (
     <>
-      <Question title="¿Dónde quedan tus canchas?">
+      <Question
+        title={isBarbershop(draft) ? '¿Dónde queda tu barbería?' : '¿Dónde quedan tus canchas?'}
+      >
         Con esta dirección llegan tus clientes.
       </Question>
       <div className="flex flex-col gap-2.5">
@@ -402,6 +414,7 @@ function describeHours(hours: DayHours, durations: number[]): string {
 
 export function HoursStep({ draft, change }: StepProps) {
   const [separate, setSeparate] = useState(() => !sameWeekdays(draft.hours));
+  const isBarber = isBarbershop(draft);
   const courtDurations = [...new Set(draft.courts.map((court) => court.durationMinutes))];
   const durations = courtDurations.length ? courtDurations : [draft.durationMinutes];
 
@@ -417,14 +430,18 @@ export function HoursStep({ draft, change }: StepProps) {
         {dayGroups(separate).map(({ label, days }) => {
           const hours = draft.hours[days[0]];
           const unused =
-            hours && durations.length === 1 ? (hours.close - hours.open) % durations[0] : 0;
+            hours && !isBarber && durations.length === 1 ? (hours.close - hours.open) % durations[0] : 0;
           return (
             <section key={label} className="flex flex-col gap-3.5 border-b py-4.5">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="font-heading text-[19px] font-semibold">{label}</h2>
                   <p className="text-[15px] text-muted-foreground">
-                    {describeHours(hours, durations)}
+                    {isBarber
+                      ? hours
+                        ? `De ${formatMinute(hours.open)} a ${formatMinute(hours.close)}`
+                        : 'Cerrado'
+                      : describeHours(hours, durations)}
                   </p>
                 </div>
                 <button
@@ -593,13 +610,21 @@ export function PriceStep({ draft, change }: StepProps) {
 const DEPOSITS = [20, 30, 50];
 
 export function DepositStep({ draft, change }: StepProps) {
-  const price = (draft.courts[0]?.price ?? 0) * 100;
-  const options = [...new Set([...DEPOSITS, draft.depositPercentage])].sort((a, b) => a - b);
+  const isBarber = isBarbershop(draft);
+  const service = offeredServices(draft)[0];
+  const price = ((isBarber ? service?.price : draft.courts[0]?.price) ?? 0) * 100;
+  const options = [
+    ...new Set([...(isBarber ? [0] : []), ...DEPOSITS, draft.depositPercentage]),
+  ].sort((a, b) => a - b);
 
   return (
     <>
-      <Question title="¿Con cuánto apartan un turno?">
-        El anticipo confirma la reserva. El resto te lo pagan al llegar.
+      <Question
+        title={isBarber ? '¿Pides anticipo para apartar?' : '¿Con cuánto apartan un turno?'}
+      >
+        {isBarber
+          ? 'El resto te lo pagan al llegar. Lo puedes cambiar cuando quieras.'
+          : 'El anticipo confirma la reserva. El resto te lo pagan al llegar.'}
       </Question>
       <div className="flex flex-col gap-3">
         {options.map((percentage) => {
@@ -611,19 +636,34 @@ export function DepositStep({ draft, change }: StepProps) {
               onClick={() => change({ depositPercentage: percentage })}
               className="flex-row items-center gap-5"
             >
-              <span className="w-18 font-heading text-[28px] font-semibold">{percentage}%</span>
-              <span>
-                <span className="block font-semibold">Paga {formatCents(deposit)} al reservar</span>
-                <span className="block text-muted-foreground">
-                  y {formatCents(price - deposit)} al llegar
+              {percentage === 0 ? (
+                <span>
+                  <span className="block font-heading text-lg font-semibold">Sin anticipo</span>
+                  <span className="block text-muted-foreground">
+                    Confirma con un código que le llega al celular
+                  </span>
                 </span>
-              </span>
+              ) : (
+                <>
+                  <span className="w-18 font-heading text-[28px] font-semibold">{percentage}%</span>
+                  <span>
+                    <span className="block font-semibold">
+                      Paga {formatCents(deposit)} al reservar
+                    </span>
+                    <span className="block text-muted-foreground">
+                      y {formatCents(price - deposit)} al llegar
+                    </span>
+                  </span>
+                </>
+              )}
             </Option>
           );
         })}
       </div>
       <p className="text-muted-foreground">
-        Ejemplo con un partido de {formatCents(price)}. Si no paga en 15 minutos, el turno vuelve a
+        Ejemplo con{' '}
+        {isBarber ? `${service?.name.toLowerCase()}, que vale` : 'un partido de'}{' '}
+        {formatCents(price)}. Si no paga en 15 minutos, {isBarber ? 'la hora' : 'el turno'} vuelve a
         quedar libre.
       </p>
     </>
@@ -659,38 +699,57 @@ export function ReviewStep({
   photos: PhotoDrafts;
   onEdit: (step: StepName) => void;
 }) {
-  const prices = draft.courts.flatMap((court) =>
-    draft.hasNightPrice ? [court.price, court.nightPrice] : [court.price],
-  );
+  const isBarber = isBarbershop(draft);
+  const services = offeredServices(draft);
+  const prices = isBarber
+    ? services.map(({ price }) => price)
+    : draft.courts.flatMap((court) =>
+        draft.hasNightPrice ? [court.price, court.nightPrice] : [court.price],
+      );
   const kinds = [...groupBy(draft.courts, (court) => court.kind)]
     .map(([kind, courts]) => `${courts.length} de ${courtKind(kind).label}`)
     .join(', ');
   const place = `${draft.address}, ${draft.city ? cityLabel(draft.city) : ''}`;
+  const offer: [string, string, StepName][] = isBarber
+    ? [
+        ['Servicios', summarizeServices(services), 'servicios'],
+        ['Barberos', summarizeStaff(draft), 'barberos'],
+        ['Horario', summarizeHours(draft.hours), 'horario'],
+      ]
+    : [
+        ['Canchas', kinds, 'canchas'],
+        ['Duración del partido', formatDuration(draft.durationMinutes), 'duracion'],
+        ['Horario', summarizeHours(draft.hours), 'horario'],
+        ['Precio', summarizePrices(draft), 'precio'],
+      ];
   const rows: [string, string, StepName][] = [
+    ['Tipo de negocio', VERTICALS[draft.vertical ?? 'sports_field'].name, 'tipo'],
     ['Nombre y celular', `${draft.name}, ${draft.phone}`, 'nombre'],
     ['Ubicación', place, 'lugar'],
-    ['Canchas', kinds, 'canchas'],
-    ['Duración del partido', formatDuration(draft.durationMinutes), 'duracion'],
-    ['Horario', summarizeHours(draft.hours), 'horario'],
-    ['Precio', summarizePrices(draft), 'precio'],
-    ['Anticipo', `${draft.depositPercentage}% al reservar`, 'anticipo'],
+    ...offer,
+    ['Anticipo', describeDeposit(draft.depositPercentage), 'anticipo'],
   ];
 
   return (
     <>
       <Question title="Revisa y publica">Así te verán los clientes.</Question>
       <div className="overflow-hidden rounded-2xl border">
-        <CourtStrip
-          courts={draft.courts.map((court) => ({ ...court, photo: photos[court.id]?.url }))}
-          className="h-37.5"
-        />
+        {isBarber ? (
+          <BarberImage className="h-37.5 w-full" />
+        ) : (
+          <CourtStrip
+            courts={draft.courts.map((court) => ({ ...court, photo: photos[court.id]?.url }))}
+            className="h-37.5"
+          />
+        )}
         <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-4.5 py-4">
           <div>
             <h2 className="font-heading text-xl font-semibold">{draft.name}</h2>
             <p className="text-muted-foreground">{place}</p>
           </div>
           <p>
-            <strong>Desde {formatCents(Math.min(...prices) * 100)}</strong> por partido
+            <strong>Desde {formatCents(Math.min(...prices) * 100)}</strong>
+            {!isBarber && ' por partido'}
           </p>
         </div>
       </div>

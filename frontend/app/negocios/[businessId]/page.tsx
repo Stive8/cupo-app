@@ -3,23 +3,34 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { StepHeader } from '@/components/booking/step-header';
 import { TurnPicker } from '@/components/booking/turn-picker';
-import { CourtStrip, photoUrl } from '@/components/court-image';
-import { summarizeHours } from '@/components/wizard/summary';
 import { groupCourts, type CourtGroup } from '@/lib/courts';
-import { addDays, dayKey, formatCents, formatDuration, formatMinute, isDay, plural } from '@/lib/format';
+import {
+  addDays,
+  dayKey,
+  formatCents,
+  formatDuration,
+  formatMinute,
+  isDay,
+  plural,
+} from '@/lib/format';
 import { ApiError, apiFetch } from '@/lib/server/api';
 import { listCourts } from '@/lib/server/businesses';
 import { MAX_ADVANCE_DAYS, MAX_TURNS, type FreeByCourt } from '@/lib/turns';
-import type { Business, Service } from '@/lib/types/api';
+import type { Business } from '@/lib/types/api';
+import { hasStaff } from '@/lib/verticals';
+import { Barbershop } from './barbershop';
+import { About, Place } from './place';
 
-export const metadata: Metadata = { title: 'Reserva una cancha | Cupo' };
+export const metadata: Metadata = { title: 'Reserva tu hora | Cupo' };
 
 interface Search {
-  /** Una cancha cualquiera del tipo elegido. */
+  /** Una cancha cualquiera del tipo elegido, o el servicio de la barbería. */
   tipo?: string;
   dia?: string;
   turnos?: string;
   cancha?: string;
+  /** Con quién, en una barbería. */
+  con?: string;
   inicio?: string;
 }
 
@@ -40,39 +51,35 @@ export default async function BusinessPage({
     if (error instanceof ApiError && (error.status === 404 || error.status === 400)) notFound();
     throw error;
   }
-  const groups = groupCourts(await listCourts(businessId));
+  const services = await listCourts(businessId);
+  const when = readWhen(search);
+  if (hasStaff(business)) {
+    return <Barbershop business={business} services={services} search={search} {...when} />;
+  }
+  const groups = groupCourts(services);
   const chosen = groups.find(({ courts }) => courts.some(({ id }) => id === search.tipo));
   // Si solo hay un tipo de cancha, no hay nada que preguntar.
   const group = chosen ?? (groups.length === 1 ? groups[0] : null);
 
   if (!group) return <WhatStep business={business} groups={groups} />;
-  return <WhenStep business={business} group={group} only={groups.length === 1} search={search} />;
-}
-
-function Place({ business, courts }: { business: Business; courts: Service[] }) {
   return (
-    <>
-      <p className="font-heading text-2xl font-semibold tracking-tight">{business.name}</p>
-      <p className="text-muted-foreground">
-        {business.address}, {business.city}
-      </p>
-      {courts.length > 0 && (
-        <CourtStrip
-          courts={courts.map((court) => ({ ...court, photo: photoUrl(court) }))}
-          className="mt-4 h-36 rounded-2xl sm:h-52"
-        />
-      )}
-    </>
+    <WhenStep
+      business={business}
+      group={group}
+      only={groups.length === 1}
+      search={search}
+      {...when}
+    />
   );
 }
 
-function About({ business }: { business: Business }) {
-  return (
-    <section className="mt-8 border-t pt-5">
-      {business.description && <p className="mb-3">{business.description}</p>}
-      <p className="text-muted-foreground">{summarizeHours(business.openingHours)}</p>
-    </section>
-  );
+/** El día y la hora que trae el enlace, si todavía se pueden reservar. */
+function readWhen({ inicio, dia }: Search) {
+  const today = dayKey(new Date());
+  const startTime = Number.isNaN(Date.parse(inicio ?? '')) ? null : inicio!;
+  const asked = startTime ? dayKey(startTime) : dia;
+  const isOpen = isDay(asked) && asked >= today && asked <= addDays(today, MAX_ADVANCE_DAYS);
+  return { today, day: isOpen ? asked : today, startTime };
 }
 
 function WhatStep({ business, groups }: { business: Business; groups: CourtGroup[] }) {
@@ -123,18 +130,18 @@ async function WhenStep({
   group,
   only,
   search,
+  today,
+  day,
+  startTime,
 }: {
   business: Business;
   group: CourtGroup;
   only: boolean;
   search: Search;
+  today: string;
+  day: string;
+  startTime: string | null;
 }) {
-  const today = dayKey(new Date());
-  const start = Number.isNaN(Date.parse(search.inicio ?? '')) ? null : search.inicio!;
-  const asked = start ? dayKey(start) : search.dia;
-  const isOpen =
-    isDay(asked) && asked >= today && asked <= addDays(today, MAX_ADVANCE_DAYS);
-  const day = isOpen ? asked : today;
   const turns = Number(search.turnos);
   const free = await apiFetch<FreeByCourt>(`/agenda/${business.id}/free`, {
     query: { from: day, days: '1' },
@@ -152,7 +159,9 @@ async function WhenStep({
           {business.name}. {group.label}
         </p>
       )}
-      <h1 className={`mb-4 font-heading text-3xl font-semibold tracking-tight ${only ? 'mt-7' : ''}`}>
+      <h1
+        className={`mb-4 font-heading text-3xl font-semibold tracking-tight ${only ? 'mt-7' : ''}`}
+      >
         ¿Cuándo?
       </h1>
       <TurnPicker
@@ -164,7 +173,7 @@ async function WhenStep({
         initial={{
           turns: turns >= 1 && turns <= MAX_TURNS ? Math.floor(turns) : 1,
           courtId: group.courts.some(({ id }) => id === search.cancha) ? search.cancha! : null,
-          startTime: start,
+          startTime,
         }}
       />
       {only && <About business={business} />}

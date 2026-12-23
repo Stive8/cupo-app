@@ -7,6 +7,7 @@ import { apiFetch } from '@/lib/server/api';
 import { getManagedBusiness, listCourts } from '@/lib/server/businesses';
 import { requirePanel } from '@/lib/server/session';
 import type { City } from '@/lib/types/api';
+import { hasStaff, sortServices } from '@/lib/verticals';
 
 export const metadata: Metadata = { title: 'Mi negocio | Cupo' };
 
@@ -23,11 +24,13 @@ export default async function EditBusinessPage({
     listCourts(businessId),
     apiFetch<City[]>('/cities'),
   ]);
+  // En una barbería el precio va en cada servicio.
+  if (seccion === 'precio' && hasStaff(business)) notFound();
   return (
     <BusinessEditor
       businessId={businessId}
       section={seccion}
-      initial={draftFrom(business, courts, cities)}
+      initial={draftFrom(business, hasStaff(business) ? sortServices(courts) : courts, cities)}
       cities={seccion === 'lugar' ? cities : []}
     />
   );

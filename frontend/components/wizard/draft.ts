@@ -1,7 +1,8 @@
-import type { BusinessInput, CourtInput } from '@/app/panel/actions';
+import type { BusinessInput, CourtInput, NewStaffInput } from '@/app/panel/actions';
 import { courtKind } from '@/lib/courts';
 import { formatPhone, isPhone } from '@/lib/format';
 import type { Business, City, DayHours, Service } from '@/lib/types/api';
+import { BARBER_SERVICES, hasStaff, type OpenVertical } from '@/lib/verticals';
 
 export interface CourtDraft {
   id: string;
@@ -15,13 +16,40 @@ export interface CourtDraft {
   group: string;
 }
 
+/** Servicio de una barbería. Los comunes ya están en la lista, apagados. */
+export interface ServiceDraft {
+  id: string;
+  kind: string | null;
+  name: string;
+  durationMinutes: number;
+  /** En pesos. */
+  price: number;
+  offered: boolean;
+}
+
+export interface StaffDraft {
+  id: string;
+  name: string;
+  /** 0 es domingo. */
+  daysOff: number[];
+  /** Los servicios que no hace; así, lo que se agregue después lo hacen todos. */
+  skips: string[];
+}
+
 export interface Draft {
+  /** Null mientras no elija. */
+  vertical: OpenVertical | null;
   name: string;
   /** Al que escriben los clientes. */
   phone: string;
   city: City | null;
   address: string;
   courts: CourtDraft[];
+  services: ServiceDraft[];
+  /** Lo que está escribiendo en "Otro servicio", sin agregar todavía. */
+  newService: string;
+  staff: StaffDraft[];
+  newStaff: string;
   durationMinutes: number;
   hours: DayHours[];
   hasNightPrice: boolean;
@@ -30,11 +58,14 @@ export interface Draft {
 }
 
 export type StepName =
+  | 'tipo'
   | 'nombre'
   | 'lugar'
   | 'canchas'
   | 'nombres'
   | 'duracion'
+  | 'servicios'
+  | 'barberos'
   | 'horario'
   | 'precio'
   | 'anticipo'
@@ -55,24 +86,64 @@ export const DEFAULT_HOURS: DayHours[] = DAY_NAMES.map((_, day) =>
   day === 0 ? { open: 7 * 60, close: 20 * 60 } : { open: 6 * 60, close: 23 * 60 },
 );
 
+const BARBERSHOP_HOURS: DayHours[] = DAY_NAMES.map((_, day) =>
+  day === 0 ? null : { open: 9 * 60, close: 20 * 60 },
+);
+
+/** Con lo que empieza cada tipo de negocio. */
+const DEFAULTS: Record<OpenVertical, Pick<Draft, 'hours' | 'depositPercentage'>> = {
+  sports_field: { hours: DEFAULT_HOURS, depositPercentage: 30 },
+  barbershop: { hours: BARBERSHOP_HOURS, depositPercentage: 0 },
+};
+
+/** Al cambiar de tipo, el horario y el anticipo vuelven a lo usual de ese tipo. */
+export function chooseVertical(draft: Draft, vertical: OpenVertical): Partial<Draft> {
+  // Los borradores de antes no decían el tipo: eran de canchas.
+  const isSame = vertical === (draft.vertical ?? 'sports_field');
+  return { vertical, ...(!isSame && DEFAULTS[vertical]) };
+}
+
+export const isBarbershop = ({ vertical }: Pick<Draft, 'vertical'>) => vertical === 'barbershop';
+
 export const EMPTY_DRAFT: Draft = {
+  vertical: null,
   name: '',
   phone: '',
   city: null,
   address: '',
   courts: [],
+  services: BARBER_SERVICES.map((service) => ({
+    ...service,
+    id: service.kind,
+    price: 0,
+    offered: service.kind === 'haircut',
+  })),
+  newService: '',
+  staff: [],
+  newStaff: '',
   durationMinutes: 60,
-  hours: DEFAULT_HOURS,
   hasNightPrice: false,
   nightStartsAt: 18 * 60,
-  depositPercentage: 30,
+  ...DEFAULTS.sports_field,
 };
 
 const MIN_PRICE = 1000;
 
 export function draftFrom(business: Business, courts: Service[], cities: City[]): Draft {
+  const isStaffed = hasStaff(business);
   return {
     ...EMPTY_DRAFT,
+    vertical: isStaffed ? 'barbershop' : 'sports_field',
+    services: isStaffed
+      ? courts.map(({ id, kind, name, durationMinutes, priceCents }) => ({
+          id,
+          kind,
+          name,
+          durationMinutes,
+          price: priceCents / 100,
+          offered: true,
+        }))
+      : [],
     name: business.name,
     phone: formatPhone(business.phone ?? ''),
     city: cities.find((city) => city.code === business.cityCode) ?? null,
@@ -96,6 +167,8 @@ export function draftFrom(business: Business, courts: Service[], cities: City[])
 /** Qué falta en un paso para poder seguir; vacío si está completo. */
 export function problemIn(step: StepName, draft: Draft): string {
   switch (step) {
+    case 'tipo':
+      return draft.vertical ? '' : 'Elige uno para continuar.';
     case 'nombre':
       if (!draft.name.trim()) return 'Escribe el nombre de tu negocio para continuar.';
       return isPhone(draft.phone)
@@ -112,6 +185,19 @@ export function problemIn(step: StepName, draft: Draft): string {
       return draft.courts.every((court) => court.name.trim())
         ? ''
         : 'Hay una cancha sin nombre. Ponle uno para distinguirla en la agenda.';
+    case 'servicios': {
+      const services = offeredServices(draft);
+      const missing = services.find(({ price }) => price < MIN_PRICE);
+      if (services.length === 0) return 'Elige al menos un servicio.';
+      return missing
+        ? `Escribe el precio de ${missing.name.toLowerCase()}. El mínimo es $1.000.`
+        : '';
+    }
+    case 'barberos': {
+      const idle = draft.staff.find((member) => skillsOf(draft, member).length === 0);
+      if (draft.staff.length === 0) return 'Agrega al menos un barbero. Si trabajas solo, ponte tú.';
+      return idle ? `Elige al menos un servicio para ${idle.name}.` : '';
+    }
     case 'horario':
       return draft.hours.some(Boolean) ? '' : 'Abre al menos un día para recibir reservas.';
     case 'precio': {
@@ -126,6 +212,35 @@ export function problemIn(step: StepName, draft: Draft): string {
     default:
       return '';
   }
+}
+
+export const offeredServices = (draft: Pick<Draft, 'services'>) =>
+  draft.services.filter(({ offered }) => offered);
+
+export const skillsOf = (draft: Pick<Draft, 'services'>, { skips }: StaffDraft) =>
+  offeredServices(draft).filter(({ id }) => !skips.includes(id));
+
+// `crypto.randomUUID` no existe al abrir la app desde la red local, sin https.
+const newId = () => `${Date.now()}-${Math.random()}`;
+
+/** Suma lo que quedó escrito sin tocar "Agregar", para que no se pierda al seguir. */
+export function addTyped(draft: Draft): Draft {
+  const service = draft.newService.trim();
+  const member = draft.newStaff.trim();
+  return {
+    ...draft,
+    newService: '',
+    newStaff: '',
+    services: service
+      ? [
+          ...draft.services,
+          { id: newId(), kind: null, name: service, durationMinutes: 30, price: 0, offered: true },
+        ]
+      : draft.services,
+    staff: member
+      ? [...draft.staff, { id: newId(), name: member, daysOff: [], skips: [] }]
+      : draft.staff,
+  };
 }
 
 export function priceProblem(price: number, nightPrice: number | null): string {
@@ -153,6 +268,26 @@ export function toCourtInput(court: CourtDraft, hasNightPrice: boolean): CourtIn
     durationMinutes: court.durationMinutes,
     priceCents: court.price * 100,
     nightPriceCents: hasNightPrice ? court.nightPrice * 100 : null,
+  };
+}
+
+export const toServiceInput = (service: ServiceDraft): CourtInput => ({
+  name: service.name,
+  kind: service.kind,
+  durationMinutes: service.durationMinutes,
+  priceCents: service.price * 100,
+  nightPriceCents: null,
+});
+
+/** El negocio aún no existe: los servicios van por su puesto en la lista. */
+export function toStaffInput(draft: Draft, member: StaffDraft): NewStaffInput {
+  const services = offeredServices(draft);
+  const skills = skillsOf(draft, member);
+  return {
+    name: member.name,
+    daysOff: member.daysOff,
+    serviceIndexes:
+      skills.length === services.length ? null : skills.map((skill) => services.indexOf(skill)),
   };
 }
 

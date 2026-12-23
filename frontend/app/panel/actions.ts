@@ -5,12 +5,14 @@ import { panelRequest, type ActionResult } from '@/lib/server/action';
 import type {
   BookingView,
   Business,
+  BusinessVertical,
   BusinessWithServices,
   DayHours,
   ExpenseCategory,
   MoveOption,
   Payment,
   Service,
+  StaffMember,
 } from '@/lib/types/api';
 
 type Method = Parameters<typeof panelRequest>[0];
@@ -44,16 +46,37 @@ export interface BusinessInput {
   depositPercentage: number;
 }
 
+/** Quien atiende. Sin lista de servicios, los hace todos. */
+export interface StaffInput {
+  name: string;
+  /** 0 es domingo. */
+  daysOff: number[];
+  serviceIds: string[] | null;
+}
+
+export type NewStaffInput = Omit<StaffInput, 'serviceIds'> & {
+  /** Por su puesto en la lista de servicios: todavía no tienen id. */
+  serviceIndexes: number[] | null;
+};
+
 export interface TurnRange {
   serviceId?: string;
+  /** En una barbería; sin él, para todos. */
+  staffMemberId?: string;
   startTime: string;
   endTime: string;
 }
 
-/* Negocio y canchas */
+/* Negocio, canchas y servicios */
 
 // Sin refrescar: el registro sigue abierto mientras sube las fotos.
-export const createBusiness = async (body: BusinessInput & { services: CourtInput[] }) =>
+export const createBusiness = async (
+  body: BusinessInput & {
+    vertical: BusinessVertical;
+    services: CourtInput[];
+    staff?: NewStaffInput[];
+  },
+) =>
   panelRequest<BusinessWithServices>('POST', '/businesses', body);
 
 export const updateBusiness = async (id: string, body: Partial<BusinessInput>) =>
@@ -69,14 +92,25 @@ export const updateCourt = async (id: string, body: Partial<CourtInput>) =>
 
 export const removeCourt = async (id: string) => change('DELETE', `/services/${id}`);
 
+/* Quienes atienden */
+
+export const createStaff = async (businessId: string, body: StaffInput) =>
+  change<StaffMember>('POST', '/staff', { ...body, businessId });
+
+export const updateStaff = async (id: string, body: StaffInput) =>
+  change<StaffMember>('PATCH', `/staff/${id}`, body);
+
+export const removeStaff = async (id: string) => change('DELETE', `/staff/${id}`);
+
 /* Agenda */
 
 export const bookTurn = async (
   businessId: string,
   body: {
     serviceId: string;
+    staffMemberId?: string;
     startTime: string;
-    turns: number;
+    turns?: number;
     customerName: string;
     customerPhone?: string;
   },
@@ -97,7 +131,10 @@ export async function openTurns(businessId: string, ranges: TurnRange[]): Promis
 export const listMoveOptions = async (id: string, day: string) =>
   panelRequest<MoveOption[]>('GET', `/bookings/${id}/move-options?day=${day}`);
 
-export const moveBooking = async (id: string, body: { serviceId: string; startTime: string }) =>
+export const moveBooking = async (
+  id: string,
+  body: { serviceId: string; staffMemberId?: string; startTime: string },
+) =>
   change('POST', `/bookings/${id}/reschedule`, body);
 
 export const setNoShow = async (id: string, noShow: boolean) =>

@@ -2,19 +2,18 @@
 
 import { useOptimistic, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronDownIcon, ChevronRightIcon, LockIcon, LockOpenIcon, PlusIcon } from 'lucide-react';
+import { ChevronRightIcon, LockIcon, LockOpenIcon, PlusIcon } from 'lucide-react';
 import { setRefunded } from '@/app/panel/actions';
 import { Action, Segmented } from '@/components/kit';
+import { bookedName } from '@/lib/booking-text';
 import { courtKind } from '@/lib/courts';
 import {
   dayKey,
   formatCents,
   formatDuration,
-  formatMinute,
   formatRelativeDay,
   formatTime,
   formatTimeRange,
-  minuteOf,
   minutesBetween,
   plural,
 } from '@/lib/format';
@@ -27,10 +26,18 @@ import type {
   DayBoard,
   ManagedBusiness,
   Service,
+  StaffDay,
+  StaffMember,
+  StaffRange,
 } from '@/lib/types/api';
+import { hasStaff } from '@/lib/verticals';
+import { StaffSheet } from './barbershop-catalog';
 import { bookingLook } from './booking-look';
 import { BookingSheet, type BookingMode } from './booking-sheet';
 import { CourtSheet } from './court-sheet';
+import { BookingCell, CELL, DayGrid, ONE_LINE_PX, TWO_LINES_PX, type CellStyle } from './day-grid';
+import { StaffAgenda } from './staff-agenda';
+import { BookAppointmentSheet, ClosedRangeSheet, CloseStaffSheet } from './staff-sheets';
 import { BookSheet, CloseDaySheet, ClosedSheet } from './turn-sheets';
 import { useAutoRefresh } from './use-auto-refresh';
 import { notify, useSubmit } from './use-submit';
@@ -42,12 +49,20 @@ type OpenSheet =
   | { type: 'turn'; service: Service; turn: BoardTurn }
   | { type: 'booking'; booking: BookingView; mode?: BookingMode }
   | { type: 'close'; service: Service | null }
-  | { type: 'court'; service: Service };
+  | { type: 'court'; service: Service }
+  | { type: 'free'; member: StaffDay; range: StaffRange; tapped: string }
+  | { type: 'closed'; member: StaffDay; range: StaffRange }
+  /** Null: todos. */
+  | { type: 'closeStaff'; member: StaffDay | null }
+  | { type: 'staff'; member: StaffMember };
 
 interface AgendaProps {
   business: ManagedBusiness;
   view: AgendaView;
   board: DayBoard;
+  /** Servicios y personas de la barbería; vacíos en canchas. */
+  services: Service[];
+  staff: StaffMember[];
   /** Las del día, o las próximas según la vista. */
   bookings: BookingView[];
   tasks: BusinessTasks;
@@ -61,7 +76,17 @@ const VIEWS = [
   ['proximas', 'Próximas'],
 ] as const;
 
-export function Agenda({ business, view, board, bookings, tasks, customers, now }: AgendaProps) {
+export function Agenda({
+  business,
+  view,
+  board,
+  services,
+  staff,
+  bookings,
+  tasks,
+  customers,
+  now,
+}: AgendaProps) {
   const router = useRouter();
   const [loading, startLoading] = useTransition();
   const [day, selectDay] = useOptimistic(board.day);
@@ -81,7 +106,11 @@ export function Agenda({ business, view, board, bookings, tasks, customers, now 
     });
   }
 
-  const turns = board.services.flatMap((each) => each.turns);
+  const isStaffed = hasStaff(business);
+  const turns = [
+    ...board.services.flatMap((each) => each.turns),
+    ...board.staff.flatMap((each) => each.ranges),
+  ];
   const free = turns.filter((turn) => turn.status === 'free').length;
   const closed = turns.filter((turn) => turn.status === 'closed').length;
   const balance = bookings.reduce(
@@ -89,6 +118,11 @@ export function Agenda({ business, view, board, bookings, tasks, customers, now 
     0,
   );
   const isBoard = view === 'dia';
+
+  function editStaff(day: StaffDay | null) {
+    const member = staff.find(({ id }) => id === day?.id);
+    return member && (() => setSheet({ type: 'staff', member }));
+  }
 
   return (
     <>
@@ -99,8 +133,9 @@ export function Agenda({ business, view, board, bookings, tasks, customers, now 
           </h1>
           {isBoard && (
             <p className="text-muted-foreground">
-              {plural(bookings.length, 'reserva', 'reservas')} y{' '}
-              {plural(free, 'turno libre', 'turnos libres')}
+              {isStaffed
+                ? plural(bookings.length, 'cita', 'citas')
+                : `${plural(bookings.length, 'reserva', 'reservas')} y ${plural(free, 'turno libre', 'turnos libres')}`}
               {balance > 0 && `. Por cobrar: ${formatCents(balance)}`}
             </p>
           )}
@@ -116,7 +151,13 @@ export function Agenda({ business, view, board, bookings, tasks, customers, now 
             <Action
               variant="secondary"
               className="min-h-11 gap-2 px-3.5 sm:order-first"
-              onClick={() => setSheet({ type: 'close', service: null })}
+              onClick={() =>
+                setSheet(
+                  isStaffed
+                    ? { type: 'closeStaff', member: null }
+                    : { type: 'close', service: null },
+                )
+              }
             >
               {free === 0 ? (
                 <LockOpenIcon className="size-4.5" aria-hidden="true" />
@@ -140,13 +181,31 @@ export function Agenda({ business, view, board, bookings, tasks, customers, now 
         <>
           <WeekStrip day={day} today={today} onChange={(next) => open(next)} />
           <div className={cn('transition-opacity', loading && 'opacity-50')} aria-busy={loading}>
-            <Board
-              key={board.day}
-              board={board}
-              bookings={bookings}
-              now={now}
-              onOpen={setSheet}
-            />
+            {isStaffed ? (
+              <StaffAgenda
+                key={board.day}
+                board={board}
+                bookings={bookings}
+                now={now}
+                onBooking={(booking) => setSheet({ type: 'booking', booking })}
+                onMember={(member) => setSheet({ type: 'closeStaff', member })}
+                onRange={(member, range, tapped) =>
+                  setSheet(
+                    range.status === 'free'
+                      ? { type: 'free', member, range, tapped }
+                      : { type: 'closed', member, range },
+                  )
+                }
+              />
+            ) : (
+              <Board
+                key={board.day}
+                board={board}
+                bookings={bookings}
+                now={now}
+                onOpen={setSheet}
+              />
+            )}
           </div>
         </>
       ) : (
@@ -199,6 +258,42 @@ export function Agenda({ business, view, board, bookings, tasks, customers, now 
           onClose={closeSheet}
         />
       )}
+      {sheet?.type === 'free' && (
+        <BookAppointmentSheet
+          businessId={business.id}
+          member={sheet.member}
+          range={sheet.range}
+          tapped={sheet.tapped}
+          services={services}
+          customers={customers}
+          onClose={closeSheet}
+        />
+      )}
+      {sheet?.type === 'closed' && (
+        <ClosedRangeSheet
+          businessId={business.id}
+          member={sheet.member}
+          range={sheet.range}
+          onClose={closeSheet}
+        />
+      )}
+      {sheet?.type === 'closeStaff' && (
+        <CloseStaffSheet
+          businessId={business.id}
+          board={board}
+          member={sheet.member}
+          onClose={closeSheet}
+          onEdit={editStaff(sheet.member)}
+        />
+      )}
+      {sheet?.type === 'staff' && (
+        <StaffSheet
+          businessId={business.id}
+          services={services}
+          member={sheet.member}
+          onClose={closeSheet}
+        />
+      )}
     </>
   );
 }
@@ -224,7 +319,7 @@ function Tasks({
             <strong className="text-foreground">{booking.customer?.fullName}</strong>
             <br />
             <span className="text-[15px]">
-              {booking.serviceName}, {formatRelativeDay(dayKey(booking.startTime)).toLowerCase()},{' '}
+              {bookedName(booking)}, {formatRelativeDay(dayKey(booking.startTime)).toLowerCase()},{' '}
               {formatTime(booking.startTime)}
             </span>
           </p>
@@ -269,10 +364,6 @@ function Tasks({
 }
 
 const PX_PER_MINUTE = 1.2;
-const GAP_PX = 4;
-/** Alto mínimo para que quepa una o dos líneas en la casilla. */
-const ONE_LINE_PX = 20;
-const TWO_LINES_PX = 38;
 
 function Board({
   board,
@@ -285,12 +376,6 @@ function Board({
   now: string;
   onOpen: (sheet: OpenSheet) => void;
 }) {
-  const [showPast, setShowPast] = useState(false);
-  const isToday = board.day === dayKey(now);
-  const cells = [...board.services.flatMap((each) => each.turns), ...bookings];
-  const isVisible = (cell: { endTime: string }) => !isToday || showPast || cell.endTime > now;
-  const visible = cells.filter(isVisible);
-
   if (board.services.length === 0) {
     return (
       <p className="rounded-xl bg-muted p-6">
@@ -298,117 +383,52 @@ function Board({
       </p>
     );
   }
-  if (cells.length === 0) {
-    return (
-      <p className="rounded-xl bg-muted p-6">
-        Este día no abres. Para recibir reservas, cambia el horario en “Mi negocio”.
-      </p>
-    );
-  }
-
-  const toggle = isToday && cells.some((cell) => cell.endTime <= now) && (
-    <Action variant="link" onClick={() => setShowPast(!showPast)}>
-      {showPast ? 'Ocultar horas pasadas' : 'Ver horas pasadas'}
-    </Action>
-  );
-  if (visible.length === 0) {
-    return (
-      <>
-        <p className="rounded-xl bg-muted p-6">Por hoy ya terminaron todos los turnos.</p>
-        {toggle}
-      </>
-    );
-  }
-
-  const minute = (iso: string) => minuteOf(iso, board.day);
-  const nowMinute = minute(now);
-  const first = Math.min(...visible.map((cell) => minute(cell.startTime)));
-  const from = Math.floor(Math.max(first, isToday && !showPast ? nowMinute : 0) / 60) * 60;
-  const to = Math.min(24 * 60, Math.max(...visible.map((cell) => minute(cell.endTime))));
-  const height = (to - from) * PX_PER_MINUTE;
-  const hours = Array.from({ length: Math.ceil((to - from) / 60) }, (_, i) => from + i * 60);
-
-  const place = (cell: { startTime: string; endTime: string }) => {
-    const top = Math.max(minute(cell.startTime), from);
-    return {
-      top: (top - from) * PX_PER_MINUTE,
-      height: (Math.min(minute(cell.endTime), to) - top) * PX_PER_MINUTE - GAP_PX,
-    };
-  };
-
   return (
-    <>
-      <div className="-mx-5 overflow-x-auto px-5 pb-1">
-        <div className="flex gap-1.5" style={{ minWidth: 50 + board.services.length * 98 }}>
-          <div className="w-12.5 shrink-0 pt-17" aria-hidden="true">
-            <div className="relative" style={{ height }}>
-              {hours.map((hour) => (
-                <span
-                  key={hour}
-                  className="absolute text-[13px] leading-none whitespace-nowrap text-muted-foreground"
-                  style={{ top: (hour - from) * PX_PER_MINUTE + 2 }}
-                >
-                  {formatMinute(hour).replace('.\u00a0m.', 'm')}
-                </span>
-              ))}
-            </div>
-          </div>
-          {board.services.map(({ service, turns }) => (
-            <div key={service.id} className="min-w-23 flex-1 basis-0">
-              <button
-                type="button"
-                aria-label={`Opciones de ${service.name}`}
-                onClick={() => onOpen({ type: 'close', service })}
-                className="mb-2 flex h-15 w-full cursor-pointer flex-col justify-center gap-0.5 rounded-[10px] bg-accent px-2 text-left outline-none hover:bg-[#DDEBE2] focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <span className="block truncate leading-tight font-bold">{service.name}</span>
-                <span className="flex items-center justify-between gap-1 text-[13px] leading-tight text-muted-foreground">
-                  <span className="truncate">{courtKind(service.kind).label}</span>
-                  <ChevronDownIcon className="size-4 shrink-0" aria-hidden="true" />
-                </span>
-              </button>
-              <div className="relative" style={{ height }}>
-                {turns.filter(isVisible).map((turn) => (
-                  <TurnCell
-                    key={turn.startTime}
-                    service={service}
-                    turn={turn}
-                    style={place(turn)}
-                    onOpen={() => onOpen({ type: 'turn', service, turn })}
-                  />
-                ))}
-                {bookings
-                  .filter((each) => each.serviceId === service.id && isVisible(each))
-                  .map((booking) => {
-                    const look = bookingLook(booking);
-                    return (
-                      <button
-                        key={booking.id}
-                        type="button"
-                        style={place(booking)}
-                        onClick={() => onOpen({ type: 'booking', booking })}
-                        aria-label={`${service.name}, ${formatTimeRange(booking)}, ${booking.customer?.fullName}, ${look.label}`}
-                        className={cn(CELL, look.strong)}
-                      >
-                        <span className="block truncate font-bold">
-                          {booking.customer?.fullName}
-                        </span>
-                        <span className="block text-[13px]">{look.label}</span>
-                      </button>
-                    );
-                  })}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-      {toggle}
-    </>
+    <DayGrid
+      day={board.day}
+      now={now}
+      pxPerMinute={PX_PER_MINUTE}
+      columns={board.services.map(({ service, turns }) => ({
+        key: service.id,
+        name: service.name,
+        note: courtKind(service.kind).label,
+        onOpen: () => onOpen({ type: 'close', service }),
+        cells: [
+          ...turns.map((turn) => ({
+            key: turn.startTime,
+            startTime: turn.startTime,
+            endTime: turn.endTime,
+            render: (style: CellStyle) => (
+              <TurnCell
+                key={turn.startTime}
+                service={service}
+                turn={turn}
+                style={style}
+                onOpen={() => onOpen({ type: 'turn', service, turn })}
+              />
+            ),
+          })),
+          ...bookings
+            .filter((booking) => booking.serviceId === service.id)
+            .map((booking) => ({
+              key: booking.id,
+              startTime: booking.startTime,
+              endTime: booking.endTime,
+              render: (style: CellStyle) => (
+                <BookingCell
+                  key={booking.id}
+                  booking={booking}
+                  column={service.name}
+                  style={style}
+                  onOpen={() => onOpen({ type: 'booking', booking })}
+                />
+              ),
+            })),
+        ],
+      }))}
+    />
   );
 }
-
-const CELL =
-  'absolute inset-x-0 flex cursor-pointer flex-col overflow-hidden rounded-lg border border-transparent px-1.5 py-1 text-left text-sm leading-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
 
 function TurnCell({
   service,
@@ -418,7 +438,7 @@ function TurnCell({
 }: {
   service: Service;
   turn: BoardTurn;
-  style: { top: number; height: number };
+  style: CellStyle;
   onOpen: () => void;
 }) {
   const label = { free: 'Libre', closed: 'Cerrado', past: 'Sin reserva' }[turn.status];
@@ -472,7 +492,7 @@ function Upcoming({
   if (bookings.length === 0) {
     return (
       <p className="text-lg text-muted-foreground">
-        Todavía no tienes reservas. Si alguien te llama, toca un turno libre en la agenda y
+        Todavía no tienes reservas. Si alguien te llama, toca un espacio libre en la agenda y
         apártalo a su nombre.
       </p>
     );
@@ -495,7 +515,7 @@ function Upcoming({
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{booking.customer?.fullName}</span>
               <span className="block text-[15px] text-muted-foreground">
-                {booking.serviceName}, {formatDuration(minutesBetween(booking))}
+                {bookedName(booking)}, {formatDuration(minutesBetween(booking))}
               </span>
             </span>
             <span

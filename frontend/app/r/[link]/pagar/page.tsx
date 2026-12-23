@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { WompiCheckoutButton } from '@/components/booking/wompi-checkout-button';
 import { Action, actionClass, Note } from '@/components/kit';
+import { bookedName } from '@/lib/booking-text';
 import { dayKey, formatCents, formatRelativeDay, formatTime, formatTimeRange } from '@/lib/format';
 import { apiFetch, ApiError } from '@/lib/server/api';
 import { getBookingByLink } from '@/lib/server/bookings';
@@ -28,7 +29,7 @@ export default async function PayPage({ params }: { params: Promise<{ link: stri
         Paga {formatCents(payment.amountCents)} para apartar
       </h1>
       <p>
-        {booking.businessName}, {booking.serviceName}. {formatRelativeDay(dayKey(booking.startTime))},{' '}
+        {booking.businessName}, {bookedName(booking)}. {formatRelativeDay(dayKey(booking.startTime))},{' '}
         {formatTimeRange(booking)}
       </p>
       <p>Tienes hasta las {formatTime(booking.expiresAt!)} para pagar y no perder la hora.</p>

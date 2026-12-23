@@ -5,7 +5,7 @@ import { IS_TRIAL } from '@/lib/server/site';
 
 export const metadata: Metadata = {
   title: 'Ayuda | Cupo',
-  description: 'Respuestas sobre reservar, pagar el anticipo, cambiar la hora y publicar canchas.',
+  description: 'Respuestas sobre reservar, pagar el anticipo, cambiar la hora y publicar tu negocio.',
 };
 
 function Question({ title, children }: { title: string; children: ReactNode }) {
@@ -39,8 +39,16 @@ export default function HelpPage() {
             contraseña.
           </Question>
           <Question title="¿Cuánto pago para apartar?">
-            Un anticipo, que es un porcentaje del precio y lo decide cada negocio. Antes de reservar
-            ves cuánto pagas ahora y cuánto al llegar.
+            Lo decide cada negocio. En las canchas es un porcentaje del precio; algunas barberías no
+            piden nada. Antes de reservar ves cuánto pagas ahora y cuánto al llegar.
+          </Question>
+          <Question title="¿Por qué me piden un código al reservar?">
+            Porque ese negocio no pide anticipo. El código llega a tu celular y le confirma al
+            negocio que la reserva es tuya. Con un mismo celular puedes tener hasta 3 reservas
+            próximas sin anticipo en cada negocio.
+          </Question>
+          <Question title="¿Puedo escoger el barbero?">
+            Sí. Al elegir la hora escoges con quién, o “Cualquiera” y te atiende uno que esté libre.
           </Question>
           {IS_TRIAL && (
             <Question title="¿Me van a cobrar de verdad?">
@@ -53,7 +61,8 @@ export default function HelpPage() {
             un mismo celular puedes tener hasta 3 reservas sin pagar.
           </Question>
           <Question title="¿Cuánto tiempo puedo reservar, y con cuánta anticipación?">
-            De 1 a 3 turnos seguidos en cada reserva, hasta 90 días antes.
+            En canchas, de 1 a 3 turnos seguidos. En barberías, el tiempo que dura el servicio. En
+            ambos, hasta 90 días antes.
           </Question>
           <Question title="¿Por qué el precio cambia según la hora?">
             Algunos negocios cobran distinto de noche. El total suma el precio de cada turno según
@@ -68,26 +77,31 @@ export default function HelpPage() {
             <TextLink href="/entrar">Mis reservas</TextLink>, con tu celular y un código de 6
             dígitos.
           </Question>
-          <Question title="¿Puedo mandarles mi reserva a los del equipo?">
-            Sí, con el botón de compartir que hay en tu reserva. No les mandes el enlace de tu
+          <Question title="¿Puedo mandarle mi reserva a otra persona?">
+            Sí, con el botón de compartir que hay en tu reserva. No le mandes el enlace de tu
             reserva: quien lo tenga puede cambiarla o cancelarla.
           </Question>
           <Question title="¿Puedo cambiar la hora o cancelar?">
-            Cambias la hora hasta 24 horas antes y cancelas hasta que empiece. Mira cuándo te
+            Cambias la hora hasta 24 horas antes, o hasta que empiece si no pagaste anticipo.
+            Cancelas siempre hasta que empiece. Mira cuándo te
             devuelven el anticipo en{' '}
             <TextLink href="/cancelaciones">Cancelaciones y devoluciones</TextLink>.
           </Question>
           <Question title="Escribí mal mi celular, ¿qué hago?">
-            Si ya pagaste, abre tu reserva y corrígelo ahí mismo. El enlace cambia y el anterior
+            Abre tu reserva y corrígelo ahí mismo. El enlace cambia y el anterior
             deja de servir.
           </Question>
         </div>
       </InfoSection>
-      <InfoSection title="Tengo canchas">
+      <InfoSection title="Tengo un negocio">
         <div className="border-t">
           <Question title="¿Cuánto cuesta publicar?">
             Es gratis. <TextLink href="/register">Crea la cuenta de tu negocio</TextLink> y agrega
-            tus canchas, tu horario y tus precios.
+            tus canchas o tus servicios, tu horario y tus precios.
+          </Question>
+          <Question title="¿Qué hago si un barbero no puede venir?">
+            Toca su nombre en la agenda y cierra ese día. Sus citas siguen en pie: abre cada una para
+            pasarla a otro barbero a la misma hora, o para cancelarla.
           </Question>
           <Question title="¿Puedo anotar a quien me llama o llega?">
             Sí. Toca una hora libre en tu agenda y escribe el nombre. Queda confirmada, sin

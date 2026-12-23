@@ -1,5 +1,22 @@
+import type { ComponentProps } from 'react';
 import { courtKind } from '@/lib/courts';
 import { cn } from '@/lib/utils';
+
+/** Cancha pequeña de una línea, para acompañar un texto. */
+export function CourtIcon(props: ComponentProps<'svg'>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M3 5h18v14H3zM12 5v14M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0M3 9h3v6H3M21 9h-3v6h3" />
+    </svg>
+  );
+}
 
 /**
  * Foto de la cancha o, si no tiene, su dibujo completo visto desde arriba.
@@ -23,11 +40,7 @@ export function CourtImage({
         // eslint-disable-next-line @next/next/no-img-element
         <img src={photo} alt={alt} className="absolute inset-0 size-full object-cover" />
       ) : (
-        <svg
-          viewBox="0 0 120 80"
-          aria-hidden="true"
-          className="absolute inset-0 size-full"
-        >
+        <svg viewBox="0 0 120 80" aria-hidden="true" className="absolute inset-0 size-full">
           <path d={lines} fill="none" stroke="#fff" strokeWidth="1.6" />
         </svg>
       )}

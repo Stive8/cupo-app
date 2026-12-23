@@ -2,9 +2,16 @@ import { Agenda } from '@/components/panel/agenda';
 import { byName } from '@/lib/courts';
 import { dayKey, isDay } from '@/lib/format';
 import { apiFetch } from '@/lib/server/api';
-import { getManagedBusiness } from '@/lib/server/businesses';
+import { getManagedBusiness, listCourts } from '@/lib/server/businesses';
 import { requirePanel } from '@/lib/server/session';
-import type { BookingView, BusinessTasks, CustomerSummary, DayBoard } from '@/lib/types/api';
+import { hasStaff, sortServices } from '@/lib/verticals';
+import type {
+  BookingView,
+  BusinessTasks,
+  CustomerSummary,
+  DayBoard,
+  StaffMember,
+} from '@/lib/types/api';
 
 export default async function AgendaPage({
   params,
@@ -23,7 +30,8 @@ export default async function AgendaPage({
   const view = ver === 'proximas' ? 'proximas' : 'dia';
   const bookingsPath = `/bookings/business/${businessId}`;
 
-  const [board, bookings, tasks, customers] = await Promise.all([
+  const isStaffed = hasStaff(business);
+  const [board, bookings, tasks, customers, services, staff] = await Promise.all([
     apiFetch<DayBoard>(`/agenda/${businessId}`, { token, query: { day } }),
     apiFetch<BookingView[]>(bookingsPath, {
       token,
@@ -31,6 +39,8 @@ export default async function AgendaPage({
     }),
     apiFetch<BusinessTasks>(`${bookingsPath}/tasks`, { token }),
     apiFetch<CustomerSummary[]>(`${bookingsPath}/customers`, { token }),
+    isStaffed ? listCourts(businessId) : [],
+    isStaffed ? apiFetch<StaffMember[]>(`/staff/business/${businessId}`) : [],
   ]);
   board.services.sort((a, b) => byName(a.service, b.service));
 
@@ -39,6 +49,8 @@ export default async function AgendaPage({
       business={business}
       view={view}
       board={board}
+      services={sortServices(services)}
+      staff={staff}
       bookings={bookings}
       tasks={tasks}
       customers={customers}

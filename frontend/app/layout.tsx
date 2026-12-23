@@ -23,7 +23,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Cupo",
-  description: "Reserva canchas deportivas en Colombia",
+  description: "Reserva canchas y barberías en Colombia, sin llamar ni crear cuenta",
   // Los negocios de la prueba no son reales: que no salgan en Google.
   robots: IS_TRIAL ? { index: false, follow: false } : undefined,
 };

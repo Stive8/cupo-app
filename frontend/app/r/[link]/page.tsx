@@ -45,7 +45,7 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
 
       {status === 'pending' && <Unpaid booking={booking} />}
       {isReady && <Ready booking={booking} />}
-      {status === 'completed' && <p>Pagaste {formatCents(booking.paidCents)}.</p>}
+      {status === 'completed' && booking.paidCents > 0 && <p>Pagaste {formatCents(booking.paidCents)}.</p>}
       {status === 'cancelled' && <p>{cancelledNote(booking)}</p>}
       {(isReady || status === 'completed' || booking.refundCents > 0) && (
         <Contact booking={booking} />
@@ -73,7 +73,7 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
             {booking.canCancel && (
               <CancelBooking
                 link={link}
-                isPaid={isReady}
+                isPaid={booking.paidCents > 0}
                 keptCents={booking.cancelKeptCents}
                 refundCents={booking.cancelRefundCents}
               />
@@ -123,11 +123,15 @@ async function Ready({ booking }: { booking: OwnBooking }) {
   return (
     <>
       <p>
-        Pagaste {formatCents(booking.paidCents)}.{' '}
+        {booking.paidCents > 0 && `Pagaste ${formatCents(booking.paidCents)}. `}
         {booking.balanceCents > 0 && `Al llegar pagas ${formatCents(booking.balanceCents)}. `}
         {booking.creditCents > 0 &&
           `Esta hora vale menos: el negocio te devuelve ${formatCents(booking.creditCents)}. `}
         {booking.canChange &&
+          booking.depositCents === 0 &&
+          'Si no puedes ir, cancélala antes de la hora. No tiene costo.'}
+        {booking.canChange &&
+          booking.depositCents > 0 &&
           `Hasta el ${formatMoment(booking.changeUntil)} puedes cambiarla, o cancelar y que te devuelvan el anticipo.`}
       </p>
       {phone && (

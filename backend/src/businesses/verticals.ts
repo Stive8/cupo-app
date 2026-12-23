@@ -15,7 +15,6 @@ interface VerticalRules {
   defaultDepositPercentage: number;
   /** Tipos de servicio que se pueden elegir. */
   kinds: string[];
-  serviceNotFound: string;
 }
 
 const RULES: Record<string, VerticalRules> = {
@@ -31,14 +30,12 @@ const RULES: Record<string, VerticalRules> = {
       'padel',
       'basketball',
     ],
-    serviceNotFound: 'Cancha no encontrada',
   },
   [BusinessVertical.BARBERSHOP]: {
     hasStaff: true,
     allowsNoDeposit: true,
     defaultDepositPercentage: 0,
     kinds: ['haircut', 'beard', 'haircut_beard', 'eyebrows', 'kids_haircut'],
-    serviceNotFound: 'Servicio no encontrado',
   },
 };
 

@@ -4,7 +4,7 @@ import { apiFetch } from '@/lib/server/api';
 import { requireRole } from '@/lib/server/session';
 import type { City } from '@/lib/types/api';
 
-export const metadata: Metadata = { title: 'Publica tus canchas | Cupo' };
+export const metadata: Metadata = { title: 'Publica tu negocio | Cupo' };
 
 export default async function NewBusinessPage() {
   const { userId } = await requireRole('business_owner', '/panel');

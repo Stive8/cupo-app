@@ -2,9 +2,8 @@
 
 import { useState, type FormEvent } from 'react';
 import { bookTurn, cancelBooking, closeTurns, openTurns } from '@/app/panel/actions';
-import { Action, ErrorText, Option, TextField } from '@/components/kit';
+import { Action, ErrorText, Option } from '@/components/kit';
 import { Sheet } from '@/components/sheet';
-import { useSendsWhatsApp } from '@/components/whatsapp-provider';
 import { courtKind } from '@/lib/courts';
 import {
   addDays,
@@ -12,19 +11,15 @@ import {
   formatCents,
   formatDay,
   formatDuration,
-  formatPhone,
   formatTimeRange,
-  isPhone,
   minutesBetween,
-  plainText,
   plural,
   startOfDay,
 } from '@/lib/format';
 import { lengthsFrom } from '@/lib/turns';
 import type { BoardTurn, CustomerSummary, DayBoard, Service } from '@/lib/types/api';
+import { CustomerFields, customerProblem } from './customer-fields';
 import { notify, useSubmit } from './use-submit';
-
-const MAX_SUGGESTIONS = 3;
 
 interface TurnSheetProps {
   businessId: string;
@@ -42,10 +37,8 @@ export function BookSheet({
   onClose,
 }: TurnSheetProps & { turns: BoardTurn[]; customers: CustomerSummary[] }) {
   const { pending, error, setError, submit } = useSubmit();
-  const sendsWhatsApp = useSendsWhatsApp();
   const [count, setCount] = useState(1);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [customer, setCustomer] = useState({ name: '', phone: '' });
 
   const options = lengthsFrom(
     turn,
@@ -54,28 +47,18 @@ export function BookSheet({
   // Si mientras tanto se ocupó el turno siguiente, vuelve a lo que cabe.
   const chosen = options[Math.min(count, options.length) - 1];
 
-  const query = plainText(name);
-  const suggestions =
-    query.length < 2
-      ? []
-      : customers
-          .filter((c) => plainText(c.fullName).includes(query) && c.fullName !== name)
-          .slice(0, MAX_SUGGESTIONS);
-
   function book(event: FormEvent) {
     event.preventDefault();
-    if (!name.trim()) return setError('Escribe un nombre para saber de quién es el turno.');
-    if (phone && !isPhone(phone)) {
-      return setError('El celular debe tener 10 números y empezar por 3.');
-    }
+    const problem = customerProblem(customer);
+    if (problem) return setError(problem);
     submit(
       () =>
         bookTurn(businessId, {
           serviceId: service.id,
           startTime: turn.startTime,
           turns: chosen.turns,
-          customerName: name,
-          customerPhone: phone || undefined,
+          customerName: customer.name,
+          customerPhone: customer.phone || undefined,
         }),
       (booking) => {
         onClose();
@@ -124,48 +107,13 @@ export function BookSheet({
             </div>
           </div>
         )}
-        <TextField
-          label="¿A nombre de quién?"
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value);
+        <CustomerFields
+          value={customer}
+          customers={customers}
+          onChange={(value) => {
+            setCustomer(value);
             setError('');
           }}
-          placeholder="Ej.: Andrés Gómez"
-          autoComplete="off"
-          maxLength={120}
-        />
-        {suggestions.length > 0 && (
-          <div className="-mt-2.5 overflow-hidden rounded-[10px] border border-[#C9D2CB]">
-            {suggestions.map((customer) => (
-              <button
-                key={customer.key}
-                type="button"
-                onClick={() => {
-                  setName(customer.fullName);
-                  setPhone(formatPhone(customer.phone ?? ''));
-                  setError('');
-                }}
-                className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 border-b px-4 py-2 text-left outline-none last:border-b-0 hover:bg-muted focus-visible:bg-accent"
-              >
-                <strong>{customer.fullName}</strong>
-                <span className="text-muted-foreground">{formatPhone(customer.phone ?? '')}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        <TextField
-          label="Celular"
-          hint={sendsWhatsApp ? 'para recordarle por WhatsApp' : 'opcional'}
-          type="tel"
-          inputMode="tel"
-          autoComplete="off"
-          value={phone}
-          onChange={(event) => {
-            setPhone(formatPhone(event.target.value));
-            setError('');
-          }}
-          placeholder="Ej.: 300 123 4567"
         />
         <ErrorText>{error}</ErrorText>
         <Action type="submit" disabled={pending}>

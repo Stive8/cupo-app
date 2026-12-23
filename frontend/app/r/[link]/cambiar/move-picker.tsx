@@ -24,8 +24,8 @@ export function MovePicker({
   link: string;
   day: string;
   today: string;
-  /** Antes de este momento ya no se puede volver a cambiar ni recuperar el anticipo. */
-  safeFrom: string;
+  /** Antes de este momento ya no se puede volver a cambiar ni recuperar el anticipo; null si no hubo. */
+  safeFrom: string | null;
   options: MoveOption[];
   paidCents: number;
 }) {
@@ -67,7 +67,7 @@ export function MovePicker({
           }
         />
       </div>
-      {chosen && chosen.startTime <= safeFrom && (
+      {chosen && safeFrom && chosen.startTime <= safeFrom && (
         <Note>
           Falta menos de un día para esta hora: si la eliges, ya no podrás cambiarla ni recuperar el
           anticipo si cancelas.

@@ -8,17 +8,22 @@ export function HourGrid({
   selected,
   onSelect,
   onNextDay,
+  hidePrice,
+  empty = 'No quedan horas libres este día.',
 }: {
   hours: { startTime: string; totalCents: number }[];
   selected: string | null;
   onSelect: (startTime: string) => void;
   /** Para seguir de una vez cuando el día ya no tiene horas. */
   onNextDay?: () => void;
+  /** Cuando el precio no depende de la hora y ya se dijo. */
+  hidePrice?: boolean;
+  empty?: string;
 }) {
   if (hours.length === 0) {
     return (
       <div className="flex flex-col items-start gap-3">
-        <p className="text-muted-foreground">No quedan horas libres este día.</p>
+        <p className="text-muted-foreground">{empty}</p>
         {onNextDay && (
           <Action variant="secondary" onClick={onNextDay}>
             Ver el día siguiente
@@ -34,7 +39,9 @@ export function HourGrid({
       <section key={name}>
         <h3 className="mb-2">
           <strong>{name}</strong>{' '}
-          {samePrice && <span className="text-muted-foreground">{formatCents(totalCents)}</span>}
+          {samePrice && !hidePrice && (
+            <span className="text-muted-foreground">{formatCents(totalCents)}</span>
+          )}
         </h3>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(98px,1fr))] gap-2">
           {own.map((hour) => (
