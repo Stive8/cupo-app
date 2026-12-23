@@ -9,9 +9,9 @@ interface BookingLook {
   soft: string;
 }
 
-const UNPAID = 'bg-[#FFD3C2] text-notice-foreground';
+const UNPAID = 'bg-notice text-notice-foreground';
 const GRAY = 'bg-closed text-muted-foreground';
-const PAID = 'bg-[#D3E9DB] text-[#12402A]';
+const PAID = 'bg-on-primary-muted text-foreground';
 
 export function bookingLook(booking: BookingView): BookingLook {
   if (booking.awaitsAnswer) return { label: 'Por confirmar', strong: UNPAID, soft: UNPAID };

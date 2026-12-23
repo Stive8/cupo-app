@@ -27,8 +27,8 @@ export default async function PayPage({ params }: { params: Promise<{ link: stri
   const appUrl = process.env.APP_URL ?? 'http://localhost:3001';
 
   return (
-    <div className="flex flex-col gap-5 pt-3">
-      <h1 className="letrero-1">
+    <div className="mx-auto flex max-w-2xl flex-col gap-5 px-5 pt-7 pb-10">
+      <h1 className="titulo-1">
         Paga {formatCents(payment.amountCents)} para apartar
       </h1>
       <p>

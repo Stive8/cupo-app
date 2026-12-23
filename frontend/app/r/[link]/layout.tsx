@@ -10,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function PrivateLinkLayout({ children }: { children: ReactNode }) {
-  return <div className="mx-auto max-w-2xl px-5 pt-3 pb-10">{children}</div>;
+  return children;
 }

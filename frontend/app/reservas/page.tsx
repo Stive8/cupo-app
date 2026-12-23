@@ -23,7 +23,7 @@ export default async function MyBookingsPage() {
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-5 px-5 py-8">
-      <h1 className="letrero-1">Mis reservas</h1>
+      <h1 className="titulo-1">Mis reservas</h1>
       {next.length === 0 ? (
         <>
           <p className="text-muted-foreground">No tienes reservas próximas.</p>
@@ -52,9 +52,9 @@ function BookingCard({ booking }: { booking: OwnBooking }) {
   return (
     <Link
       href={`/r/${booking.link}`}
-      className="rounded-[14px] border border-line p-4 outline-none hover:border-foreground focus-visible:ring-3 focus-visible:ring-ring/40"
+      className="rounded-tarjeta border border-line p-4 outline-none hover:border-foreground focus-visible:ring-3 focus-visible:ring-ring/40"
     >
-      <strong className="block letrero-2">
+      <strong className="block titulo-2">
         {formatRelativeDay(dayKey(booking.startTime))}, {formatTimeRange(booking)}
       </strong>
       <span className="block">

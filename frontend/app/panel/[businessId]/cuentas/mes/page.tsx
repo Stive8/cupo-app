@@ -37,7 +37,7 @@ export default async function MonthPage({
         <GoLink href={`/panel/${businessId}/cuentas`} className={actionClass('link', '-ml-1')}>
           Volver a Cuentas
         </GoLink>
-        <h1 className="letrero-1">Mes completo</h1>
+        <h1 className="titulo-1">Mes completo</h1>
       </div>
       {business.premiumUntil ? (
         <MonthReport

@@ -6,7 +6,7 @@ import { LogoutButton } from './logout-button';
 import { OutsidePanel } from './outside-panel';
 
 const LINK =
-  'inline-flex min-h-11 items-center rounded-lg px-2 font-semibold max-[359px]:px-1.5 whitespace-nowrap outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/50';
+  'inline-flex min-h-11 items-center rounded-lg px-2 font-semibold max-[359px]:px-1.5 whitespace-nowrap outline-none hover:bg-white/15 focus-visible:ring-3 focus-visible:ring-white/60';
 
 /** Quien administra Cupo solo ve su agenda si también tiene un negocio. */
 async function hasAgenda(session: Session): Promise<boolean> {
@@ -22,7 +22,7 @@ export async function SessionNav() {
   return (
     <OutsidePanel>
     <header
-        className="bg-cupo"
+        className="bg-primary text-white"
         style={{ viewTransitionName: 'encabezado' }}
       >
       <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-2.5 sm:px-7">

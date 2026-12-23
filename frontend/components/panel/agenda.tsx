@@ -129,7 +129,7 @@ export function Agenda({
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="letrero-1">
+          <h1 className="titulo-1">
             {isBoard ? formatRelativeDay(day, today) : 'Próximas reservas'}
           </h1>
           {isBoard && (
@@ -137,7 +137,9 @@ export function Agenda({
               {isStaffed
                 ? plural(bookings.length, 'cita', 'citas')
                 : `${plural(bookings.length, 'reserva', 'reservas')} y ${plural(free, 'turno libre', 'turnos libres')}`}
-              {balance > 0 && `. Por cobrar: ${formatCents(balance)}`}
+              {balance > 0 && (
+                <span className="xl:hidden">. Por cobrar: {formatCents(balance)}</span>
+              )}
             </p>
           )}
         </div>
@@ -171,50 +173,66 @@ export function Agenda({
         </div>
       </div>
 
-      {(day === today || !isBoard) && (
-        <Tasks
-          tasks={tasks}
-          onAnswer={(booking) => setSheet({ type: 'booking', booking })}
-          onCollect={(booking) => setSheet({ type: 'booking', booking, mode: 'collect' })}
-        />
-      )}
-
-      {isBoard ? (
-        <>
-          <WeekStrip day={day} today={today} onChange={(next) => open(next)} />
-          <div className={cn('transition-opacity', loading && 'opacity-50')} aria-busy={loading}>
-            {isStaffed ? (
-              <StaffAgenda
-                key={board.day}
-                board={board}
-                bookings={bookings}
-                today={today}
-                now={now}
-                onBooking={(booking) => setSheet({ type: 'booking', booking })}
-                onMember={(member) => setSheet({ type: 'closeStaff', member })}
-                onRange={(member, range, tapped) =>
-                  setSheet(
-                    range.status === 'free'
-                      ? { type: 'free', member, range, tapped }
-                      : { type: 'closed', member, range },
-                  )
-                }
-              />
-            ) : (
-              <Board
-                key={board.day}
-                board={board}
-                bookings={bookings}
-                today={today}
-                now={now}
-                onOpen={setSheet}
-              />
-            )}
-          </div>
-        </>
-      ) : (
-        <Upcoming bookings={bookings} today={today} onOpen={setSheet} />
-      )}
+      <div className="flex flex-col gap-5 xl:flex-row-reverse xl:items-start xl:gap-7">
+        {/* A un lado cuando cabe; si no, antes de la agenda. */}
+        <aside className="flex flex-col gap-6 empty:hidden xl:w-64 xl:shrink-0">
+          {(day === today || !isBoard) && (
+            <Tasks
+              tasks={tasks}
+              onAnswer={(booking) => setSheet({ type: 'booking', booking })}
+              onCollect={(booking) => setSheet({ type: 'booking', booking, mode: 'collect' })}
+            />
+          )}
+          {isBoard && balance > 0 && (
+            <section className="hidden xl:block">
+              <h2 className="titulo-3">Por cobrar este día</h2>
+              <p className="titulo mt-1 text-[36px] leading-tight">{formatCents(balance)}</p>
+              <p className="mt-1 text-muted-foreground">Toca una reserva para anotar el pago.</p>
+            </section>
+          )}
+        </aside>
+        <div className="flex min-w-0 flex-1 flex-col gap-5">
+          {isBoard ? (
+            <>
+              <WeekStrip day={day} today={today} onChange={(next) => open(next)} />
+              <div
+                className={cn('transition-opacity', loading && 'opacity-50')}
+                aria-busy={loading}
+              >
+                {isStaffed ? (
+                  <StaffAgenda
+                    key={board.day}
+                    board={board}
+                    bookings={bookings}
+                    today={today}
+                    now={now}
+                    onBooking={(booking) => setSheet({ type: 'booking', booking })}
+                    onMember={(member) => setSheet({ type: 'closeStaff', member })}
+                    onRange={(member, range, tapped) =>
+                      setSheet(
+                        range.status === 'free'
+                          ? { type: 'free', member, range, tapped }
+                          : { type: 'closed', member, range },
+                      )
+                    }
+                  />
+                ) : (
+                  <Board
+                    key={board.day}
+                    board={board}
+                    bookings={bookings}
+                    today={today}
+                    now={now}
+                    onOpen={setSheet}
+                  />
+                )}
+              </div>
+            </>
+          ) : (
+            <Upcoming bookings={bookings} today={today} onOpen={setSheet} />
+          )}
+        </div>
+      </div>
 
       {sheet?.type === 'turn' && sheet.turn.status === 'free' && (
         <BookSheet
@@ -315,10 +333,10 @@ function Tasks({
   const { pending, error, submit } = useSubmit();
   if (tasks.confirm.length + tasks.collect.length + tasks.refund.length === 0) return null;
 
-  const row = 'flex items-center justify-between gap-3 py-2';
+  const row = 'flex items-center justify-between gap-3 py-2 xl:flex-col xl:items-stretch xl:py-3';
   return (
-    <section className="rounded-[14px] bg-notice px-4.5 py-3.5 text-notice-foreground">
-      <h2 className="letrero-3">Te falta</h2>
+    <section className="rounded-tarjeta bg-notice px-4.5 py-3.5 text-notice-foreground">
+      <h2 className="titulo-3">Te falta</h2>
       {tasks.confirm.map((booking) => (
         <div key={booking.id} className={row}>
           <p className="min-w-0">
@@ -354,9 +372,7 @@ function Tasks({
       {tasks.refund.map((booking) => (
         <div key={booking.id} className={row}>
           <p className="min-w-0">
-            <strong className="text-foreground">
-              Devolver {formatCents(booking.refundCents)}
-            </strong>
+            <strong className="text-foreground">Devolver {formatCents(booking.refundCents)}</strong>
             <br />
             <span className="text-[15px]">
               A {booking.customer?.fullName}
@@ -484,17 +500,12 @@ function TurnCell({
       className={cn(
         CELL,
         turn.status === 'free'
-          ? 'border-cupo-edge bg-cupo-soft text-muted-foreground transition-colors hover:border-foreground hover:bg-[#FFEDB3]'
-          : 'bg-closed text-muted-foreground',
+          ? 'bg-cupo-soft text-foreground transition-colors hover:bg-cupo-soft-hover'
+          : 'rayado text-foreground',
       )}
     >
       {style.height > ONE_LINE_PX && (
-        <span
-          className={cn(
-            'flex items-center justify-between font-bold',
-            turn.status === 'free' && 'text-primary',
-          )}
-        >
+        <span className="flex items-center justify-between font-semibold">
           {label}
           {turn.status === 'free' && <PlusIcon className="size-4 shrink-0" aria-hidden="true" />}
         </span>
@@ -525,9 +536,7 @@ function Upcoming({
   }
   return [...groupBy(bookings, (booking) => booking.day)].map(([day, list]) => (
     <section key={day}>
-      <h2 className="border-b border-foreground pb-2 letrero-2">
-        {formatRelativeDay(day, today)}
-      </h2>
+      <h2 className="border-b border-foreground pb-2 titulo-2">{formatRelativeDay(day, today)}</h2>
       {list.map((booking) => {
         const look = bookingLook(booking);
         return (

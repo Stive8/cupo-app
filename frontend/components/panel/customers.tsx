@@ -49,7 +49,7 @@ export function Customers({
   return (
     <>
       <div>
-        <h1 className="letrero-1">
+        <h1 className="titulo-1">
           Clientes
         </h1>
         <p className="text-muted-foreground">Se guardan solos con cada reserva.</p>

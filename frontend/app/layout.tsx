@@ -1,19 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Asap, Londrina_Solid } from "next/font/google";
+import { Lexend, Source_Sans_3 } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { SessionNav } from "@/components/nav/session-nav";
 import { SiteFooter } from "@/components/nav/site-footer";
 import { IS_TRIAL } from "@/lib/server/site";
 import "./globals.css";
 
-const asap = Asap({ variable: "--font-sans", subsets: ["latin"] });
+const sourceSans = Source_Sans_3({ variable: "--font-sans", subsets: ["latin"] });
 
-/** Sale de los letreros pintados a mano de las calles. Un solo grosor: ver `letrero` en globals.css. */
-const londrinaSolid = Londrina_Solid({
-  variable: "--font-heading",
-  weight: "400",
-  subsets: ["latin"],
-});
+/** Títulos y horas: ver `titulo` en globals.css. */
+const lexend = Lexend({ variable: "--font-heading", weight: "600", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Cupo",
@@ -23,7 +19,7 @@ export const metadata: Metadata = {
   robots: IS_TRIAL ? { index: false, follow: false } : undefined,
 };
 
-export const viewport: Viewport = { themeColor: "#FFC629" };
+export const viewport: Viewport = { themeColor: "#1B35C7" };
 
 export default function RootLayout({
   children,
@@ -33,7 +29,7 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${asap.variable} ${londrinaSolid.variable} h-full antialiased`}
+      className={`${sourceSans.variable} ${lexend.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <SessionNav />

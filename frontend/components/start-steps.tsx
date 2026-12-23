@@ -17,9 +17,9 @@ export function StartSteps({ level: Title }: { level: 'h2' | 'h3' }) {
     <ol>
       {STEPS.map(([title, text], i) => (
         <li key={title} className="flex gap-5 border-b py-5.5 last:border-b-0">
-          <span className="w-6 shrink-0 letrero-2">{i + 1}</span>
+          <span className="w-6 shrink-0 titulo-2">{i + 1}</span>
           <div>
-            <Title className="letrero-2">{title}</Title>
+            <Title className="titulo-2">{title}</Title>
             <p className="text-muted-foreground">{text}</p>
           </div>
         </li>

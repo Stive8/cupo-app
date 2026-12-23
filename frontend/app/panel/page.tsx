@@ -12,7 +12,7 @@ export default async function PanelHomePage() {
 
   return (
     <div className="mx-auto flex max-w-lg flex-col items-start gap-4 px-6 py-16">
-      <h1 className="letrero-1">Ya no tienes acceso a un negocio</h1>
+      <h1 className="titulo-1">Ya no tienes acceso a un negocio</h1>
       <p className="text-muted-foreground">
         El dueño quitó tu acceso. Si fue un error, pídele una invitación nueva.
       </p>

@@ -9,12 +9,12 @@ import type { OwnBooking } from '@/lib/types/api';
 export function LastBooking({ booking }: { booking: OwnBooking }) {
   const isNext = isUpcoming(booking);
   return (
-    <section className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[14px] bg-muted p-4.5 sm:px-6">
+    <section className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-tarjeta bg-muted p-4.5 sm:px-6">
       <div className="min-w-0">
         <h2 className="font-semibold">
           {isNext ? 'Tu próxima reserva' : 'Tu última reserva fue en'}
         </h2>
-        <p className="letrero-2">
+        <p className="titulo-2">
           {isNext
             ? `${formatRelativeDay(dayKey(booking.startTime))}, ${formatTimeRange(booking)}`
             : booking.businessName}

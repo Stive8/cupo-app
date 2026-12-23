@@ -59,7 +59,7 @@ export default async function PremiumPage({
   return (
     <>
       <div className="max-w-[680px]">
-        <h1 className="letrero-1">Cupo Premium</h1>
+        <h1 className="titulo-1">Cupo Premium</h1>
         {plan.until ? (
           <p className="mt-2 text-[17px]">
             {PREMIUM_KINDS[plan.kind!].status} hasta el <strong>{formatDate(plan.until)}</strong>.
@@ -78,7 +78,7 @@ export default async function PremiumPage({
       <div className="grid gap-x-10 gap-y-7 md:grid-cols-3">
         {benefits.map(({ title, text, use, href, go }) => (
           <section key={title} className="border-t-4 border-primary pt-4">
-            <h2 className="letrero-2">{title}</h2>
+            <h2 className="titulo-2">{title}</h2>
             <p className="mt-2">{text}</p>
             {plan.until && (
               <>

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { ApiError, apiFetch } from '@/lib/server/api';
-import { Mark } from '@/components/nav/logo';
+import { LogoImage } from '@/components/nav/logo';
 import { AcceptForm } from './accept-form';
 
 export const metadata: Metadata = {
@@ -23,14 +23,11 @@ export default async function InvitationPage({ params }: { params: Promise<{ tok
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col gap-6 px-6 py-8">
-      <p className="letrero flex items-center gap-2 text-[32px] leading-none text-primary [--hueco:var(--cupo)]">
-        <Mark className="size-7" />
-        Cupo
-      </p>
+      <LogoImage className="h-7 w-auto self-start text-primary" />
       {invitation ? (
         <>
           <div>
-            <h1 className="letrero-1">
+            <h1 className="titulo-1">
               Hola, {invitation.name}. Maneja la agenda de {invitation.businessName}
             </h1>
             <p className="mt-2 text-muted-foreground">
@@ -41,7 +38,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ tok
         </>
       ) : (
         <div>
-          <h1 className="letrero-1">
+          <h1 className="titulo-1">
             Este enlace no sirve
           </h1>
           <p className="mt-2 text-muted-foreground">{problem}.</p>

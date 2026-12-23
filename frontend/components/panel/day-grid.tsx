@@ -14,7 +14,7 @@ export const ONE_LINE_PX = 20;
 export const TWO_LINES_PX = 38;
 
 export const CELL =
-  'absolute inset-x-0 flex cursor-pointer flex-col overflow-hidden rounded-lg border border-transparent px-1.5 py-1 text-left text-sm leading-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
+  'absolute inset-x-0 flex cursor-pointer flex-col overflow-hidden rounded-hora px-2 py-1 lg:px-3 lg:py-1.5 text-left text-sm leading-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
 
 export interface CellStyle extends CSSProperties {
   top: number;
@@ -129,10 +129,12 @@ export function DayGrid({
 
 function ColumnHeader({ name, note, onOpen }: Pick<DayColumn, 'name' | 'note' | 'onOpen'>) {
   const box =
-    'mb-2 flex h-15 w-full flex-col justify-center gap-0.5 rounded-[10px] bg-muted px-2 text-left';
+    'mb-2 flex h-15 w-full flex-col justify-center gap-0.5 border-b-2 border-foreground px-2 text-left lg:px-3';
   const content = (
     <>
-      <span className="block truncate leading-tight font-bold">{name}</span>
+      <span className="block truncate titulo text-[17px] leading-tight tracking-[-0.01em]">
+        {name}
+      </span>
       <span className="flex items-center justify-between gap-1 text-[13px] leading-tight text-muted-foreground">
         <span className="truncate">{note}</span>
         {onOpen && <ChevronDownIcon className="size-4 shrink-0" aria-hidden="true" />}
@@ -147,7 +149,7 @@ function ColumnHeader({ name, note, onOpen }: Pick<DayColumn, 'name' | 'note' | 
       onClick={onOpen}
       className={cn(
         box,
-        'cursor-pointer outline-none hover:bg-closed focus-visible:ring-3 focus-visible:ring-ring/50',
+        'cursor-pointer outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
       )}
     >
       {content}
@@ -183,7 +185,7 @@ export function BookingCell({
         .join(', ')}
       className={cn(CELL, look.strong, style.height <= TWO_LINES_PX && 'py-0.5')}
     >
-      <span className="block w-full truncate font-bold">{fullName}</span>
+      <span className="block w-full truncate font-semibold">{fullName}</span>
       {style.height > ONE_LINE_PX + 12 && (
         <span className="block w-full truncate text-[13px]">{detail ?? look.label}</span>
       )}

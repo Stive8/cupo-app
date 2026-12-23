@@ -48,7 +48,7 @@ export function RegisterForm() {
 
   return (
     <div className="w-full max-w-md">
-      <h1 className="letrero-1">Trae tu negocio a Cupo</h1>
+      <h1 className="titulo-1">Trae tu negocio a Cupo</h1>
       <p className="mt-2 mb-6 text-muted-foreground">
         Crea tu cuenta gratis. Por ahora puedes abrir {OPEN_NOW}.
       </p>

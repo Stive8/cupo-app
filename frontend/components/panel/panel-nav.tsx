@@ -12,7 +12,7 @@ const SECTIONS = [
   { path: '/negocio', label: 'Mi negocio', Icon: StoreIcon },
 ];
 
-/** Las secciones: arriba en el computador y abajo, al alcance del pulgar, en el celular. */
+/** Las secciones: a un lado en el computador, arriba en la tableta y abajo, al alcance del pulgar, en el celular. */
 export function PanelNav({
   businessId,
   isOwner,
@@ -32,7 +32,7 @@ export function PanelNav({
       className={cn(
         bottom
           ? 'sticky bottom-0 z-20 flex border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden'
-          : 'hidden self-stretch md:flex',
+          : 'hidden self-stretch md:flex lg:flex-col lg:gap-1',
       )}
     >
       {sections.map(({ path, label, Icon }) => {
@@ -47,16 +47,19 @@ export function PanelNav({
               'group flex items-center justify-center font-semibold outline-none',
               bottom
                 ? 'min-h-16 flex-1 flex-col gap-0.5 text-sm text-muted-foreground aria-[current=page]:text-foreground'
-                : 'gap-2 px-3 whitespace-nowrap text-white/80 hover:text-white focus-visible:underline aria-[current=page]:text-cupo',
+                : 'gap-2.5 px-3 whitespace-nowrap text-on-primary-muted hover:text-white focus-visible:ring-3 focus-visible:ring-white/60 aria-[current=page]:bg-primary aria-[current=page]:text-white lg:min-h-12 lg:justify-start lg:rounded-xl lg:hover:bg-white/10 lg:aria-[current=page]:hover:bg-primary',
             )}
           >
             <span
               className={cn(
                 bottom &&
-                  'grid h-8 w-14 place-items-center rounded-md transition-colors duration-200 group-focus-visible:ring-3 group-focus-visible:ring-ring/50 group-aria-[current=page]:bg-cupo',
+                  'grid h-8 w-14 place-items-center rounded-hora transition-colors duration-200 group-focus-visible:ring-3 group-focus-visible:ring-ring/50 group-aria-[current=page]:bg-primary group-aria-[current=page]:text-cupo',
               )}
             >
-              <Icon className={bottom ? 'size-5.5' : 'size-5'} aria-hidden="true" />
+              <Icon
+                className={bottom ? 'size-5.5' : 'size-5 group-aria-[current=page]:text-cupo'}
+                aria-hidden="true"
+              />
             </span>
             {label}
           </GoLink>

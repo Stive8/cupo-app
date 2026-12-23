@@ -159,13 +159,15 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   if (held) {
     return (
       <div className="mx-auto flex max-w-2xl flex-col items-start gap-4 px-5 py-10">
-        <h1 className="letrero-1">Ya apartaste esta hora</h1>
+        <h1 className="titulo-1">Ya apartaste esta hora</h1>
         <p>
           {formatRelativeDay(dayKey(held.startTime))}, {formatTimeRange(held)}
         </p>
         {!held.isDirect ? (
           <>
-            <p>Te la guardamos hasta las {formatTime(held.expiresAt!)} mientras pagas el anticipo.</p>
+            <p>
+              Te la guardamos hasta las {formatTime(held.expiresAt!)} mientras pagas el anticipo.
+            </p>
             <Link href={`/r/${held.link}/pagar`} className={actionClass('primary')}>
               Pagar {formatCents(held.depositCents)}
             </Link>
@@ -188,7 +190,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   if (!hour) {
     return (
       <div className="mx-auto flex max-w-2xl flex-col items-start gap-4 px-5 py-10">
-        <h1 className="letrero-1">Esta hora ya no está libre</h1>
+        <h1 className="titulo-1">Esta hora ya no está libre</h1>
         <p className="text-muted-foreground">Otra persona la reservó o ya pasó.</p>
         <Link href={back} className={actionClass('primary')}>
           Ver otras horas
@@ -208,52 +210,51 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
         : 'Falta menos de un día: si cancelas, el negocio se queda con el anticipo.';
 
   return (
-    <Step>
-      <div className="mx-auto max-w-2xl px-5 pt-3 pb-10">
-        <StepHeader
-          back={back}
-          steps={[
-            ...(only
-              ? []
-              : [{ name: 'Qué', chosen: selection.name, href: `/negocios/${negocio}` }]),
-            { name: 'Cuándo', chosen: formatTime(hour.startTime), href: back },
-            { name: 'Datos' },
-          ]}
-        />
-        <BookingForm
-          businessId={negocio}
-          choice={{
-            serviceIds: selection.serviceIds,
-            staffMemberId: selection.staffMemberId,
-            startTime: hour.startTime,
-            turns,
-          }}
-          depositCents={depositCents}
-          totalCents={hour.totalCents}
-          policy={policy}
-          known={known}
-          sendsWhatsApp={whatsapp}
-          isDirect={business.hasDirectPayment}
-          isTrial={IS_TRIAL}
-        >
-          <h1 className="letrero-1">Revisa y reserva</h1>
-          <div className="my-6 flex items-start justify-between gap-3 rounded-[14px] bg-cupo p-4">
-            <div>
-              <p className="letrero-2">
-                {formatRelativeDay(dayKey(hour.startTime))}, {formatTimeRange(hour)}
-              </p>
-              {lateNight && <p className="font-semibold">{lateNight}</p>}
-              <p>{what}</p>
-              <p>
-                {business.name}, {business.address}
-              </p>
+    <>
+      <StepHeader
+        back={back}
+        title={business.name}
+        detail={`${business.address}, ${business.city}`}
+        steps={[
+          ...(only ? [] : [{ name: 'Qué', chosen: selection.name, href: `/negocios/${negocio}` }]),
+          { name: 'Cuándo', chosen: formatTime(hour.startTime), href: back },
+          { name: 'Datos' },
+        ]}
+      />
+      <Step>
+        <div className="mx-auto max-w-2xl px-5 pt-6 pb-10">
+          <BookingForm
+            businessId={negocio}
+            choice={{
+              serviceIds: selection.serviceIds,
+              staffMemberId: selection.staffMemberId,
+              startTime: hour.startTime,
+              turns,
+            }}
+            depositCents={depositCents}
+            totalCents={hour.totalCents}
+            policy={policy}
+            known={known}
+            sendsWhatsApp={whatsapp}
+            isDirect={business.hasDirectPayment}
+            isTrial={IS_TRIAL}
+          >
+            <h1 className="titulo-1">Revisa y reserva</h1>
+            <div className="my-6 flex items-start justify-between gap-3 rounded-tarjeta bg-muted p-4.5">
+              <div>
+                <p className="titulo-2">
+                  {formatRelativeDay(dayKey(hour.startTime))}, {formatTimeRange(hour)}
+                </p>
+                {lateNight && <p className="font-semibold">{lateNight}</p>}
+                <p>{what}</p>
+              </div>
+              <Link href={back} className={actionClass('link', '-mt-2')}>
+                Cambiar
+              </Link>
             </div>
-            <Link href={back} className={actionClass('link', '-mt-2')}>
-              Cambiar
-            </Link>
-          </div>
-        </BookingForm>
-      </div>
-    </Step>
+          </BookingForm>
+        </div>
+      </Step>
+    </>
   );
 }

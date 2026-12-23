@@ -9,22 +9,31 @@ import { HourGrid } from '@/components/booking/hour-grid';
 import { actionClass } from '@/components/kit';
 import { StaffAvatar } from '@/components/staff-avatar';
 import { WeekStrip } from '@/components/week-strip';
-import { addDays, formatCents, formatRelativeDay, formatTimeRange } from '@/lib/format';
-import { appointmentsOf, MAX_ADVANCE_DAYS, type FreeByStaff } from '@/lib/turns';
+import { addDays, formatCents, formatRelativeDay, formatShortRange } from '@/lib/format';
+import { startsOf, type Schedule } from '@/lib/schedule';
+import {
+  APPOINTMENT_STEP_MINUTES,
+  appointmentsOf,
+  MAX_ADVANCE_DAYS,
+  type FreeByStaff,
+} from '@/lib/turns';
 import { cn } from '@/lib/utils';
 
 /** Con quién, qué día y a qué hora. */
 export function AppointmentPicker({
-  businessId,
+  business,
   serviceId,
+  minutes,
   staff,
   day: loadedDay,
   today,
   free,
   initial,
 }: {
-  businessId: string;
+  business: Schedule & { id: string };
   serviceId: string;
+  /** Cuánto dura el servicio. */
+  minutes: number;
   /** Quienes hacen el servicio; `position` es su puesto entre todos, para el color. */
   staff: { id: string; name: string; position: number }[];
   day: string;
@@ -54,7 +63,7 @@ export function AppointmentPicker({
     startLoading(() => {
       selectDay(next);
       setChoice((choice) => ({ ...choice, startTime: null }));
-      router.push(linkWith(`/negocios/${businessId}`, { dia: next }), { scroll: false });
+      router.push(linkWith(`/negocios/${business.id}`, { dia: next }), { scroll: false });
     });
   }
 
@@ -88,10 +97,14 @@ export function AppointmentPicker({
         className={cn('flex flex-col gap-5 transition-opacity', loading && 'opacity-50')}
         aria-busy={loading}
       >
-        <h2 className="letrero-2">{formatRelativeDay(day, today)}</h2>
+        <h2 className="titulo-2">{formatRelativeDay(day, today)}</h2>
         <HourGrid
           day={loadedDay}
           hours={hours}
+          allStarts={startsOf(business, loadedDay, {
+            every: APPOINTMENT_STEP_MINUTES,
+            lasts: minutes,
+          })}
           selected={startTime}
           hidePrice
           empty={
@@ -106,12 +119,12 @@ export function AppointmentPicker({
 
       {chosen && !loading && (
         <BottomBar
-          title={formatTimeRange(chosen)}
+          title={formatShortRange(chosen)}
           detail={`${formatCents(chosen.totalCents)}. Con ${person?.name ?? 'quien esté libre'}`}
         >
           <GoLink
             way="seguir"
-            href={linkWith('/reservar', { negocio: businessId, inicio: chosen.startTime })}
+            href={linkWith('/reservar', { negocio: business.id, inicio: chosen.startTime })}
             className={actionClass('primary')}
           >
             Continuar
@@ -138,7 +151,7 @@ function Person({
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className="flex w-23.5 shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-[14px] border border-transparent px-1 py-2.5 text-center text-[15px] leading-tight font-semibold outline-none hover:border-line focus-visible:ring-3 focus-visible:ring-ring/40 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:shadow-[inset_0_0_0_1px_var(--primary)]"
+      className="flex w-23.5 shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-tarjeta border border-transparent px-1 py-2.5 text-center text-[15px] leading-tight font-semibold outline-none hover:border-line focus-visible:ring-3 focus-visible:ring-ring/40 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:shadow-[inset_0_0_0_1px_var(--primary)]"
     >
       {children}
       <span className="line-clamp-2 w-full break-words">{name}</span>

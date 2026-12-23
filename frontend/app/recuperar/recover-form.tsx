@@ -54,7 +54,7 @@ export function RecoverForm() {
   if (!sent) {
     return (
       <form onSubmit={send} className="flex w-full max-w-md flex-col gap-4.5">
-        <h1 className="letrero-1">
+        <h1 className="titulo-1">
           ¿Olvidaste tu contraseña?
         </h1>
         <p>Escribe el correo con el que entras a Cupo y te damos un código para cambiarla.</p>
@@ -79,7 +79,7 @@ export function RecoverForm() {
 
   return (
     <form onSubmit={change} className="flex w-full max-w-md flex-col gap-4.5">
-      <h1 className="letrero-1">
+      <h1 className="titulo-1">
         Crea tu contraseña nueva
       </h1>
       {sent.testCode ? (

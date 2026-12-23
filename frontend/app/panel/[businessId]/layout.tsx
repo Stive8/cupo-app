@@ -22,14 +22,15 @@ export default async function BusinessPanelLayout({
   const businesses = await listManagedBusinesses(token);
 
   return (
-    <div className="flex min-h-dvh flex-col [--raya:var(--cupo)]">
-      <header className="bg-primary text-white">
-        <div className="mx-auto flex min-h-16 w-full max-w-[1120px] items-stretch gap-6 px-5">
-          <div className="flex items-center text-cupo [--hueco:#fff]">
+    <div className="flex min-h-dvh flex-col [--raya:var(--cupo)] lg:flex-row">
+      {/* Arriba en el celular; a un lado en el computador, para dejarle todo el ancho a la agenda. */}
+      <header className="bg-foreground text-white lg:sticky lg:top-0 lg:h-dvh lg:w-59 lg:shrink-0">
+        <div className="flex min-h-16 items-stretch gap-6 px-5 lg:h-full lg:flex-col lg:gap-5 lg:px-3.5 lg:py-5">
+          <div className="flex items-center lg:px-2">
             <Logo href={`/panel/${business.id}`} />
           </div>
           <PanelNav businessId={business.id} isOwner={business.isOwner} />
-          <div className="ml-auto flex min-w-0 items-center">
+          <div className="ml-auto flex min-w-0 items-center lg:mt-auto lg:ml-0">
             <AccountMenu
               current={{
                 id: business.id,
@@ -42,7 +43,7 @@ export default async function BusinessPanelLayout({
           </div>
         </div>
       </header>
-      <div className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-5 px-5 pt-6 pb-10">
+      <div className="mx-auto flex w-full max-w-[1180px] min-w-0 flex-1 flex-col gap-5 px-5 pt-6 pb-10 lg:px-8 lg:pt-8">
         {business.status !== 'active' && <PublishNotice business={business} />}
         {business.isOwner && business.premiumUntil && (
           <PremiumNotice

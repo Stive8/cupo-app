@@ -91,7 +91,7 @@ function ShareSheet({
         alt={text}
         width={1080}
         height={1350}
-        className="mx-auto h-auto max-h-[38dvh] w-auto rounded-[14px] border"
+        className="mx-auto h-auto max-h-[38dvh] w-auto rounded-tarjeta border"
       />
       <ErrorText>{error}</ErrorText>
       <div className="grid grid-cols-2 gap-2.5">

@@ -18,7 +18,8 @@ export function CitySelect({
   return (
     <SelectField
       label="¿En qué ciudad?"
-      className="border-2 border-primary font-semibold"
+      hideLabel
+      className="rounded-hora border-0 text-lg font-semibold"
       value={selected ?? ''}
       onChange={({ target }) => {
         const query = new URLSearchParams({

@@ -21,12 +21,14 @@ import {
   formatPhone,
   formatRelativeDay,
   formatTime,
-  formatTimeRange,
+  formatShortRange,
+  minuteOf,
 } from '@/lib/format';
 import { getBookingByLink } from '@/lib/server/bookings';
 import { sendsWhatsApp } from '@/lib/server/channels';
 import { IS_TRIAL } from '@/lib/server/site';
 import type { OwnBooking } from '@/lib/types/api';
+import { cn } from '@/lib/utils';
 import { CancelBooking } from './cancel-booking';
 import { CorrectPhone } from './correct-phone';
 import { KeepFresh } from './keep-fresh';
@@ -45,98 +47,123 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
   const lateNight = lateNightNote(booking.day, booking.startTime);
 
   return (
-    <div className="flex flex-col gap-5 pt-3">
-      <section
-        className={`flex flex-col gap-1 rounded-[14px] px-5 py-6 ${
-          isReady
-            ? 'origin-top animate-[colgar_700ms_cubic-bezier(0.2,0.8,0.3,1)_both] bg-primary text-white'
-            : 'bg-muted'
-        }`}
-      >
-        <h1
-          className={isReady ? 'flex items-center gap-2 text-lg font-semibold' : 'mb-1 letrero-1'}
-        >
-          {isReady && <CheckIcon className="size-6 text-cupo" strokeWidth={3} aria-hidden="true" />}
-          {bookingTitle(booking)}
-        </h1>
-        <p
-          className={
-            isReady ? 'letrero my-2 text-[44px] leading-[0.95] text-cupo' : 'text-lg font-semibold'
-          }
-        >
-          {formatRelativeDay(dayKey(booking.startTime))}, {formatTimeRange(booking)}
-        </p>
-        {lateNight && <p className="font-semibold">{lateNight}</p>}
-        <p>{whatOf(booking)}</p>
-        <p>
-          {booking.businessName}, {placeOf(booking)}
-        </p>
-      </section>
-
-      {inReview && <InReview booking={booking} />}
-      {status === 'pending' && !inReview && <Unpaid booking={booking} />}
-      {isReady && <Ready booking={booking} />}
-      {status === 'completed' && booking.paidCents > 0 && (
-        <p>Pagaste {formatCents(booking.paidCents)}.</p>
-      )}
-      {status === 'cancelled' && (
-        <p>{cancelledNote(IS_TRIAL ? withoutRehearsal(booking) : booking)}</p>
-      )}
-      {IS_TRIAL && hasAppDeposit(booking) && (
-        <Note>
-          {status === 'cancelled'
-            ? 'El anticipo fue un ensayo: no se te cobró, así que no hay nada que devolverte.'
-            : 'El anticipo fue un ensayo: no se te cobró.'}
-        </Note>
-      )}
-      {status === 'cancelled' && booking.awaitsAnswer && booking.businessPhone && (
-        <a
-          href={receiptUrl(booking)!}
-          target="_blank"
-          rel="noreferrer"
-          className={actionClass('secondary')}
-        >
-          Enviar el comprobante por WhatsApp
-        </a>
-      )}
-      {(isReady ||
-        isDisputed ||
-        status === 'completed' ||
-        booking.refundCents > 0) && (
-        <Contact booking={booking} />
-      )}
-      {(status === 'completed' || status === 'cancelled') && (
-        <Link href={`/negocios/${booking.businessId}`} className={actionClass('primary')}>
-          Reservar otra vez
-        </Link>
-      )}
-
-      {(booking.canChange || booking.canCancel) && (
-        <div className="border-t pt-3">
-          {isReady && !booking.canChange && (
-            <p className="mb-1 text-[15px] text-muted-foreground">
-              Falta menos de un día: para cambiar la hora,{' '}
-              {booking.businessPhone ? 'escríbele al negocio' : 'habla con el negocio'}.
-            </p>
-          )}
-          <div className="flex flex-wrap gap-x-5">
-            {booking.canChange && (
-              <Link href={`/r/${link}/cambiar`} className={actionClass('link')}>
-                Cambiar la hora
-              </Link>
+    <>
+      <section className={isReady ? 'bg-primary text-white' : 'bg-muted'}>
+        <div className="mx-auto max-w-2xl px-5 pt-6 pb-8">
+          <h1
+            className={
+              isReady ? 'flex items-center gap-2 text-lg font-semibold text-cupo' : 'titulo-1'
+            }
+          >
+            {isReady && <CheckIcon className="size-5.5" strokeWidth={3} aria-hidden="true" />}
+            {bookingTitle(booking)}
+          </h1>
+          <p className={cn('mt-4 text-lg', isReady && 'text-on-primary-muted')}>
+            {formatRelativeDay(dayKey(booking.startTime))}
+          </p>
+          <p
+            className={cn(
+              'titulo',
+              isReady
+                ? 'text-[clamp(36px,11.5vw,56px)] leading-[1.08] tracking-[-0.045em]'
+                : 'text-[28px] leading-tight',
             )}
-            {booking.canCancel && (
-              <CancelBooking
-                link={link}
-                isPaid={booking.paidCents > 0}
-                mayHavePaid={inReview}
-                keptCents={booking.cancelKeptCents}
-                refundCents={booking.cancelRefundCents}
-              />
-            )}
-          </div>
+          >
+            {formatShortRange(booking)}
+          </p>
+          {lateNight && <p className="mt-1 font-semibold">{lateNight}</p>}
+          {isReady && <PlaceInDay booking={booking} />}
+          <p className="titulo mt-5 text-xl leading-tight tracking-[-0.02em]">
+            {booking.businessName}
+          </p>
+          <p className={cn('mt-1', isReady ? 'text-on-primary-muted' : 'text-muted-foreground')}>
+            {whatOf(booking)}. {placeOf(booking)}
+          </p>
         </div>
-      )}
+      </section>
+      <div className="mx-auto flex max-w-2xl flex-col gap-5 px-5 pt-6 pb-10">
+        {inReview && <InReview booking={booking} />}
+        {status === 'pending' && !inReview && <Unpaid booking={booking} />}
+        {isReady && <Ready booking={booking} />}
+        {status === 'completed' && booking.paidCents > 0 && (
+          <p>Pagaste {formatCents(booking.paidCents)}.</p>
+        )}
+        {status === 'cancelled' && (
+          <p>{cancelledNote(IS_TRIAL ? withoutRehearsal(booking) : booking)}</p>
+        )}
+        {IS_TRIAL && hasAppDeposit(booking) && (
+          <Note>
+            {status === 'cancelled'
+              ? 'El anticipo fue un ensayo: no se te cobró, así que no hay nada que devolverte.'
+              : 'El anticipo fue un ensayo: no se te cobró.'}
+          </Note>
+        )}
+        {status === 'cancelled' && booking.awaitsAnswer && booking.businessPhone && (
+          <a
+            href={receiptUrl(booking)!}
+            target="_blank"
+            rel="noreferrer"
+            className={actionClass('secondary')}
+          >
+            Enviar el comprobante por WhatsApp
+          </a>
+        )}
+        {(isReady || isDisputed || status === 'completed' || booking.refundCents > 0) && (
+          <Contact booking={booking} />
+        )}
+        {(status === 'completed' || status === 'cancelled') && (
+          <Link href={`/negocios/${booking.businessId}`} className={actionClass('primary')}>
+            Reservar otra vez
+          </Link>
+        )}
+
+        {(booking.canChange || booking.canCancel) && (
+          <div className="border-t pt-3">
+            {isReady && !booking.canChange && (
+              <p className="mb-1 text-[15px] text-muted-foreground">
+                Falta menos de un día: para cambiar la hora,{' '}
+                {booking.businessPhone ? 'escríbele al negocio' : 'habla con el negocio'}.
+              </p>
+            )}
+            <div className="flex flex-wrap gap-x-5">
+              {booking.canChange && (
+                <Link href={`/r/${link}/cambiar`} className={actionClass('link')}>
+                  Cambiar la hora
+                </Link>
+              )}
+              {booking.canCancel && (
+                <CancelBooking
+                  link={link}
+                  isPaid={booking.paidCents > 0}
+                  mayHavePaid={inReview}
+                  keptCents={booking.cancelKeptCents}
+                  refundCents={booking.cancelRefundCents}
+                />
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Dónde cae la reserva en el día: el bloque ámbar es el cupo que ya es suyo. */
+function PlaceInDay({ booking: { startTime, endTime } }: { booking: OwnBooking }) {
+  const day = dayKey(startTime);
+  const [start, end] = [minuteOf(startTime, day) / 60, minuteOf(endTime, day) / 60];
+  const from = Math.min(6, Math.floor(start));
+  const to = Math.max(24, Math.ceil(end));
+  const percent = (hours: number) => `${(hours / (to - from)) * 100}%`;
+  return (
+    <div aria-hidden="true" className="relative mt-5 flex h-9 gap-[3px]">
+      {Array.from({ length: to - from }, (_, i) => (
+        <span key={i} className="flex-1 rounded-[5px] bg-primary-hover" />
+      ))}
+      <span
+        className="absolute inset-y-0 origin-left animate-[llenar_500ms_cubic-bezier(0.2,0.8,0.3,1)_150ms_both] rounded-[5px] bg-cupo"
+        style={{ left: percent(start - from), width: percent(end - start) }}
+      />
     </div>
   );
 }

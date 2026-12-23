@@ -11,5 +11,9 @@ export function MarketplaceVisit({
   businessId: string;
   children: ReactNode;
 }) {
-  return <article onClickCapture={() => rememberVisit(businessId)}>{children}</article>;
+  return (
+    <article className="py-6 sm:py-0" onClickCapture={() => rememberVisit(businessId)}>
+      {children}
+    </article>
+  );
 }

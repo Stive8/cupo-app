@@ -12,7 +12,7 @@ import type { BusinessWithServices, NextFree } from '@/lib/types/api';
 import { hideBookingGuide } from './actions';
 
 const HOW_TO_BOOK = [
-  { title: 'Toca una hora amarilla', text: 'Es un cupo libre. Para ver más horas, abre el negocio.' },
+  { title: 'Toca una hora libre', text: 'Son las de color ámbar. Para ver más horas, abre el negocio.' },
   { title: 'Deja tu nombre y tu celular', text: 'No creas cuenta ni contraseña.' },
   {
     title: 'Guarda tu reserva',
@@ -51,13 +51,13 @@ export default async function HomePage({
       </Browse>
 
       {isCustomer && (
-        <section className="mt-16 bg-primary text-white">
+        <section className="mt-16 bg-foreground text-white">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 px-5 py-9 sm:px-7">
             <div className="max-w-2xl">
-              <h2 className="letrero-1">
+              <h2 className="titulo-1">
                 <span className="block">¿Tienes un negocio?</span> Que se sepa que hay cupo
               </h2>
-              <p className="mt-1.5 text-pretty text-white/85">
+              <p className="mt-1.5 text-pretty text-on-primary-muted">
                 Aunque hoy anotes en un cuaderno, por WhatsApp o atiendas a quien va llegando.
                 Empezar es gratis.
               </p>

@@ -42,7 +42,7 @@ export function LoginForm() {
 
   return (
     <div className="w-full max-w-md">
-      <h1 className="mb-6 letrero-1">Entra a tu negocio</h1>
+      <h1 className="mb-6 titulo-1">Entra a tu negocio</h1>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4.5">
         <TextField label="Correo" name="email" type="email" autoComplete="email" required />
         <TextField

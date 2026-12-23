@@ -52,7 +52,7 @@ export type PhotoDrafts = Record<string, { file: File; url: string }>;
 export function Question({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div>
-      <h1 className="letrero-1 text-pretty">
+      <h1 className="titulo-1 text-pretty">
         {title}
       </h1>
       {children && <p className="mt-2 text-muted-foreground">{children}</p>}
@@ -145,7 +145,7 @@ export function PlaceStep({ draft, change, cities }: StepProps & { cities: City[
           </div>
         )}
         {matches.length > 0 && (
-          <div className="overflow-hidden rounded-[10px] border border-line">
+          <div className="overflow-hidden rounded-boton border border-line">
             {matches.map((city) => (
               <button
                 key={city.code}
@@ -217,7 +217,7 @@ export function CourtsStep({ draft, change }: StepProps) {
           return (
             <div
               key={kind}
-              className={`flex items-center gap-3 rounded-[14px] border p-3 ${count ? 'border-primary' : 'border-line'}`}
+              className={`flex items-center gap-3 rounded-tarjeta border p-3 ${count ? 'border-primary' : 'border-line'}`}
             >
               <CourtImage kind={kind} className="h-11 w-16.5 shrink-0 rounded-md" />
               <span className="flex-1 leading-tight font-semibold">{label}</span>
@@ -314,7 +314,7 @@ export function NamesStep({
                 kind={court.kind}
                 photo={photos[court.id]?.url}
                 alt={court.name}
-                className="aspect-3/2 rounded-[14px]"
+                className="aspect-3/2 rounded-tarjeta"
               />
               <PhotoInput
                 label={photos[court.id] ? 'Cambiar foto' : 'Agregar foto'}
@@ -399,7 +399,7 @@ export function DurationStep({ draft, change }: StepProps) {
         ))}
       </div>
       <div>
-        <h2 className="mb-3 letrero-3">Así quedaría una noche</h2>
+        <h2 className="mb-3 titulo-3">Así quedaría una noche</h2>
         <ul className="flex gap-1">
           {evening.map(({ from, to }) => (
             <li
@@ -526,7 +526,7 @@ function DaySection({
     <section className="flex flex-col gap-3.5 border-b py-4.5">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="letrero-3">{label}</h2>
+          <h2 className="titulo-3">{label}</h2>
           <p className="text-[15px] text-muted-foreground">
             {durations.length > 0
               ? describeHours(hours, durations)
@@ -785,7 +785,7 @@ export function PriceStep({ draft, change }: StepProps) {
         return (
           <fieldset key={group}>
             <legend className="mb-2">
-              <span className="mr-2.5 letrero-3">{label}</span>
+              <span className="mr-2.5 titulo-3">{label}</span>
               <span className="text-[15px] text-muted-foreground">
                 {isSplit
                   ? courts.map((court) => court.name).join(', ')
@@ -832,7 +832,7 @@ export function DepositStep({
           onClick={() => change({ depositPercentage: 0 })}
           className={row}
         >
-          <span className="letrero-3">Sin anticipo</span>
+          <span className="titulo-3">Sin anticipo</span>
           <span className="text-muted-foreground">
             Quien reserva confirma con un código en su celular y te paga todo al llegar.
           </span>
@@ -843,7 +843,7 @@ export function DepositStep({
           onClick={() => !isManual && change({ depositPercentage: USUAL_DEPOSIT })}
           className={row}
         >
-          <span className="letrero-3">Anticipo manual</span>
+          <span className="titulo-3">Anticipo manual</span>
           <span className="text-muted-foreground">
             {lacksAccount
               ? 'Primero el dueño debe decir a dónde se lo pagan.'
@@ -851,7 +851,7 @@ export function DepositStep({
           </span>
         </Option>
         <Option disabled className={row}>
-          <span className="letrero-3">Cupo se encarga. Próximamente</span>
+          <span className="titulo-3">Cupo se encarga. Próximamente</span>
           <span className="text-muted-foreground">
             Pagan dentro de Cupo y la reserva se aprueba sola. No revisas nada ni escribes a nadie.
           </span>
@@ -872,7 +872,7 @@ function DepositAmount({ draft, change }: StepProps) {
 
   return (
     <section className="flex flex-col gap-3 border-t pt-6">
-      <h2 className="letrero-2">¿Cuánto pides?</h2>
+      <h2 className="titulo-2">¿Cuánto pides?</h2>
       <div className="flex flex-wrap gap-2.5">
         {options.map((percentage) => (
           <Chip
@@ -899,7 +899,7 @@ function DirectPaymentFields({ draft, change }: StepProps) {
   return (
     <section className="flex flex-col gap-5 border-t pt-6">
       <div>
-        <h2 className="letrero-2">¿A dónde te pagan el anticipo?</h2>
+        <h2 className="titulo-2">¿A dónde te pagan el anticipo?</h2>
         <p className="mt-2 text-muted-foreground">
           Escribe tu Nequi, tu llave Bre-B o los dos. Llega directo a tu cuenta, sin pasar por
           Cupo, y solo lo ve quien aparta una hora.
@@ -1007,7 +1007,7 @@ export function ReviewStep({
         )}
         <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-4.5 py-4">
           <div>
-            <h2 className="letrero-2">{draft.name}</h2>
+            <h2 className="titulo-2">{draft.name}</h2>
             <p className="text-muted-foreground">{place}</p>
           </div>
           <p>

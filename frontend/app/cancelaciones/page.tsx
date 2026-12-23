@@ -33,7 +33,7 @@ export default function CancellationsPage() {
           de verdad y él te la devuelve según estas reglas.
         </Note>
       )}
-      <dl className="overflow-hidden rounded-[14px] border">
+      <dl className="overflow-hidden rounded-tarjeta border">
         {CASES.map(([when, result]) => (
           <div key={when} className="border-b px-4 py-3 last:border-b-0 sm:grid sm:grid-cols-2 sm:gap-4">
             <dt>{when}</dt>

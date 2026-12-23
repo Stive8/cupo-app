@@ -43,6 +43,14 @@ export interface NextFree {
   kind: string | null;
   serviceName: string;
   turns: { serviceId: string; startTime: Date }[];
+  /** La jornada de esas horas, para dibujarla completa. */
+  day: DayOutline;
+}
+
+/** Una jornada hora por hora, desde que abre: si ya pasó, si está llena o si hay cupo. */
+export interface DayOutline {
+  startTime: Date;
+  hours: ('past' | 'busy' | 'free')[];
 }
 
 /** Una jornada: si cierra después de medianoche, llega hasta esa hora. */
@@ -221,23 +229,21 @@ export class AgendaService {
         .flatMap(({ service, turns }) =>
           turns
             .filter((turn) => turn.status === 'free' && turn.startTime > now)
-            .map(({ startTime }) => ({ service, startTime })),
+            .map(({ startTime, endTime }) => ({ service, startTime, endTime })),
         )
         .sort((a, b) => +a.startTime - +b.startTime);
       if (free.length === 0) return [];
       // Horas de un mismo día y un mismo tipo, para que se lean juntas.
       const [{ service: first, startTime }] = free;
+      const day = workdayOf(business, startTime);
+      const alike = free.filter(
+        ({ service, startTime }) =>
+          service.kind === first.kind &&
+          service.durationMinutes === first.durationMinutes &&
+          workdayOf(business, startTime) === day,
+      );
       const hours = new Map(
-        free
-          .filter(
-            (each) =>
-              each.service.kind === first.kind &&
-              each.service.durationMinutes === first.durationMinutes &&
-              workdayOf(business, each.startTime) ===
-                workdayOf(business, startTime),
-          )
-          .reverse()
-          .map((each) => [+each.startTime, each] as const),
+        [...alike].reverse().map((each) => [+each.startTime, each] as const),
       );
       return [
         {
@@ -251,9 +257,32 @@ export class AgendaService {
               serviceId: each.service.id,
               startTime: each.startTime,
             })),
+          day: this.outline(business, day, alike, now),
         },
       ];
     });
+  }
+
+  private outline(
+    business: Business,
+    day: string,
+    free: Range[],
+    now: Date,
+  ): DayOutline {
+    // Si hay una hora libre es porque ese día abre.
+    const { open, close } = hoursOn(business, day)!;
+    const hours = Array.from(
+      { length: Math.ceil((close - open) / 60) },
+      (_, i) => {
+        const hour = {
+          startTime: atMinute(day, open + i * 60),
+          endTime: atMinute(day, Math.min(close, open + (i + 1) * 60)),
+        };
+        if (free.some((turn) => overlaps(turn, hour))) return 'free';
+        return hour.startTime <= now ? 'past' : 'busy';
+      },
+    );
+    return { startTime: atMinute(day, open), hours };
   }
 
   /**

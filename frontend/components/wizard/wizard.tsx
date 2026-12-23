@@ -160,10 +160,8 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex min-h-17 bg-primary text-white items-center justify-between px-6 py-3">
-        <span className="text-cupo">
-          <Logo href="/" />
-        </span>
+      <header className="flex min-h-17 bg-foreground text-white items-center justify-between px-6 py-3">
+        <Logo href="/" />
         <LogoutButton />
       </header>
       <form
@@ -295,7 +293,7 @@ const BARBERSHOP_NEXT = [
 function PublishedBarbershop({ names }: { names: string[] }) {
   return (
     <>
-      <BarberImage className="aspect-3/2 w-45 rounded-[14px]" />
+      <BarberImage className="aspect-3/2 w-45 rounded-tarjeta" />
       <Question title="Listo. Ya puedes usar tu agenda">
         {names.length === 1
           ? `La agenda de ${names[0]} ya está abierta`
@@ -323,7 +321,7 @@ function Published({ draft }: { draft: Draft }) {
       <div className="flex flex-col gap-4.5">
         {steps.map(([title, text]) => (
           <div key={title}>
-            <h2 className="letrero-3">{title}</h2>
+            <h2 className="titulo-3">{title}</h2>
             <p className="text-muted-foreground">{text}</p>
           </div>
         ))}
@@ -335,7 +333,7 @@ function Published({ draft }: { draft: Draft }) {
 function PublishedCourts({ courts }: { courts: number }) {
   return (
     <>
-      <svg viewBox="0 0 120 80" aria-hidden="true" className="w-45 rounded-[14px]">
+      <svg viewBox="0 0 120 80" aria-hidden="true" className="w-45 rounded-tarjeta">
         <rect width="120" height="80" className="fill-primary" />
         <path
           d="M8 8H112V72H8ZM60 8V72"

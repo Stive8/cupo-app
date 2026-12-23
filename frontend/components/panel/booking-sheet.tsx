@@ -95,7 +95,7 @@ function DetailSheet({
       description={`${bookedName(booking)}, ${formatDay(dayKey(booking.startTime)).toLowerCase()}, ${formatTimeRange(booking)}`}
       onClose={onClose}
     >
-      <p className={`rounded-[10px] px-3.5 py-3 font-semibold ${bookingLook(booking).soft}`}>
+      <p className={`rounded-boton px-3.5 py-3 font-semibold ${bookingLook(booking).soft}`}>
         {describeBooking(booking)}
       </p>
       <div className="flex flex-col gap-1.5">

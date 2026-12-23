@@ -23,7 +23,7 @@ export function Sheet({
         <Dialog.Popup className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-[520px] flex-col gap-4.5 overflow-auto rounded-t-[20px] bg-background px-6 pt-5 pb-7 outline-none duration-250 ease-out data-open:animate-in data-open:slide-in-from-bottom-24 motion-reduce:animate-none">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <Dialog.Title className="letrero-2">
+              <Dialog.Title className="titulo-2">
                 {title}
               </Dialog.Title>
               {description && (

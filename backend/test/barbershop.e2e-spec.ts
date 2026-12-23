@@ -248,6 +248,42 @@ describe('Barberías (e2e)', () => {
       // Dos barberos libres a la misma hora son una sola hora en la lista.
       expect(new Set(starts).size).toBe(starts.length);
     });
+
+    it('dibuja la jornada hora por hora', async () => {
+      const shop = await openShop();
+      const outline = async () => {
+        const res = await http().get('/agenda/next').expect(200);
+        return res.body.data.find(
+          (each: { businessId: string }) => each.businessId === shop.id,
+        ) as {
+          turns: { startTime: string }[];
+          day: { startTime: string; hours: string[] };
+        };
+      };
+      const { day, turns } = await outline();
+      // Abre de 9 a 5: ocho horas.
+      expect(day.hours).toHaveLength(8);
+      const index = Math.floor(
+        (Date.parse(turns[0].startTime) - Date.parse(day.startTime)) /
+          3_600_000,
+      );
+      expect(day.hours[index]).toBe('free');
+      expect(day.hours.slice(0, index)).not.toContain('free');
+
+      // Con la última hora cerrada para todos, sale llena.
+      const last = day.hours.length - 1;
+      await http()
+        .post(`/agenda/${shop.id}/close`)
+        .set(...auth(shop.token))
+        .send({
+          startTime: minutesAfter(day.startTime, last * 60),
+          endTime: minutesAfter(day.startTime, (last + 1) * 60),
+        });
+      const after = await outline();
+      if (after.day.startTime === day.startTime && index < last) {
+        expect(after.day.hours[last]).toBe('busy');
+      }
+    });
   });
 
   describe('reservar sin anticipo', () => {

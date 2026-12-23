@@ -324,6 +324,14 @@ export interface NextFree {
   kind: string | null;
   serviceName: string;
   turns: { serviceId: string; startTime: string }[];
+  /** La jornada de esas horas, desde que abre. Puede faltar si el servidor aún no se actualiza. */
+  day?: DayOutline;
+}
+
+/** Una jornada hora por hora: si ya pasó, si está llena o si hay cupo. */
+export interface DayOutline {
+  startTime: string;
+  hours: ('past' | 'busy' | 'free')[];
 }
 
 export interface BusinessTasks {

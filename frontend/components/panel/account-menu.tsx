@@ -15,7 +15,7 @@ import {
 import { logout } from '@/components/nav/logout-button';
 
 const ITEM =
-  'flex min-h-12 cursor-pointer items-center gap-3 rounded-[10px] px-3 font-semibold outline-none data-highlighted:bg-muted';
+  'flex min-h-12 cursor-pointer items-center gap-3 rounded-boton px-3 font-semibold outline-none data-highlighted:bg-muted';
 const ICON = 'size-5 shrink-0 text-muted-foreground';
 
 /** El nombre del negocio abre lo que no es del día a día: cambiar de negocio, ayuda y salir. */
@@ -30,7 +30,7 @@ export function AccountMenu({
 }) {
   return (
     <Menu.Root modal={false}>
-      <Menu.Trigger className="ml-auto flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-[10px] bg-white/12 px-3 font-semibold transition-colors outline-none hover:bg-white/20 focus-visible:ring-3 focus-visible:ring-white/60 data-popup-open:bg-white/20">
+      <Menu.Trigger className="ml-auto flex min-h-11 min-w-0 cursor-pointer lg:w-full items-center gap-2 rounded-boton bg-white/12 px-3 font-semibold transition-colors outline-none hover:bg-white/20 focus-visible:ring-3 focus-visible:ring-white/60 data-popup-open:bg-white/20">
         <StoreIcon className="size-5 shrink-0 text-cupo" aria-hidden="true" />
         <span className="truncate">{current.name}</span>
         <span className="sr-only">, abrir menú</span>
@@ -38,7 +38,7 @@ export function AccountMenu({
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={6} className="z-40">
-          <Menu.Popup className="w-72 max-w-[calc(100vw-2rem)] rounded-[14px] border bg-background p-1.5 shadow-lg outline-none">
+          <Menu.Popup className="w-72 max-w-[calc(100vw-2rem)] rounded-tarjeta border bg-background p-1.5 shadow-lg outline-none">
             {businesses.length > 1 && (
               <>
                 <Menu.Group>

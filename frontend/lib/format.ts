@@ -44,6 +44,19 @@ export function formatTimeRange({ startTime, endTime }: { startTime: string; end
   return `${formatTime(startTime)} a ${formatTime(endTime)}`;
 }
 
+/** La hora sola, "7:00", donde ya se dice si es mañana, tarde o noche. */
+export function formatClock(iso: string): string {
+  const minute = minuteOf(iso, dayKey(iso));
+  return `${Math.floor(minute / 60) % 12 || 12}:${String(minute % 60).padStart(2, '0')}`;
+}
+
+/** "7 a 9 p. m.", para títulos; si cambia de mañana a tarde, "11 a. m. a 1 p. m.". */
+export function formatShortRange({ startTime, endTime }: { startTime: string; endTime: string }) {
+  const [start, end] = [formatTime(startTime), formatTime(endTime)];
+  const half = (time: string) => time.slice(time.indexOf('\u00a0'));
+  return `${half(start) === half(end) ? start.slice(0, start.indexOf('\u00a0')) : start} a ${end}`;
+}
+
 export function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;

@@ -128,10 +128,11 @@ Todos los endpoints retornan:
 }
 
 ## Identidad visual
-- La idea es el letrero de "Hay cupo". Amarillo (`cupo`) = hay cupo; ciruela (`primary`) = lo elegido y lo que se toca. No usar el amarillo para avisos: para eso está `notice`
-- El sitio de quien reserva lleva el encabezado amarillo, y el panel del negocio, ciruela
-- Títulos y horas en Londrina Solid (`letrero-1`, `-2`, `-3`, `tablita` en `globals.css`), que tiene un solo grosor; el resto en Asap
-- Cada negocio se muestra con su fachada (`components/storefront.tsx`): el nombre pintado sobre su cancha o junto al poste
+- Azul y ámbar (aprobada por Brayhan el 2026-12-23). La idea es el espacio libre: el logo es una C con un bloque ámbar en la abertura (`lib/logo.ts`). Ámbar (`cupo`) = hora libre; azul (`primary`) = lo elegido y lo que se toca. No usar el ámbar para avisos: para eso está `notice`
+- El sitio de quien reserva lleva el encabezado azul, y el panel del negocio, azul noche (`foreground`): arriba en el celular, al lado izquierdo en el computador
+- Títulos y horas en Lexend 600 (`titulo-1`, `-2`, `-3`, `hora` en `globals.css`); el resto en Source Sans 3. Esquinas: `rounded-hora`, `rounded-boton` y `rounded-tarjeta`
+- En la portada cada negocio muestra la franja del día (`components/marketplace/day-strip.tsx`): qué horas están libres y cuáles ocupadas, con lo que devuelve `/agenda/next` en `day`. Foto solo si el negocio la subió: nunca dibujos ni fotos inventadas
+- Al elegir la hora, las ocupadas se ven tachadas, no se esconden
 - Para pasar de pantalla se usa `GoLink` (avisa que está abriendo) y, en un recorrido, `Step` con `way="seguir"` o `"volver"`. El movimiento solo explica qué cambió, y se apaga con "reducir movimiento"
 
 ## Alcance — canchas y barberías

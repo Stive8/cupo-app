@@ -52,7 +52,7 @@ export function MonthReport({
     <>
       <div className="flex max-w-[680px] items-center justify-between gap-3">
         {step(-1, 'Mes anterior', ChevronLeftIcon)}
-        <h2 className="letrero-2" aria-live="polite">
+        <h2 className="titulo-2" aria-live="polite">
           {formatMonthYear(month)}
         </h2>
         {step(1, 'Mes siguiente', ChevronRightIcon)}
@@ -77,7 +77,7 @@ export function MonthReport({
                 <th scope="row" className="py-3 text-left font-semibold">
                   {label}
                 </th>
-                <td className={cn('py-3', i === 2 ? 'letrero-2' : 'font-semibold', now < 0 && 'text-destructive')}>
+                <td className={cn('py-3', i === 2 ? 'titulo-2' : 'font-semibold', now < 0 && 'text-destructive')}>
                   {formatCents(now)}
                 </td>
                 <td className="py-3 text-muted-foreground">{formatCents(before)}</td>

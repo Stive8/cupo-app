@@ -51,7 +51,7 @@ export function MyBusiness({
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="letrero-1">
+        <h1 className="titulo-1">
           Mi negocio
         </h1>
         <div className="flex flex-wrap items-center gap-4">
@@ -177,12 +177,12 @@ function Courts({
             type="button"
             aria-label={`Editar ${court.name}`}
             onClick={() => onEdit(court)}
-            className="group flex cursor-pointer flex-col gap-2.5 rounded-[14px] text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+            className="group flex cursor-pointer flex-col gap-2.5 rounded-tarjeta text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
           >
             <CourtImage
               kind={court.kind}
               photo={photoUrl(court)}
-              className="aspect-3/2 w-full rounded-[14px]"
+              className="aspect-3/2 w-full rounded-tarjeta"
             />
             <span className="block w-full">
               <span className="block truncate text-lg font-bold group-hover:underline">

@@ -1,5 +1,10 @@
 import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
+import { extendTailwindMerge } from "tailwind-merge"
+
+/** Los radios de la marca, para que uno reemplace a otro. */
+const twMerge = extendTailwindMerge({
+  extend: { theme: { radius: ['hora', 'boton', 'tarjeta'] } },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))

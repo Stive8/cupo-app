@@ -58,7 +58,7 @@ export function Admin({ businesses }: { businesses: AdminBusiness[] }) {
         ))}
       </div>
       <div>
-        <h1 className="letrero-1">{isReview ? 'Revisar negocios' : 'Cupo Premium'}</h1>
+        <h1 className="titulo-1">{isReview ? 'Revisar negocios' : 'Cupo Premium'}</h1>
         <p className="text-muted-foreground">
           {!isReview
             ? `${active} de ${plural(businesses.length, 'negocio lo tiene', 'negocios lo tienen')} activo.`

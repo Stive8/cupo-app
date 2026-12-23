@@ -10,8 +10,11 @@
   --color-cupo: var(--cupo);
   --color-cupo-hover: var(--cupo-hover);
   --color-cupo-soft: var(--cupo-soft);
-  --color-cupo-edge: var(--cupo-edge);
+  --color-cupo-soft-hover: var(--cupo-soft-hover);
   --color-primary-hover: var(--primary-hover);
+  --color-on-primary-muted: var(--on-primary-muted);
+  --color-busy: var(--busy);
+  --color-destructive-hover: var(--destructive-hover);
   --color-closed: var(--closed);
   --color-notice: var(--notice);
   --color-notice-foreground: var(--notice-foreground);
@@ -34,6 +37,9 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --radius-hora: 10px;
+  --radius-boton: 14px;
+  --radius-tarjeta: 18px;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -44,34 +50,38 @@
 }
 
 :root {
-  /* Amarillo del letrero: aquí hay cupo. Ciruela: lo elegido y lo que se puede tocar. */
-  --cupo: #FFC629;
-  --cupo-hover: #FFB800;
-  --cupo-soft: #FFF6D9;
-  --cupo-edge: #E2C266;
+  /* Ámbar: aquí hay cupo. Azul: lo elegido y lo que se puede tocar. Noche: el texto y el panel. */
+  --cupo: #FFB733;
+  --cupo-hover: #FFA60A;
+  --cupo-soft: #FFF0D2;
+  --cupo-soft-hover: #FFE3AE;
   --background: #FFFFFF;
-  --foreground: #2B1026;
+  --foreground: #0B1740;
   --card: #FFFFFF;
-  --card-foreground: #2B1026;
+  --card-foreground: #0B1740;
   --popover: #FFFFFF;
-  --popover-foreground: #2B1026;
-  --primary: #4A1240;
-  --primary-hover: #6A1F5D;
+  --popover-foreground: #0B1740;
+  --primary: #1B35C7;
+  --primary-hover: #3A54DE;
   --primary-foreground: #FFFFFF;
-  --secondary: #F7F3F6;
-  --secondary-foreground: #2B1026;
-  --muted: #F7F3F6;
-  --muted-foreground: #675061;
-  --accent: #F3EAF1;
-  --accent-foreground: #4A1240;
-  --closed: #E9E1E7;
-  --notice: #FFE4D8;
-  --notice-foreground: #742B12;
-  --destructive: #B3250E;
-  --border: #E6DDE4;
-  --line: #CDBFC9;
-  --input: #96818F;
-  --ring: #4A1240;
+  /* Texto secundario sobre azul o noche. */
+  --on-primary-muted: #DCE3FF;
+  --secondary: #EFF3FC;
+  --secondary-foreground: #0B1740;
+  --muted: #EFF3FC;
+  --muted-foreground: #52608A;
+  --accent: #EFF3FC;
+  --accent-foreground: #1B35C7;
+  --closed: #D6DDF0;
+  --busy: #A9B4D4;
+  --notice: #FFE2DA;
+  --notice-foreground: #7A2415;
+  --destructive: #B3261E;
+  --destructive-hover: #8E1C15;
+  --border: #D6DDF0;
+  --line: #B9C3DF;
+  --input: #7F8BB0;
+  --ring: #1B35C7;
   --radius: 0.625rem;
 }
 
@@ -87,81 +97,49 @@
   }
 }
 
-/*
- * La letra de letrero solo tiene un grosor y es angosta: va más grande que un
- * título corriente, y nunca en textos largos.
- */
-@utility letrero {
+/* Títulos, horas y la cifra principal. Las listas de plata no: sus números no hacen columna. */
+@utility titulo {
   font-family: var(--font-heading);
-  font-weight: 400;
+  font-weight: 600;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
-@utility letrero-1 {
-  @apply letrero text-[40px] leading-none sm:text-[46px];
+@utility titulo-1 {
+  @apply titulo text-[32px] leading-[1.12] sm:text-[40px];
 }
-@utility letrero-2 {
-  @apply letrero text-[28px] leading-[1.05];
+@utility titulo-2 {
+  @apply titulo text-[24px] leading-[1.15];
 }
-@utility letrero-3 {
-  @apply letrero text-[23px] leading-[1.1];
+@utility titulo-3 {
+  @apply titulo text-[19px] leading-[1.2];
 }
 
-/* Una hora: tablita amarilla si hay cupo, que se voltea a ciruela al elegirla. */
-@utility tablita {
-  @apply inline-flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-md bg-cupo px-3 text-center whitespace-nowrap text-foreground transition-[background-color,scale] duration-150 outline-none hover:bg-cupo-hover focus-visible:ring-3 focus-visible:ring-ring active:scale-95;
+/* Una hora: bloque ámbar si hay cupo, azul si es la elegida. */
+@utility hora {
+  @apply inline-flex min-h-13 cursor-pointer flex-col items-center justify-center rounded-hora bg-cupo px-2 text-center whitespace-nowrap text-foreground transition-[background-color,color,scale] duration-150 outline-none hover:bg-cupo-hover focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-95;
   font-family: var(--font-heading);
-  font-size: 22px;
-  line-height: 1;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
   &[aria-pressed="true"] {
-    @apply bg-primary text-cupo;
-    animation: voltear 320ms cubic-bezier(0.2, 0.8, 0.3, 1);
+    @apply bg-primary text-white;
   }
 }
 
-@keyframes voltear {
+/* Un rato cerrado: rayado, para no confundirlo con una reserva. */
+@utility rayado {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--muted) 0 7px,
+    var(--closed) 7px 14px
+  );
+}
+
+/* Al confirmar, el cupo ocupa su lugar en el día. */
+@keyframes llenar {
   from {
-    transform: perspective(400px) rotateX(-180deg);
-  }
-}
-
-/* La reserva lista cae como un letrero que se cuelga. */
-@keyframes colgar {
-  0% {
-    transform: perspective(900px) rotateX(-95deg);
-  }
-  60% {
-    transform: perspective(900px) rotateX(14deg);
-  }
-  100% {
-    transform: perspective(900px) rotateX(0);
-  }
-}
-
-/* El letrero de la portada se mece una vez al llegar. */
-@keyframes mecer {
-  0% {
-    transform: rotate(-9deg);
-  }
-  25% {
-    transform: rotate(6deg);
-  }
-  50% {
-    transform: rotate(-3.5deg);
-  }
-  75% {
-    transform: rotate(1.5deg);
-  }
-  100% {
-    transform: rotate(0);
-  }
-}
-
-@keyframes girar-poste {
-  from {
-    transform: translateY(-48px);
-  }
-  to {
-    transform: translateY(0);
+    transform: scaleX(0);
   }
 }
 
@@ -217,16 +195,6 @@
 ::view-transition-new(.seguir),
 ::view-transition-old(.volver) {
   --lado: 48px;
-}
-::view-transition-group(.letrero) {
-  animation-duration: 320ms;
-  animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
-}
-::view-transition-old(.letrero) {
-  display: none;
-}
-::view-transition-new(.letrero) {
-  animation: none;
 }
 /* El encabezado se queda quieto mientras cambia lo de abajo. */
 ::view-transition-group(encabezado) {
