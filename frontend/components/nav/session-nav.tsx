@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { getSession } from '@/lib/server/session';
+import { listManagedBusinesses } from '@/lib/server/businesses';
+import { getSession, type Session } from '@/lib/server/session';
 import { Logo } from './logo';
 import { LogoutButton } from './logout-button';
 import { OutsidePanel } from './outside-panel';
@@ -7,8 +8,16 @@ import { OutsidePanel } from './outside-panel';
 const LINK =
   'inline-flex min-h-11 items-center rounded-lg px-2 font-semibold max-[359px]:px-1.5 whitespace-nowrap outline-none hover:bg-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/50';
 
+/** Quien administra Cupo solo ve su agenda si también tiene un negocio. */
+async function hasAgenda(session: Session): Promise<boolean> {
+  if (session.role !== 'admin') return session.role !== 'customer';
+  const businesses = await listManagedBusinesses(session.token).catch(() => []);
+  return businesses.length > 0;
+}
+
 export async function SessionNav() {
   const session = await getSession();
+  const showAgenda = !!session && (await hasAgenda(session));
 
   return (
     <OutsidePanel>
@@ -47,12 +56,11 @@ export async function SessionNav() {
                   Admin
                 </Link>
               )}
-              <Link
-                href="/panel"
-                className={LINK}
-              >
-                Mi agenda
-              </Link>
+              {showAgenda && (
+                <Link href="/panel" className={LINK}>
+                  Mi agenda
+                </Link>
+              )}
               <LogoutButton />
             </>
           )}
