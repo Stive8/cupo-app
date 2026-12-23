@@ -75,6 +75,7 @@ backend/src/
 - Un servicio equivale a una cancha: sus turnos duran lo mismo que el servicio y van seguidos
 - Las reservas confirmadas pasan a 'completed' cuando pasa la hora de fin
 - Todas las horas se guardan con zona (timestamptz) y se muestran en America/Bogota
+- Las páginas de información (`/privacidad`, `/terminos`, `/cancelaciones`, `/ayuda`, `/contacto`, `/quienes-somos`) explican estas reglas: si una cambia, se cambia también ahí. Los datos de contacto salen de `CONTACT_*` en `frontend/.env.local`, nunca del código. Antes de cobrar de verdad, `IS_TRIAL` pasa a false en `frontend/lib/server/site.ts`
 - Pagos sin Wompi: `PAYMENTS_SIMULATED=true` en el .env del backend (se ignora en producción)
 
 ## Respuesta API estándar

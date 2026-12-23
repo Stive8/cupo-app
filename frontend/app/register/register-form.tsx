@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Action, ErrorText, TextField } from '@/components/kit';
+import { AcceptTerms } from '@/components/nav/accept-terms';
 import { ForCustomers } from '@/components/nav/for-customers';
 import { goAfterAuth, homeFor, safeRedirect } from '@/lib/safe-redirect';
 
@@ -64,6 +65,7 @@ export function RegisterForm() {
           minLength={8}
           required
         />
+        <AcceptTerms when="Al crear la cuenta" />
         <ErrorText>{error}</ErrorText>
         <Action type="submit" disabled={loading}>
           {loading ? 'Creando cuenta…' : 'Crear cuenta'}

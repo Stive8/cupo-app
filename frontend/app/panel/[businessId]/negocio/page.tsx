@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { InfoLinks } from '@/components/nav/info-links';
 import { MyBusiness } from '@/components/panel/my-business';
 import { apiFetch } from '@/lib/server/api';
 import { getManagedBusiness, listCourts } from '@/lib/server/businesses';
@@ -21,5 +22,13 @@ export default async function MyBusinessPage({
       ? apiFetch<TeamMember[]>(`/team/business/${businessId}`, { token })
       : Promise.resolve(null),
   ]);
-  return <MyBusiness business={business} courts={courts} team={team} />;
+  return (
+    <>
+      <MyBusiness business={business} courts={courts} team={team} />
+      {/* El panel no lleva pie de página. */}
+      <div className="mt-4 border-t pt-3">
+        <InfoLinks />
+      </div>
+    </>
+  );
 }
