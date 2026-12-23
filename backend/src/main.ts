@@ -7,10 +7,10 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   configureApp(app);
 
-  // Swagger solo se expone fuera de producción: es la superficie completa de
+  // Swagger solo se expone en desarrollo, no en la prueba publicada ni en producción: es la superficie completa de
   // endpoints y DTOs de un marketplace con flujos de pago, no algo para publicar
   // sin autenticación en un ambiente real.
-  if (process.env.NODE_ENV !== 'production') {
+  if ((process.env.NODE_ENV ?? 'development') === 'development') {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('Cupo API')
       .setDescription('API del backend de Cupo — marketplace de reservas (MVP canchas deportivas)')

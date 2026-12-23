@@ -1,0 +1,30 @@
+# Backend de la prueba publicada, en el plan gratis de Render.
+# En Render: New > Blueprint > este repositorio. Pide DATABASE_URL (la de Neon)
+# y crea JWT_SECRET solo; ese mismo valor va en Vercel.
+services:
+  - type: web
+    runtime: node
+    name: cupo-backend
+    plan: free
+    region: virginia
+    branch: master
+    rootDir: backend
+    # El plan gratis no tiene un paso previo para migrar, así que va en el build:
+    # si una migración falla, sigue publicada la versión anterior.
+    buildCommand: npm ci && npm run build && npm run migration:run
+    startCommand: npm run start:prod
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      # Con "production" se apagan el pago simulado y el código en pantalla.
+      - key: NODE_ENV
+        value: staging
+      - key: PAYMENTS_SIMULATED
+        value: 'true'
+      - key: JWT_EXPIRES_IN
+        value: 24h
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false

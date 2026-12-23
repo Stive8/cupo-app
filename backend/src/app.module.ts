@@ -1,7 +1,7 @@
 import { join } from 'path';
 import { Module, Provider } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -18,6 +18,7 @@ import { CitiesController } from './cities/cities.controller';
 import { BookingsModule } from './bookings/bookings.module';
 import { PaymentsModule } from './payments/payments.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { databaseConnection } from './database/connection';
 import { HealthModule } from './health/health.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { ClientThrottlerGuard } from './common/guards/client-throttler.guard';
@@ -49,14 +50,10 @@ if (process.env.NODE_ENV !== 'test') {
         'Hiciste muchos intentos seguidos. Espera unos minutos y vuelve a probar',
     }),
     TypeOrmModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
+      useFactory: () => ({
         type: 'postgres',
-        host: config.get<string>('DB_HOST'),
-        port: config.get<number>('DB_PORT'),
-        username: config.get<string>('DB_USER'),
-        password: config.get<string>('DB_PASSWORD'),
-        database: config.get<string>('DB_NAME'),
+        // ConfigModule ya cargó el .env en process.env.
+        ...databaseConnection(process.env),
         synchronize: false,
         // Mejor un error a tiempo que una pantalla cargando para siempre.
         connectTimeoutMS: 10_000,
