@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Action, ErrorText, Note, TextField } from '@/components/kit';
 import { PhoneField } from '@/components/booking/phone-field';
+import { AcceptTerms } from '@/components/nav/accept-terms';
 import { useSubmit } from '@/components/panel/use-submit';
 import type { ActionResult } from '@/lib/server/action';
 import { isPhone } from '@/lib/format';
@@ -56,6 +57,7 @@ export function PhoneForm() {
         {expired && <Note>Tu sesión terminó. Entra otra vez con tu celular.</Note>}
         <p>Usa el mismo número con el que reservas. Te enviamos un código, sin contraseñas.</p>
         <PhoneField value={phone} onChange={setPhone} />
+        <AcceptTerms when="Al pedir el código" />
         <ErrorText>{error}</ErrorText>
         <Action type="submit" disabled={pending}>
           {pending ? 'Enviando…' : 'Enviar código por WhatsApp'}

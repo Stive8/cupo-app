@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { PhoneField } from '@/components/booking/phone-field';
 import { Action, ErrorText, TextField } from '@/components/kit';
+import { AcceptTerms } from '@/components/nav/accept-terms';
 import { useSubmit } from '@/components/panel/use-submit';
 import { formatCents, formatPhone, isPhone } from '@/lib/format';
 import { createBooking, type NewBooking } from './actions';
@@ -69,6 +70,7 @@ export function BookingForm({
         )}
         <p className="mt-1.5 text-[15px] text-muted-foreground">{policy}</p>
       </div>
+      <AcceptTerms when="Al reservar" />
       <ErrorText>{error}</ErrorText>
       <Action type="submit" disabled={pending}>
         {pending ? 'Apartando tu hora…' : `Pagar ${formatCents(depositCents)} y reservar`}

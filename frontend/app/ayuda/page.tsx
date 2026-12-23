@@ -1,0 +1,108 @@
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import { InfoPage, InfoSection, TextLink } from '@/components/info';
+import { IS_TRIAL } from '@/lib/server/site';
+
+export const metadata: Metadata = {
+  title: 'Ayuda | Cupo',
+  description: 'Respuestas sobre reservar, pagar el anticipo, cambiar la hora y publicar canchas.',
+};
+
+function Question({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group border-b">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-3 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">
+        {title}
+        <span aria-hidden="true" className="text-2xl leading-none text-primary group-open:rotate-45">
+          +
+        </span>
+      </summary>
+      <p className="pb-4">{children}</p>
+    </details>
+  );
+}
+
+export default function HelpPage() {
+  return (
+    <InfoPage
+      title="Ayuda"
+      intro={
+        <>
+          Lo que más se pregunta. Si no está aquí, <TextLink href="/contacto">escríbenos</TextLink>.
+        </>
+      }
+    >
+      <InfoSection title="Reservar">
+        <div className="border-t">
+          <Question title="¿Necesito crear una cuenta?">
+            No. Reservas con tu nombre y tu celular. Solo los negocios crean cuenta con correo y
+            contraseña.
+          </Question>
+          <Question title="¿Cuánto pago para apartar?">
+            Un anticipo, que es un porcentaje del precio y lo decide cada negocio. Antes de reservar
+            ves cuánto pagas ahora y cuánto al llegar.
+          </Question>
+          {IS_TRIAL && (
+            <Question title="¿Me van a cobrar de verdad?">
+              No. Cupo está en pruebas y el pago es simulado: tú eliges si sale aprobado o
+              rechazado. No te pedimos tarjeta ni cuenta bancaria.
+            </Question>
+          )}
+          <Question title="¿Cuánto tiempo tengo para pagar?">
+            15 minutos. Si no pagas, la reserva vence y la hora queda libre para otra persona. Con
+            un mismo celular puedes tener hasta 3 reservas sin pagar.
+          </Question>
+          <Question title="¿Cuánto tiempo puedo reservar, y con cuánta anticipación?">
+            De 1 a 3 turnos seguidos en cada reserva, hasta 90 días antes.
+          </Question>
+          <Question title="¿Por qué el precio cambia según la hora?">
+            Algunos negocios cobran distinto de noche. El total suma el precio de cada turno según
+            la hora en que empieza.
+          </Question>
+        </div>
+      </InfoSection>
+      <InfoSection title="Después de reservar">
+        <div className="border-t">
+          <Question title="¿Dónde veo mi reserva?">
+            En el enlace que te queda al reservar, o en{' '}
+            <TextLink href="/entrar">Mis reservas</TextLink>, con tu celular y un código de 6
+            dígitos.
+          </Question>
+          <Question title="¿Puedo mandarles mi reserva a los del equipo?">
+            Sí, con el botón de compartir que hay en tu reserva. No les mandes el enlace de tu
+            reserva: quien lo tenga puede cambiarla o cancelarla.
+          </Question>
+          <Question title="¿Puedo cambiar la hora o cancelar?">
+            Cambias la hora hasta 24 horas antes y cancelas hasta que empiece. Mira cuándo te
+            devuelven el anticipo en{' '}
+            <TextLink href="/cancelaciones">Cancelaciones y devoluciones</TextLink>.
+          </Question>
+          <Question title="Escribí mal mi celular, ¿qué hago?">
+            Si ya pagaste, abre tu reserva y corrígelo ahí mismo. El enlace cambia y el anterior
+            deja de servir.
+          </Question>
+        </div>
+      </InfoSection>
+      <InfoSection title="Tengo canchas">
+        <div className="border-t">
+          <Question title="¿Cuánto cuesta publicar?">
+            Es gratis. <TextLink href="/register">Crea la cuenta de tu negocio</TextLink> y agrega
+            tus canchas, tu horario y tus precios.
+          </Question>
+          <Question title="¿Puedo anotar a quien me llama o llega?">
+            Sí. Toca una hora libre en tu agenda y escribe el nombre. Queda confirmada, sin
+            anticipo, y nadie más puede reservarla.
+          </Question>
+          <Question title="¿Otra persona puede manejar mi agenda?">
+            Sí. En Mi negocio invitas a un encargado. Maneja la agenda, los clientes y los datos del
+            negocio, pero no ve tus cuentas.
+          </Question>
+          <Question title="Cancelé una reserva pagada, ¿qué sigue?">
+            Debes devolver el anticipo completo por el medio que acuerdes con el cliente, y después
+            marcar la devolución como hecha.
+          </Question>
+        </div>
+      </InfoSection>
+    </InfoPage>
+  );
+}
