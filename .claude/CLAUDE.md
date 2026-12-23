@@ -133,16 +133,18 @@ Todos los endpoints retornan:
 
 ## Roadmap post-MVP
 - **V2 — más categorías:** maquillaje y veterinarias, sobre la agenda por persona que ya usan las barberías. Sin reviews ni comisión todavía.
-- **V3 — monetización:** reseñas (solo si `booking.status = 'completed'`), comisión 4-7% por reserva pagada en plataforma, boost de visibilidad.
+- **V3 — monetización:** reseñas (solo si `booking.status = 'completed'`), Cupo Pro primero, y después comisión por cliente nuevo y boost de visibilidad.
 - **V4 — premium B2B / tercer vertical:** reportes avanzados y multi-sede para negocios; posible tercer vertical (`beauty_center` o `professional`).
 - Backlog sin fecha: app móvil nativa, facturación DIAN, IA de precios dinámicos, pago del total de la reserva (vs. depósito).
 
 ## Modelo de negocio
 - Freemium: negocios entran gratis sin fricción
-- Comisión: 4-7% por cada reserva pagada en plataforma (se activa en V3, después de validar el segundo vertical — no antes)
+- Recibir reservas es gratis siempre y sin límite
+- Primer cobro (decidido por Brayhan el 2026-12-23): Cupo Pro, un plan mensual opcional por negocio, con funciones que ahorran tiempo o dan control. Al vencer vuelve a gratis sin perder datos ni dejar de recibir reservas
+- Comisión: va después de Pro, cuando haya pagos en línea, y solo por clientes nuevos que trajo Cupo
 - Boost de visibilidad: negocios pagan para aparecer primero en búsquedas (V3)
-- Funciones premium B2B: reportes avanzados, multi-sede (V4)
-- NUNCA cobrar suscripción mensual fija como modelo principal
+- Reportes avanzados y multi-sede van en Pro
+- La suscripción nunca es obligatoria para publicar ni para recibir reservas
 
 ## Competencia conocida
 - Easycancha: solo canchas, fuerte en Colombia
