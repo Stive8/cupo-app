@@ -7,6 +7,9 @@ import { Action, ErrorText, TextField } from '@/components/kit';
 import { AcceptTerms } from '@/components/nav/accept-terms';
 import { ForCustomers } from '@/components/nav/for-customers';
 import { goAfterAuth, homeFor, safeRedirect } from '@/lib/safe-redirect';
+import { OPEN_VERTICALS, VERTICALS } from '@/lib/verticals';
+
+const OPEN_NOW = OPEN_VERTICALS.map((each) => VERTICALS[each].plural.toLowerCase()).join(' y ');
 
 /** Solo se registran los negocios: quien reserva usa su nombre y su celular. */
 export function RegisterForm() {
@@ -45,7 +48,10 @@ export function RegisterForm() {
 
   return (
     <div className="w-full max-w-md">
-      <h1 className="mb-6 letrero-1">Crea la cuenta de tu negocio</h1>
+      <h1 className="letrero-1">Trae tu negocio a Cupo</h1>
+      <p className="mt-2 mb-6 text-muted-foreground">
+        Crea tu cuenta gratis. Por ahora puedes abrir {OPEN_NOW}.
+      </p>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4.5">
         <TextField label="Nombre completo" name="fullName" autoComplete="name" required />
         <TextField label="Correo" name="email" type="email" autoComplete="email" required />

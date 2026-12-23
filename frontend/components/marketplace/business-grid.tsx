@@ -1,3 +1,4 @@
+import { TextLink } from '@/components/info';
 import { GoLink } from '@/components/nav/going';
 import { Storefront } from '@/components/storefront';
 import { byName, courtKind } from '@/lib/courts';
@@ -15,7 +16,8 @@ export function BusinessGrid({
   if (businesses.length === 0) {
     return (
       <p className="py-10 text-lg text-muted-foreground">
-        Todavía no hay negocios de este tipo aquí. Prueba con otra ciudad.
+        Todavía no hay negocios de este tipo aquí. Prueba con otra ciudad. ¿Tienes uno?{' '}
+        <TextLink href="/para-negocios">Que sea el primero</TextLink>.
       </p>
     );
   }

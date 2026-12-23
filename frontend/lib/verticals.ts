@@ -25,7 +25,7 @@ export const VERTICALS: Record<OpenVertical, VerticalInfo> = {
     slug: 'barberias',
     name: 'Barbería',
     plural: 'Barberías',
-    note: 'Citas con cada barbero',
+    note: 'Cada barbero con su agenda',
   },
 };
 

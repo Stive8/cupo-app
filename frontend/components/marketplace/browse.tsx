@@ -96,7 +96,7 @@ export function Browse({
       </section>
       <section className="mx-auto max-w-6xl px-5 pt-7 sm:px-7">
         <h2 className="letrero-2 mb-5">
-          {city ? `${what} en ${city.name}` : `${what} para reservar`}
+          {what} en {city?.name ?? 'Colombia'}
         </h2>
         <BusinessGrid businesses={shown} nextFree={nextFree} />
       </section>

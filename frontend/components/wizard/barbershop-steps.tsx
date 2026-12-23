@@ -49,6 +49,9 @@ export function TypeStep({ draft, change }: StepProps) {
           </Option>
         ))}
       </div>
+      <p className="text-muted-foreground">
+        ¿No ves el tuyo? Siguen maquillaje y veterinarias, y después más.
+      </p>
     </>
   );
 }

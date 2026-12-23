@@ -15,6 +15,7 @@
 - UUIDs como PK en todas las tablas
 - Soft deletes con deleted_at — nunca DELETE físico
 - Todo vive en un solo sitio: la portada (`/?ciudad=&tipo=`) mezcla los negocios y se filtra por categoría. Solo se muestran las categorías que ya se pueden reservar (`frontend/lib/verticals.ts` y `backend/src/businesses/verticals.ts`). Los textos generales no hablan solo de canchas
+- A los negocios se les invita a empezar, manejen o no reservas hoy: ningún texto da por hecho que ya atienden con reserva o cita. La invitación vive en `/para-negocios`, que dice cuáles categorías ya se pueden abrir
 - No hay slots guardados: los turnos libres se calculan del horario semanal del negocio, menos reservas y cierres (`agenda/turns.ts`)
 
 ## Estructura

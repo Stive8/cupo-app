@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 const INFO_LINKS = [
+  { href: '/para-negocios', label: 'Trae tu negocio' },
   { href: '/ayuda', label: 'Ayuda' },
   { href: '/contacto', label: 'Contacto' },
   { href: '/quienes-somos', label: 'Quiénes somos' },
