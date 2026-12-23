@@ -13,7 +13,7 @@ export default function NotFound() {
       <p>Puede que el enlace esté incompleto o que el negocio ya no esté publicado.</p>
       <div className="flex flex-wrap gap-3">
         <Link href="/" className={actionClass('primary')}>
-          Buscar canchas
+          Ir al inicio
         </Link>
         <Link href="/entrar" className={actionClass('secondary')}>
           Ver mis reservas

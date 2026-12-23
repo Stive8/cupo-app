@@ -12,6 +12,7 @@ import {
 import { Action, actionClass, Chip, Detail, ErrorText, Note, Option } from '@/components/kit';
 import { Sheet } from '@/components/sheet';
 import { useSendsWhatsApp } from '@/components/whatsapp-provider';
+import { bookedName } from '@/lib/booking-text';
 import {
   dayKey,
   formatCents,
@@ -71,7 +72,7 @@ function DetailSheet({
   return (
     <Sheet
       title={name}
-      description={`${booking.serviceName}, ${formatDay(dayKey(booking.startTime)).toLowerCase()}, ${formatTimeRange(booking)}`}
+      description={`${bookedName(booking)}, ${formatDay(dayKey(booking.startTime)).toLowerCase()}, ${formatTimeRange(booking)}`}
       onClose={onClose}
     >
       <p className={`rounded-[10px] px-3.5 py-3 font-semibold ${bookingLook(booking).soft}`}>
@@ -88,7 +89,7 @@ function DetailSheet({
           <p className="font-semibold">
             {booking.paidCents > 0
               ? `Tendrás que devolverle ${formatCents(booking.paidCents)} a ${name}.`
-              : 'El turno quedará libre para otros clientes.'}{' '}
+              : 'La hora quedará libre para otros clientes.'}{' '}
             {tellsCustomer ? 'Le avisaremos por WhatsApp.' : 'Avísale tú: no le llega ningún mensaje.'}{' '}
             No se puede deshacer.
           </p>
@@ -152,6 +153,9 @@ function DetailSheet({
               </Action>
             )}
           </div>
+          {canMove && booking.staffMemberId && (
+            <OtherStaff booking={booking} now={now} onClose={onClose} />
+          )}
           {canCancel && (
             <Action variant="link" className="text-destructive" onClick={() => onMode('cancel')}>
               Cancelar reserva
@@ -179,7 +183,7 @@ function CollectSheet({ booking, onClose }: BookingSheetProps) {
   return (
     <Sheet
       title={`Cobrar ${amount}`}
-      description={`${nameOf(booking)}, ${booking.serviceName}, ${formatTime(booking.startTime)}`}
+      description={`${nameOf(booking)}, ${bookedName(booking)}, ${formatTime(booking.startTime)}`}
       onClose={onClose}
     >
       <p className="font-semibold">¿Cómo te pagó?</p>
@@ -194,6 +198,64 @@ function CollectSheet({ booking, onClose }: BookingSheetProps) {
         </Option>
       </div>
     </Sheet>
+  );
+}
+
+const moveTo = ({ serviceId, staffMemberId, startTime }: MoveOption) => ({
+  serviceId,
+  staffMemberId: staffMemberId ?? undefined,
+  startTime,
+});
+
+/** Pasa la cita a otra persona sin cambiar la hora, para cuando alguien no puede venir. */
+function OtherStaff({ booking, onClose }: BookingSheetProps) {
+  const { pending, error, submit } = useSubmit();
+  const [options, setOptions] = useState<MoveOption[]>([]);
+  const { id, startTime, staffMemberId, serviceName, staffName } = booking;
+
+  useEffect(() => {
+    let current = true;
+    listMoveOptions(id, dayKey(startTime))
+      .catch(() => null)
+      .then((result) => {
+        // Si falla, la cita se puede pasar igual desde "Cambiar hora".
+        if (!current || !result?.ok) return;
+        setOptions(
+          result.data.filter(
+            (option) => option.startTime === startTime && option.staffMemberId !== staffMemberId,
+          ),
+        );
+      });
+    return () => {
+      current = false;
+    };
+  }, [id, startTime, staffMemberId]);
+
+  if (options.length === 0) return null;
+  return (
+    <div>
+      <p className="mb-1.5 font-semibold">Pasar a otro barbero a la misma hora</p>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => (
+          <Chip
+            key={option.staffMemberId}
+            disabled={pending}
+            onClick={() =>
+              submit(
+                () => moveBooking(id, moveTo(option)),
+                () => {
+                  onClose();
+                  notify(`${serviceName} ahora es con ${option.staffName}, no con ${staffName}`);
+                },
+              )
+            }
+          >
+            {option.staffName}
+          </Chip>
+        ))}
+      </div>
+      <ErrorText>{error}</ErrorText>
+    </div>
   );
 }
 
@@ -224,7 +286,9 @@ function MoveSheet({ booking, now, onClose, onMoved }: BookingSheetProps) {
   }, [booking.id, day]);
 
   const options = loaded?.day === day ? loaded.options : null;
-  const courts = [...groupBy(options ?? [], (option) => option.serviceId).values()];
+  // Una lista por cancha o, en una barbería, por persona.
+  const placeOf = (option: MoveOption) => option.staffMemberId ?? option.serviceId;
+  const places = [...groupBy(options ?? [], placeOf).values()];
   // Lo más cercano a la hora que ya tenía, aunque sea otro día.
   const minuteOfDay = (iso: string) => minuteOf(iso, dayKey(iso));
   const distance = (option: MoveOption) =>
@@ -240,7 +304,7 @@ function MoveSheet({ booking, now, onClose, onMoved }: BookingSheetProps) {
   function save() {
     if (!choice) return setError('Elige la nueva hora.');
     submit(
-      () => moveBooking(booking.id, { serviceId: choice.serviceId, startTime: choice.startTime }),
+      () => moveBooking(booking.id, moveTo(choice)),
       () => {
         onClose();
         onMoved?.(day);
@@ -256,7 +320,7 @@ function MoveSheet({ booking, now, onClose, onMoved }: BookingSheetProps) {
   return (
     <Sheet
       title="Cambiar hora"
-      description={`${nameOf(booking)}. Ahora tiene ${booking.serviceName}, ${formatDay(dayKey(booking.startTime)).toLowerCase()}, ${formatTimeRange(booking)}`}
+      description={`${nameOf(booking)}. Ahora tiene ${bookedName(booking)}, ${formatDay(dayKey(booking.startTime)).toLowerCase()}, ${formatTimeRange(booking)}`}
       onClose={onClose}
     >
       <WeekStrip
@@ -274,16 +338,14 @@ function MoveSheet({ booking, now, onClose, onMoved }: BookingSheetProps) {
       {options?.length === 0 && !loaded?.error && (
         <p>No hay espacio libre este día. Prueba con otro.</p>
       )}
-      {courts.map((list) => (
-        <div key={list[0].serviceId}>
-          <p className="mb-1.5 font-semibold">{list[0].serviceName}</p>
+      {places.map((list) => (
+        <div key={placeOf(list[0])}>
+          <p className="mb-1.5 font-semibold">{list[0].staffName ?? list[0].serviceName}</p>
           <div className="flex flex-wrap gap-2">
             {nearest(list).map((option) => (
               <Chip
                 key={option.startTime}
-                selected={
-                  choice?.serviceId === option.serviceId && choice.startTime === option.startTime
-                }
+                selected={option === choice}
                 onClick={() => {
                   setChoice(option);
                   setError('');
@@ -295,7 +357,7 @@ function MoveSheet({ booking, now, onClose, onMoved }: BookingSheetProps) {
           </div>
         </div>
       ))}
-      {!showAll && courts.some((list) => list.length > NEAREST) && (
+      {!showAll && places.some((list) => list.length > NEAREST) && (
         <Action variant="link" className="self-start" onClick={() => setShowAll(true)}>
           Ver todas las horas
         </Action>

@@ -1,3 +1,4 @@
+import { bookedName } from '@/lib/booking-text';
 import { getBookingByLink } from '@/lib/server/bookings';
 
 const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, '');
@@ -15,7 +16,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ link: stri
     `DTSTAMP:${stamp(new Date().toISOString())}`,
     `DTSTART:${stamp(booking.startTime)}`,
     `DTEND:${stamp(booking.endTime)}`,
-    `SUMMARY:${escape(`${booking.serviceName}, ${booking.businessName}`)}`,
+    `SUMMARY:${escape(`${bookedName(booking)}, ${booking.businessName}`)}`,
     `LOCATION:${escape(`${booking.businessAddress}, ${booking.businessCity}`)}`,
     'END:VEVENT',
     'END:VCALENDAR',

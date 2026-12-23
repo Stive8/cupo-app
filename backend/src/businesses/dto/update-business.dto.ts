@@ -16,8 +16,14 @@ const NULLABLE = [
 ] as const;
 
 export class UpdateBusinessDto extends IntersectionType(
-  PartialType(OmitType(CreateBusinessDto, [...NULLABLE, 'services'] as const), {
-    skipNullProperties: false,
-  }),
+  PartialType(
+    OmitType(CreateBusinessDto, [
+      ...NULLABLE,
+      'vertical',
+      'services',
+      'staff',
+    ] as const),
+    { skipNullProperties: false },
+  ),
   PickType(CreateBusinessDto, NULLABLE),
 ) {}

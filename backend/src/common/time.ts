@@ -29,8 +29,11 @@ export function addDays(day: string, days: number): string {
 export const lastBookableDay = (): string =>
   addDays(dayOf(new Date()), MAX_ADVANCE_DAYS);
 
+export interface Range {
+  startTime: Date;
+  endTime: Date;
+}
+
 /** Dos rangos se cruzan si comparten tiempo; tocarse en el borde no cuenta. */
-export const overlaps = (
-  a: { startTime: Date; endTime: Date },
-  b: { startTime: Date; endTime: Date },
-): boolean => a.startTime < b.endTime && a.endTime > b.startTime;
+export const overlaps = (a: Range, b: Range): boolean =>
+  a.startTime < b.endTime && a.endTime > b.startTime;

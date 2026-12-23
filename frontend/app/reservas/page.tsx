@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { actionClass, SectionTitle } from '@/components/kit';
-import { bookingTitle } from '@/lib/booking-text';
+import { bookedName, bookingTitle } from '@/lib/booking-text';
 import { dayKey, formatRelativeDay, formatTimeRange } from '@/lib/format';
 import { apiFetch } from '@/lib/server/api';
 import { getSession } from '@/lib/server/session';
@@ -56,7 +56,7 @@ function BookingCard({ booking }: { booking: OwnBooking }) {
         {formatRelativeDay(dayKey(booking.startTime))}, {formatTimeRange(booking)}
       </strong>
       <span className="block">
-        {booking.businessName}, {booking.serviceName}
+        {booking.businessName}, {bookedName(booking)}
       </span>
       {booking.status !== 'confirmed' && (
         <span className="text-muted-foreground">{bookingTitle(booking)}</span>

@@ -6,33 +6,37 @@ import { IS_TRIAL } from '@/lib/server/site';
 
 export const metadata: Metadata = {
   title: 'Quiénes somos | Cupo',
-  description: 'Cupo es una página para reservar canchas en Colombia sin llamar ni crear cuenta.',
+  description: 'Cupo es una página para reservar canchas y barberías en Colombia sin llamar ni crear cuenta.',
 };
 
 export default function AboutPage() {
   return (
     <InfoPage
       title="Quiénes somos"
-      intro="Cupo es una página colombiana para reservar canchas. Muestra qué horas están libres de verdad y te deja apartar la tuya en un minuto."
+      intro="Cupo es una página colombiana para reservar en negocios que atienden con cita o por horas. Muestra qué horas están libres de verdad y te deja apartar la tuya en un minuto."
     >
-      <InfoSection title="Para quien juega">
+      <InfoSection title="Para quien reserva">
         <InfoList>
           <li>Ves las horas libres y el precio antes de escribir cualquier dato.</li>
           <li>Reservas con tu nombre y tu celular, sin crear cuenta ni contraseña.</li>
-          <li>Pagas un anticipo para apartar y el resto al llegar.</li>
+          <li>
+            Si el negocio pide anticipo, lo pagas al apartar y el resto al llegar. Si no, solo
+            confirmas tu celular con un código.
+          </li>
         </InfoList>
       </InfoSection>
-      <InfoSection title="Para quien tiene canchas">
+      <InfoSection title="Para quien tiene un negocio">
         <InfoList>
           <li>Las reservas llegan solas a una agenda, y nadie puede apartar la misma hora dos veces.</li>
           <li>Anotas también a quien llama o llega, y ves quién falta por pagar.</li>
-          <li>Publicar tus canchas es gratis.</li>
+          <li>En una barbería, cada barbero tiene su propia agenda.</li>
+          <li>Publicar tu negocio es gratis.</li>
         </InfoList>
       </InfoSection>
       <InfoSection title="En qué vamos">
         <p>
-          Empezamos por las canchas deportivas. Más adelante queremos llegar a otros negocios que
-          trabajan con turnos, como las barberías.
+          Hoy puedes reservar canchas deportivas y barberías. Más adelante queremos llegar a otros
+          negocios que atienden con reserva, como el maquillaje y las veterinarias.
         </p>
         {IS_TRIAL && (
           <p>
@@ -44,10 +48,10 @@ export default function AboutPage() {
       </InfoSection>
       <div className="flex flex-wrap gap-3">
         <Link href="/" className={actionClass('primary')}>
-          Buscar canchas
+          Ver negocios
         </Link>
         <Link href="/register" className={actionClass('secondary')}>
-          Publicar mis canchas
+          Publicar mi negocio
         </Link>
       </div>
     </InfoPage>

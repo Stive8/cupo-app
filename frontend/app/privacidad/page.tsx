@@ -24,7 +24,7 @@ export default function PrivacyPage() {
         <InfoList>
           <li>Tu nombre y tu celular.</li>
           <li>
-            Tus reservas: negocio, cancha, día, hora, precio, y si se cambiaron, se cancelaron o el
+            Tus reservas: negocio, cancha o servicio, quién te atiende, día, hora, precio, y si se cambiaron, se cancelaron o el
             negocio marcó que no llegaste.
           </li>
           <li>
@@ -44,8 +44,9 @@ export default function PrivacyPage() {
             versión cifrada que no podemos leer.
           </li>
           <li>
-            Los datos del negocio: nombre, dirección, celular de contacto, horario, precios, fotos, gastos que anotes y
-            personas que invites.
+            Los datos del negocio: nombre, dirección, celular de contacto, horario, precios, fotos, gastos que anotes,
+            personas que invites y, en una barbería, el nombre y los días de descanso de quienes
+            atienden.
           </li>
         </InfoList>
         <h3 className="font-semibold">Datos técnicos</h3>
@@ -61,7 +62,8 @@ export default function PrivacyPage() {
           <li>Apartar tu hora y que el negocio sepa a nombre de quién está.</li>
           <li>Enviarte la confirmación, los recordatorios y los cambios de tu reserva.</li>
           <li>Registrar pagos y devoluciones.</li>
-          <li>Comprobar que un celular es tuyo antes de mostrar sus reservas.</li>
+          <li>Comprobar que un celular es tuyo antes de mostrar sus reservas, o al reservar sin
+            anticipo.</li>
           <li>Darle al negocio su agenda, su lista de clientes y sus cuentas.</li>
         </InfoList>
         <p>No vendemos tus datos ni los usamos para mandarte publicidad.</p>
@@ -75,7 +77,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             Los demás visitantes solo ven que una hora está ocupada, no quién la tiene. Los datos de
-            un negocio publicado, como su nombre, dirección y precios, sí los ve todo el mundo. Su celular de contacto lo ve quien reserva ahí.
+            un negocio publicado, como su nombre, dirección, precios y quiénes atienden, sí los ve todo el mundo. Su celular de contacto lo ve quien reserva ahí.
           </li>
           <li>
             Las empresas que hacen funcionar la página los reciben solo para eso: la que aloja la

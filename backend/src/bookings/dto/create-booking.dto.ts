@@ -14,6 +14,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { IsCode } from '../../auth/dto/phone.dto';
 import { HAS_OFFSET, OFFSET_MESSAGE } from '../../agenda/dto/agenda.dto';
 import { MAX_TURNS } from '../../common/constants';
 import { IsDay } from '../../common/decorators/is-day.decorator';
@@ -27,10 +28,15 @@ class StartDto {
   startTime: string;
 }
 
-/** Hora a la que empieza la reserva y en qué cancha. */
+/** Hora a la que empieza la reserva y en qué cancha, o con quién. */
 export class RescheduleBookingDto extends StartDto {
   @IsUUID()
   serviceId: string;
+
+  /** Con quién; sin enviar, con la misma persona. */
+  @OptionalNotNull()
+  @IsUUID()
+  staffMemberId?: string;
 }
 
 class NewBookingDto extends StartDto {
@@ -55,12 +61,22 @@ class NewBookingDto extends StartDto {
 
 /** Reserva desde la app: basta el nombre y el celular. */
 export class CreateBookingDto extends NewBookingDto {
-  /** Canchas que le sirven, iguales entre sí: se asigna la primera libre. */
+  /** Canchas que le sirven, iguales entre sí: se asigna la primera libre. En barberías, el servicio. */
   @IsArray()
   @ArrayNotEmpty()
   @ArrayMaxSize(50)
   @IsUUID(undefined, { each: true })
   serviceIds: string[];
+
+  /** Con quién; sin enviar, con cualquiera que esté libre. */
+  @OptionalNotNull()
+  @IsUUID()
+  staffMemberId?: string;
+
+  /** El que se envió al celular. Hace falta si el negocio no pide anticipo. */
+  @OptionalNotNull()
+  @IsCode()
+  code?: string;
 
   @IsMobile()
   customerPhone: string;
@@ -76,6 +92,11 @@ export class CreateBookingDto extends NewBookingDto {
 export class CreateManualBookingDto extends NewBookingDto {
   @IsUUID()
   serviceId: string;
+
+  /** Con quién; obligatorio si la agenda es de cada persona. */
+  @OptionalNotNull()
+  @IsUUID()
+  staffMemberId?: string;
 
   @IsOptional()
   @IsMobile()

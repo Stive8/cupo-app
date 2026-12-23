@@ -8,24 +8,31 @@ import { LogoutButton } from '@/components/nav/logout-button';
 import { draftFrom } from '@/components/wizard/draft';
 import type { EditableStep } from '@/components/wizard/editable';
 import { SummaryRow } from '@/components/wizard/steps';
-import { summarizeHours, summarizePrices } from '@/components/wizard/summary';
+import { describeDeposit, summarizeHours, summarizePrices } from '@/components/wizard/summary';
 import { courtKind } from '@/lib/courts';
 import { formatCents, formatDuration, formatPhone } from '@/lib/format';
-import type { ManagedBusiness, Service, TeamMember } from '@/lib/types/api';
+import type { ManagedBusiness, Service, StaffMember, TeamMember } from '@/lib/types/api';
+import { hasStaff, sortServices } from '@/lib/verticals';
+import { BarbershopCatalog } from './barbershop-catalog';
 import { CourtSheet } from './court-sheet';
 import { Team } from './team';
 
 export function MyBusiness({
   business,
   courts,
+  staff,
   team,
 }: {
   business: ManagedBusiness;
+  /** Canchas, o servicios de la barbería. */
   courts: Service[];
+  /** Quienes atienden; vacío en canchas. */
+  staff: StaffMember[];
   /** Null para el encargado: solo el dueño decide quién entra. */
   team: TeamMember[] | null;
 }) {
   const [sheet, setSheet] = useState<{ court: Service | null } | null>(null);
+  const isBarbershop = hasStaff(business);
   const draft = draftFrom(business, courts, []);
   const rows: [string, string, EditableStep][] = [
     [
@@ -36,7 +43,7 @@ export function MyBusiness({
     ['Ubicación', `${business.address}, ${business.city}`, 'lugar'],
     ['Horario', summarizeHours(business.openingHours), 'horario'],
     ['Precio', summarizePrices(draft), 'precio'],
-    ['Anticipo', `${business.depositPercentage}% al reservar`, 'anticipo'],
+    ['Anticipo', describeDeposit(business.depositPercentage), 'anticipo'],
   ];
 
   return (
@@ -51,47 +58,21 @@ export function MyBusiness({
               Ver mi página
             </Link>
           )}
-          <Action onClick={() => setSheet({ court: null })}>Agregar cancha</Action>
+          {!isBarbershop && (
+            <Action onClick={() => setSheet({ court: null })}>Agregar cancha</Action>
+          )}
         </div>
       </div>
 
-      <SectionTitle>Canchas</SectionTitle>
-      {courts.length === 0 && (
-        <p className="text-muted-foreground">
-          Agrega tu primera cancha para empezar a recibir reservas.
-        </p>
+      {isBarbershop ? (
+        <BarbershopCatalog
+          businessId={business.id}
+          services={sortServices(courts)}
+          staff={staff}
+        />
+      ) : (
+        <Courts business={business} courts={courts} onEdit={(court) => setSheet({ court })} />
       )}
-      <div className="grid grid-cols-2 gap-x-3.5 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
-        {courts.map((court) => (
-          <button
-            key={court.id}
-            type="button"
-            aria-label={`Editar ${court.name}`}
-            onClick={() => setSheet({ court })}
-            className="group flex cursor-pointer flex-col gap-2.5 rounded-[14px] text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-          >
-            <CourtImage
-              kind={court.kind}
-              photo={photoUrl(court)}
-              className="aspect-3/2 w-full rounded-[14px]"
-            />
-            <span className="block w-full">
-              <span className="block truncate text-lg font-bold group-hover:underline">
-                {court.name}
-              </span>
-              <span className="block text-muted-foreground">
-                {courtKind(court.kind).label}, {formatDuration(court.durationMinutes)}
-              </span>
-              <span className="block font-bold">{formatCents(court.priceCents)}</span>
-              <span className="block text-[15px] text-muted-foreground">
-                {business.nightStartsAt !== null && court.nightPriceCents
-                  ? `${formatCents(court.nightPriceCents)} en la noche`
-                  : 'por partido'}
-              </span>
-            </span>
-          </button>
-        ))}
-      </div>
 
       <div className="mt-3">
         <SectionTitle>Datos y horario</SectionTitle>
@@ -101,7 +82,7 @@ export function MyBusiness({
       </div>
       <div className="max-w-[680px]">
         {rows
-          .filter(([, , step]) => step !== 'precio' || courts.length > 0)
+          .filter(([, , step]) => step !== 'precio' || (courts.length > 0 && !isBarbershop))
           .map(([title, value, step]) => (
             <SummaryRow key={step} title={title} value={value}>
               <Link
@@ -132,6 +113,58 @@ export function MyBusiness({
           onClose={() => setSheet(null)}
         />
       )}
+    </>
+  );
+}
+
+function Courts({
+  business,
+  courts,
+  onEdit,
+}: {
+  business: ManagedBusiness;
+  courts: Service[];
+  onEdit: (court: Service) => void;
+}) {
+  return (
+    <>
+      <SectionTitle>Canchas</SectionTitle>
+      {courts.length === 0 && (
+        <p className="text-muted-foreground">
+          Agrega tu primera cancha para empezar a recibir reservas.
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-x-3.5 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
+        {courts.map((court) => (
+          <button
+            key={court.id}
+            type="button"
+            aria-label={`Editar ${court.name}`}
+            onClick={() => onEdit(court)}
+            className="group flex cursor-pointer flex-col gap-2.5 rounded-[14px] text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+          >
+            <CourtImage
+              kind={court.kind}
+              photo={photoUrl(court)}
+              className="aspect-3/2 w-full rounded-[14px]"
+            />
+            <span className="block w-full">
+              <span className="block truncate text-lg font-bold group-hover:underline">
+                {court.name}
+              </span>
+              <span className="block text-muted-foreground">
+                {courtKind(court.kind).label}, {formatDuration(court.durationMinutes)}
+              </span>
+              <span className="block font-bold">{formatCents(court.priceCents)}</span>
+              <span className="block text-[15px] text-muted-foreground">
+                {business.nightStartsAt !== null && court.nightPriceCents
+                  ? `${formatCents(court.nightPriceCents)} en la noche`
+                  : 'por partido'}
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
     </>
   );
 }

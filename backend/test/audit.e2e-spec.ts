@@ -428,7 +428,7 @@ describe('Audit (e2e)', () => {
         .expect(400);
       expect([...res.body.message].sort()).toEqual([
         'El precio mínimo es $1.000',
-        'Ponle un nombre a la cancha',
+        'Ponle un nombre',
       ]);
     });
   });

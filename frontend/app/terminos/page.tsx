@@ -5,7 +5,7 @@ import { getContact, IS_TRIAL, LEGAL_SINCE } from '@/lib/server/site';
 
 export const metadata: Metadata = {
   title: 'Términos de uso | Cupo',
-  description: 'Las reglas para reservar y para publicar canchas en Cupo.',
+  description: 'Las reglas para reservar y para publicar tu negocio en Cupo.',
 };
 
 export default function TermsPage() {
@@ -19,14 +19,14 @@ export default function TermsPage() {
         <InfoSection title="Cupo está en pruebas">
           <p>
             Los pagos son simulados: no se cobra ni se devuelve dinero por la página. Puede haber
-            fallas, y los negocios publicados pueden ser de ejemplo. Antes de ir a jugar, confirma
+            fallas, y los negocios publicados pueden ser de ejemplo. Antes de ir, confirma
             con el negocio.
           </p>
         </InfoSection>
       )}
       <InfoSection title="Qué hace Cupo y qué hace el negocio">
         <p>
-          Cupo muestra las horas libres y registra tu reserva. La cancha es del negocio que elegiste:
+          Cupo muestra las horas libres y registra tu reserva. El servicio lo presta el negocio que elegiste:
           él pone los precios, el horario y el anticipo, te atiende y responde por el servicio.
         </p>
       </InfoSection>
@@ -36,8 +36,9 @@ export default function TermsPage() {
           <li>Usa tu nombre y tu propio celular.</li>
           <li>Ves el precio total y el anticipo antes de confirmar.</li>
           <li>
-            Tu hora queda en firme cuando se aprueba el anticipo. Tienes 15 minutos para pagarlo; si
-            no, la reserva vence.
+            Si el negocio pide anticipo, tu hora queda en firme cuando se aprueba. Tienes 15 minutos
+            para pagarlo; si no, la reserva vence. Si no lo pide, queda en firme al confirmar tu
+            celular con un código.
           </li>
           <li>Lo que falta se paga en el sitio, directamente al negocio.</li>
           <li>
@@ -55,7 +56,8 @@ export default function TermsPage() {
       </InfoSection>
       <InfoSection title="Si tienes un negocio">
         <InfoList>
-          <li>Publica solo canchas que sean tuyas o que tengas permiso de ofrecer.</li>
+          <li>Publica solo canchas o servicios que sean tuyos o que tengas permiso de ofrecer. Si
+            pones el nombre de quienes atienden, pídeles permiso antes.</li>
           <li>Mantén al día la dirección, el horario y los precios.</li>
           <li>Respeta las reservas confirmadas y el precio con el que se hicieron.</li>
           <li>Si cancelas una reserva pagada, devuelve el anticipo completo.</li>
@@ -63,7 +65,7 @@ export default function TermsPage() {
             Usa los datos de tus clientes solo para atender sus reservas. Si anotas a alguien a mano,
             pídele permiso antes.
           </li>
-          <li>Respondes por lo que haga tu encargado en la agenda.</li>
+          <li>Respondes por lo que haga tu encargado en la agenda y por quienes atienden.</li>
           <li>Sube solo fotos que puedas usar.</li>
         </InfoList>
       </InfoSection>

@@ -14,6 +14,7 @@
 - Precios SIEMPRE en centavos como integer (50000 = COP $500.00)
 - UUIDs como PK en todas las tablas
 - Soft deletes con deleted_at — nunca DELETE físico
+- Todo vive en un solo sitio: la portada (`/?ciudad=&tipo=`) mezcla los negocios y se filtra por categoría. Solo se muestran las categorías que ya se pueden reservar (`frontend/lib/verticals.ts` y `backend/src/businesses/verticals.ts`). Los textos generales no hablan solo de canchas
 - No hay slots guardados: los turnos libres se calculan del horario semanal del negocio, menos reservas y cierres (`agenda/turns.ts`)
 
 ## Estructura
@@ -27,6 +28,7 @@ backend/src/
 ├── payments/
 ├── accounts/ (cuentas y gastos)
 ├── team/ (encargados)
+├── staff/ (barberos: servicios que hacen y descansos)
 ├── cities/ (municipios del DANE)
 ├── notifications/
 └── common/ (guards, decorators, filters, interceptors)
@@ -66,18 +68,22 @@ backend/src/
 - Reseñas solo si la reserva está en estado 'completed'
 - Una reserva sin pagar vence a los 15 minutos y libera la hora; máximo 3 sin pagar por celular
 - Reservar no pide cuenta: nombre y celular. La reserva se maneja con un enlace privado (`/r/<enlace>`, firmado con `JWT_SECRET`, no se guarda); al corregir el celular cambia el enlace y el anterior deja de servir
+- Barberías: la agenda es de cada barbero, no del servicio. Cada uno tiene los servicios que hace y los días que descansa, y sigue el horario del negocio. Un barbero no entra a la app
+- En barbería se reserva una cita de un servicio, que puede empezar cada 30 minutos. El cliente elige barbero o "Cualquiera", y se le asigna uno libre que haga ese servicio. El precio es el mismo todo el día
+- El negocio pasa una cita a otro barbero a la misma hora, si está libre y hace ese servicio. Cerrar un rato o el día es por barbero o para todos, y no toca las citas hechas
+- Solo una barbería puede no pedir anticipo (`deposit_percentage` 0). Entonces el cliente confirma con un código de 6 dígitos en el celular, máximo 3 reservas próximas sin anticipo por celular en cada negocio, y puede cambiar o cancelar gratis hasta que empiece
 - El cliente pide un tipo de cancha y se le asigna cualquiera libre, o elige una
 - El cliente cancela hasta que empiece. Con más de 24h le devuelven el anticipo; con menos, el negocio se queda solo con el anticipo pagado por la app: lo cobrado aparte se devuelve. El dueño cancela hasta que empiece y siempre devuelve todo
 - Al reservar se manda el precio que vio el cliente (`totalCents`) y al cancelar lo que se le dijo que perdía (`keptCents`): si ya no coinciden, el servidor responde 409 y no hace nada
 - No se borra un negocio con devoluciones pendientes
 - Quien reserva ve el celular del negocio (`businesses.phone`) para escribirle por WhatsApp. Sin Twilio, la app no promete mensajes
 - Dentro de una transacción, toda consulta usa su `manager`: pedir otra conexión ahí bloquea la app con muchas reservas a la vez
-- El cliente cambia la hora hasta 24h antes, solo entre canchas iguales, y nunca a una que valga menos de lo que ya pagó
+- En canchas, y en barberías con anticipo, el cliente cambia la hora hasta 24h antes; en canchas, solo entre canchas iguales, y nunca a una que valga menos de lo que ya pagó
 - "Mis reservas" se abre con el celular y un código de 6 dígitos (10 minutos, 5 intentos, un solo uso). Solo un celular verificado así muestra sus reservas. Sin Twilio y en modo de pruebas, el código sale en pantalla
 - Con correo y contraseña solo se registran los negocios
 - Contraseña olvidada (`/recuperar`): código de 6 dígitos al correo, con los mismos límites que el del celular. Sin correo configurado y en modo de pruebas, sale en pantalla: quien sepa el correo de un negocio puede entrar, así que hay que conectar el correo antes de abrir a desconocidos. Cambiarla cierra las sesiones abiertas
 - Al cancelar una reserva pagada, el pago pasa a 'refund_pending' hasta que el dueño marca la devolución
-- Un servicio equivale a una cancha: sus turnos duran lo mismo que el servicio y van seguidos
+- En canchas, un servicio equivale a una cancha: sus turnos duran lo mismo que el servicio y van seguidos
 - Las reservas confirmadas pasan a 'completed' cuando pasa la hora de fin
 - Todas las horas se guardan con zona (timestamptz) y se muestran en America/Bogota
 - Las páginas de información (`/privacidad`, `/terminos`, `/cancelaciones`, `/ayuda`, `/contacto`, `/quienes-somos`) explican estas reglas: si una cambia, se cambia también ahí. Los datos de contacto salen de `CONTACT_*` en `frontend/.env.local`, nunca del código. Antes de cobrar de verdad, `IS_TRIAL` pasa a false en `frontend/lib/server/site.ts`
@@ -98,15 +104,15 @@ Todos los endpoints retornan:
   timestamp: string
 }
 
-## Alcance del MVP — mono-vertical, B2B antes de B2C
-- El MVP cubre **un solo vertical: canchas deportivas (`sports_field`)**. Barberías, belleza y profesionales llegan en V2+.
+## Alcance — canchas y barberías
+- Empezó con **canchas deportivas (`sports_field`)**. El 2026-12-22 Brayhan pidió abrir ya **barberías (`barbershop`)** en el mismo sitio. Siguen maquillaje y veterinarias; salud queda de última y pide revisión legal (datos sensibles).
 - Se construye **primero el lado B2B** (negocio: perfil, canchas, agenda) y **después el B2C** (usuario: búsqueda, reserva, pago) — el B2C necesita datos reales creados por el B2B para probarse.
 - Notificaciones (WhatsApp + email) **sí están en el MVP** — reducen no-shows y dan confianza al negocio piloto.
 - Reseñas (`reviews`) **no están en el MVP** — dependen de tener historial de reservas `completed`, que no existe en las primeras semanas. Pasan a V2.
-- `staff_members` y `bookings.staff_member_id` existen en el esquema desde el MVP pero no se usan en ningún flujo de canchas — están ahí para no migrar de nuevo cuando se agregue el vertical de barberías.
+- `staff_members` y `bookings.staff_member_id` se usan en barberías; en canchas quedan vacíos.
 
 ## Lo que NO va en el MVP
-- Barberías, belleza, profesionales (un solo vertical hasta validar el piloto)
+- Belleza, veterinarias y profesionales
 - Reseñas (`reviews`)
 - Comisión, boost de visibilidad, reportes premium B2B
 - App móvil nativa
@@ -116,7 +122,7 @@ Todos los endpoints retornan:
 - Pago total (solo depósito por ahora)
 
 ## Roadmap post-MVP
-- **V2 — segundo vertical (barberías):** activa `staff_members` (obligatorio en este vertical) y agenda por empleado. Sin reviews ni comisión todavía — el objetivo es validar que el modelo de datos multi-vertical funciona sin reescribir esquema.
+- **V2 — más categorías:** maquillaje y veterinarias, sobre la agenda por persona que ya usan las barberías. Sin reviews ni comisión todavía.
 - **V3 — monetización:** reseñas (solo si `booking.status = 'completed'`), comisión 4-7% por reserva pagada en plataforma, boost de visibilidad.
 - **V4 — premium B2B / tercer vertical:** reportes avanzados y multi-sede para negocios; posible tercer vertical (`beauty_center` o `professional`).
 - Backlog sin fecha: app móvil nativa, facturación DIAN, IA de precios dinámicos, pago del total de la reserva (vs. depósito).
@@ -170,13 +176,16 @@ is_active BOOL, deleted_at
 
 ### staff_members
 id UUID PK, business_id FK, name,
-role VARCHAR, is_active BOOL
-← En MVP de canchas: no se usa. En barbería V2: obligatorio
+role VARCHAR, is_active BOOL,
+service_ids UUID[] NULLABLE,  ← servicios que hace; null = todos
+days_off INT[],  ← 0 = domingo
+created_at, deleted_at
+← Obligatorio en barberías; en canchas no se usa
 
 ### closures
-id UUID PK, business_id FK, service_id FK,
+id UUID PK, business_id FK, service_id FK NULLABLE, staff_member_id FK NULLABLE,  ← exactamente uno de los dos
 start_time TIMESTAMPTZ, end_time TIMESTAMPTZ, created_at, deleted_at
-← Rato en que una cancha no recibe reservas aunque el horario la tenga abierta
+← Rato en que una cancha o un barbero no recibe reservas aunque el horario la tenga abierta
 
 ### business_members
 id UUID PK, business_id FK, user_id FK NULLABLE, name,
@@ -229,10 +238,10 @@ rating INT CHECK(1-5), comment TEXT, created_at
 ## Flujos principales del MVP
 
 ### Onboarding negocio
-registro → nombre y ubicación → canchas → duración, horario y precio → anticipo → publicar
+registro → tipo de negocio → nombre y ubicación → canchas (duración, horario, precio) o barbería (servicios con precio, barberos, horario) → anticipo → publicar
 
 ### Reserva de usuario
-buscar por ciudad → qué (tipo de cancha) → cuándo (duración, día, hora) → nombre y celular → pagar depósito → reserva lista, con enlace privado
+portada por ciudad y categoría → qué (tipo de cancha o servicio) → cuándo (duración o barbero, día, hora) → nombre y celular → pagar depósito, o código si no hay anticipo → reserva lista, con enlace privado
 
 ### Cancelación
 cliente abre su enlace → ve cuánto le devuelven → cancela → la hora queda libre → notificar negocio

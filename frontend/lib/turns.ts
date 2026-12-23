@@ -41,6 +41,22 @@ export interface Hour {
 
 export type FreeByCourt = { serviceId: string; turns: FreeTurn[] }[];
 
+/** Las horas libres de cada persona para un servicio. */
+export type FreeByStaff = { serviceId: string; staffMemberId: string; turns: FreeTurn[] }[];
+
+/** Cada hora sale una vez, aunque la tengan libre varias personas. Null: con cualquiera. */
+export function appointmentsOf(
+  free: FreeByStaff,
+  staffId: string | null,
+): Omit<Hour, 'serviceIds'>[] {
+  const turns = free
+    .filter(({ staffMemberId }) => !staffId || staffMemberId === staffId)
+    .flatMap((each) => each.turns);
+  return [...new Map(turns.map((turn) => [turn.startTime, turn])).values()]
+    .map(({ startTime, endTime, priceCents }) => ({ startTime, endTime, totalCents: priceCents }))
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
 /** Cada hora sale una vez, aunque la tengan libre varias canchas. */
 export function hoursOf(free: FreeByCourt, courtIds: string[], turns: number): Hour[] {
   const hours = new Map<string, Hour>();
@@ -75,8 +91,9 @@ export function byPeriod<T extends { startTime: string }>(hours: T[]) {
   })).filter((period) => period.hours.length > 0);
 }
 
-/** El mismo redondeo a pesos que hace el servidor al crear la reserva. */
+/** El mismo redondeo a pesos que hace el servidor al crear la reserva. Cero si no pide anticipo. */
 export function depositOf(totalCents: number, percentage: number): number {
+  if (percentage === 0) return 0;
   const pesos = Math.round((totalCents * percentage) / 100 / 100);
   return Math.min(totalCents, Math.max(1, pesos) * 100);
 }
