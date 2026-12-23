@@ -97,6 +97,10 @@ export default function HelpPage() {
             Sí. En Mi negocio invitas a un encargado. Maneja la agenda, los clientes y los datos del
             negocio, pero no ve tus cuentas.
           </Question>
+          <Question title="Olvidé la contraseña de mi negocio">
+            <TextLink href="/recuperar">Pide un código</TextLink> con el correo de tu cuenta y
+            escribe una contraseña nueva.
+          </Question>
           <Question title="Cancelé una reserva pagada, ¿qué sigue?">
             Debes devolver el anticipo completo por el medio que acuerdes con el cliente, y después
             marcar la devolución como hecha.

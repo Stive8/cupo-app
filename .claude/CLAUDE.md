@@ -5,7 +5,7 @@
 - Base de datos: PostgreSQL + TypeORM
 - Frontend: Next.js (fase 2)
 - Pagos: Wompi (PSE + tarjeta)
-- Notificaciones: Twilio WhatsApp + Resend email
+- Notificaciones: Twilio WhatsApp + correo (Brevo mientras no haya dominio propio, después Resend)
 
 ## Arquitectura
 - Monolito modular NestJS — un módulo por dominio
@@ -75,6 +75,7 @@ backend/src/
 - El cliente cambia la hora hasta 24h antes, solo entre canchas iguales, y nunca a una que valga menos de lo que ya pagó
 - "Mis reservas" se abre con el celular y un código de 6 dígitos (10 minutos, 5 intentos, un solo uso). Solo un celular verificado así muestra sus reservas. Sin Twilio y en modo de pruebas, el código sale en pantalla
 - Con correo y contraseña solo se registran los negocios
+- Contraseña olvidada (`/recuperar`): código de 6 dígitos al correo, con los mismos límites que el del celular. Sin correo configurado y en modo de pruebas, sale en pantalla: quien sepa el correo de un negocio puede entrar, así que hay que conectar el correo antes de abrir a desconocidos. Cambiarla cierra las sesiones abiertas
 - Al cancelar una reserva pagada, el pago pasa a 'refund_pending' hasta que el dueño marca la devolución
 - Un servicio equivale a una cancha: sus turnos duran lo mismo que el servicio y van seguidos
 - Las reservas confirmadas pasan a 'completed' cuando pasa la hora de fin
@@ -137,6 +138,7 @@ Todos los endpoints retornan:
 
 ### users
 id UUID PK, email NULLABLE, password_hash NULLABLE, full_name, phone,
+password_changed_at TIMESTAMPTZ,  ← una sesión anterior a esa hora no sirve
 phone_verified_at TIMESTAMPTZ,  ← quien entra con celular no tiene correo ni contraseña
 role ENUM('customer','business_owner','business_staff','admin'),
 created_at, deleted_at
@@ -144,6 +146,10 @@ created_at, deleted_at
 ### phone_codes
 id UUID PK, phone, code_hash, attempts INT, expires_at, created_at, deleted_at  ← deleted_at al usarlo
 ← Códigos para entrar con el celular
+
+### password_codes
+Igual que `phone_codes`, con email en vez de phone
+← Códigos para cambiar la contraseña olvidada
 
 ### businesses
 id UUID PK, owner_id FK(users), name,

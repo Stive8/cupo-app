@@ -9,7 +9,6 @@ import {
   Not,
   Repository,
 } from 'typeorm';
-import { Resend } from 'resend';
 import { Twilio } from 'twilio';
 import { APP_TIME_ZONE } from '../common/constants';
 import { bookingLink } from '../bookings/booking-link';
@@ -21,6 +20,7 @@ import {
 import { formatCents } from '../common/money';
 import { Payment, PaymentStatus } from '../payments/entities/payment.entity';
 import { User } from '../users/entities/user.entity';
+import { EmailService } from './email.service';
 import {
   Notification,
   NotificationChannel,
@@ -44,7 +44,6 @@ const RETRY_BACKOFF_MS = [60 * 1000, 5 * 60 * 1000];
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
   private readonly twilioClient: Twilio | null;
-  private readonly resendClient: Resend | null;
   private dispatching = false;
 
   constructor(
@@ -55,14 +54,12 @@ export class NotificationsService {
     private readonly bookingsRepository: Repository<Booking>,
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
+    private readonly emailService: EmailService,
   ) {
     const twilioSid = this.config.get<string>('TWILIO_ACCOUNT_SID');
     const twilioToken = this.config.get<string>('TWILIO_AUTH_TOKEN');
     this.twilioClient =
       twilioSid && twilioToken ? new Twilio(twilioSid, twilioToken) : null;
-
-    const resendApiKey = this.config.get<string>('RESEND_API_KEY');
-    this.resendClient = resendApiKey ? new Resend(resendApiKey) : null;
   }
 
   /** Avisa al cliente (con recordatorios) y al dueño del negocio. */
@@ -316,22 +313,14 @@ export class NotificationsService {
         }
         await this.sendWhatsApp(phone, message);
       } else {
-        if (!this.resendClient) {
-          throw new Error('Resend no está configurado (RESEND_API_KEY)');
-        }
         if (!recipient?.email) {
           throw new Error('El destinatario no tiene correo');
         }
-        // Resend no lanza excepciones: devuelve el error en la respuesta.
-        const { error } = await this.resendClient.emails.send({
-          from: this.config.get<string>('RESEND_FROM_EMAIL') ?? '',
+        await this.emailService.send({
           to: recipient.email,
           subject: this.buildSubject(notification.type, forOwner),
           text: message,
         });
-        if (error) {
-          throw new Error(`Resend: ${error.message}`);
-        }
       }
 
       notification.status = NotificationStatus.SENT;

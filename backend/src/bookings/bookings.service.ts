@@ -33,7 +33,7 @@ import {
   Business,
   BusinessStatus,
 } from '../businesses/entities/business.entity';
-import { lockPhone } from '../common/lock-phone';
+import { lockContact } from '../common/lock-contact';
 import {
   addDays,
   atMinute,
@@ -113,7 +113,7 @@ export class BookingsService implements OnApplicationBootstrap {
 
     return this.dataSource.transaction(async (manager) => {
       // Poner en fila las reservas de un celular hace exacto el límite.
-      await lockPhone(manager, customerPhone);
+      await lockContact(manager, customerPhone);
       const pending = await manager.count(Booking, {
         where: { customerPhone, status: BookingStatus.PENDING },
       });

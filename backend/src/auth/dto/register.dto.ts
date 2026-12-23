@@ -6,9 +6,9 @@ import {
   IsString,
   Matches,
   MaxLength,
-  MinLength,
 } from 'class-validator';
 import { NormalizeEmail, NormalizePhone, Trim } from '../../common/transforms';
+import { IsNewPassword } from '../../common/decorators/is-new-password.decorator';
 import { UserRole } from '../../users/entities/user.entity';
 
 export class RegisterDto {
@@ -16,10 +16,7 @@ export class RegisterDto {
   @IsEmail({}, { message: 'Escribe un correo válido' })
   email: string;
 
-  // bcrypt solo usa los primeros 72 bytes.
-  @IsString()
-  @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres' })
-  @MaxLength(72, { message: 'La contraseña puede tener máximo 72 caracteres' })
+  @IsNewPassword()
   password: string;
 
   @Trim()

@@ -28,7 +28,7 @@ export class AuthService {
       throw new ConflictException(EMAIL_TAKEN);
     }
 
-    const passwordHash = await bcrypt.hash(dto.password, PASSWORD_SALT_ROUNDS);
+    const passwordHash = await this.hashPassword(dto.password);
     const user = await this.usersService.create(
       {
         email: dto.email,
@@ -79,6 +79,10 @@ export class AuthService {
       );
     }
     return this.login(dto, manager);
+  }
+
+  hashPassword(password: string): Promise<string> {
+    return bcrypt.hash(password, PASSWORD_SALT_ROUNDS);
   }
 
   buildAuthResponse({ id, role, email, fullName }: User) {

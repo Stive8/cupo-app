@@ -1,36 +1,10 @@
-import {
-  Column,
-  CreateDateColumn,
-  DeleteDateColumn,
-  Entity,
-  Index,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
+import { Column, Entity, Index } from 'typeorm';
+import { OneTimeCode } from './one-time-code.entity';
 
-/** Código de 6 dígitos enviado a un celular. Se guarda su huella, no el código. */
+/** Para entrar con el celular. */
 @Entity('phone_codes')
-@Index('IDX_phone_codes_phone_created', ['phone', 'createdAt'])
-export class PhoneCode {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
-
-  @Column({ type: 'varchar', length: 20 })
-  phone: string;
-
-  @Column({ name: 'code_hash', type: 'varchar', length: 64 })
-  codeHash: string;
-
-  @Column({ name: 'expires_at', type: 'timestamptz' })
-  expiresAt: Date;
-
-  /** Veces que se escribió mal. */
-  @Column({ type: 'int', default: 0 })
-  attempts: number;
-
-  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
-  createdAt: Date;
-
-  /** Se marca al usarlo: cada código sirve una vez. */
-  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamptz' })
-  deletedAt: Date | null;
+@Index('IDX_phone_codes_phone_created', ['recipient', 'createdAt'])
+export class PhoneCode extends OneTimeCode {
+  @Column({ name: 'phone', type: 'varchar', length: 20 })
+  recipient: string;
 }
