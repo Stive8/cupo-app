@@ -67,7 +67,11 @@ backend/src/
 - Una reserva sin pagar vence a los 15 minutos y libera la hora; máximo 3 sin pagar por celular
 - Reservar no pide cuenta: nombre y celular. La reserva se maneja con un enlace privado (`/r/<enlace>`, firmado con `JWT_SECRET`, no se guarda); al corregir el celular cambia el enlace y el anterior deja de servir
 - El cliente pide un tipo de cancha y se le asigna cualquiera libre, o elige una
-- El cliente cancela hasta que empiece. Con más de 24h le devuelven el anticipo; con menos, se lo queda el negocio. El dueño cancela hasta que empiece y siempre devuelve
+- El cliente cancela hasta que empiece. Con más de 24h le devuelven el anticipo; con menos, el negocio se queda solo con el anticipo pagado por la app: lo cobrado aparte se devuelve. El dueño cancela hasta que empiece y siempre devuelve todo
+- Al reservar se manda el precio que vio el cliente (`totalCents`) y al cancelar lo que se le dijo que perdía (`keptCents`): si ya no coinciden, el servidor responde 409 y no hace nada
+- No se borra un negocio con devoluciones pendientes
+- Quien reserva ve el celular del negocio (`businesses.phone`) para escribirle por WhatsApp. Sin Twilio, la app no promete mensajes
+- Dentro de una transacción, toda consulta usa su `manager`: pedir otra conexión ahí bloquea la app con muchas reservas a la vez
 - El cliente cambia la hora hasta 24h antes, solo entre canchas iguales, y nunca a una que valga menos de lo que ya pagó
 - "Mis reservas" se abre con el celular y un código de 6 dígitos (10 minutos, 5 intentos, un solo uso). Solo un celular verificado así muestra sus reservas. Sin Twilio y en modo de pruebas, el código sale en pantalla
 - Con correo y contraseña solo se registran los negocios
@@ -138,7 +142,7 @@ id UUID PK, phone, code_hash, attempts INT, expires_at, created_at, deleted_at  
 ### businesses
 id UUID PK, owner_id FK(users), name,
 vertical ENUM('sports_field','barbershop','beauty_center','professional'),
-description, address, city, city_code VARCHAR(5) (código DANE), lat FLOAT, lng FLOAT,
+description, phone VARCHAR(20) NULLABLE, address, city, city_code VARCHAR(5) (código DANE), lat FLOAT, lng FLOAT,
 opening_hours JSONB,  ← 7 posiciones, 0 = domingo; {open, close} en minutos, o null si no abre
 night_starts_at INT NULLABLE,  ← minuto del día; null si el precio es igual todo el día
 deposit_percentage INT,

@@ -88,7 +88,7 @@ export default async function ReviewPage({
           {formatRelativeDay(dayKey(held.startTime))}, {formatTimeRange(held)}
         </p>
         <p>
-          Te la guardamos hasta las {formatTime(held.expiresAt!)}. Solo falta pagar el anticipo.
+          Te la guardamos hasta las {formatTime(held.expiresAt!)} mientras pagas el anticipo.
         </p>
         <Link href={`/r/${held.link}/pagar`} className={actionClass('primary')}>
           Pagar {formatCents(held.depositCents)}
