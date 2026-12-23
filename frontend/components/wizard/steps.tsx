@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { CourtImage } from '@/components/court-image';
+import { CourtImage, CourtStrip } from '@/components/court-image';
 import { Chip, Note, Option, RoundButton, SelectField, TextField, Action } from '@/components/kit';
 import { COURT_KINDS, courtKind, nextCourtName } from '@/lib/courts';
 import {
@@ -670,16 +670,10 @@ export function ReviewStep({
     <>
       <Question title="Revisa y publica">Así te verán los clientes.</Question>
       <div className="overflow-hidden rounded-2xl border">
-        <div className="flex h-37.5 gap-0.5">
-          {draft.courts.slice(0, 3).map((court) => (
-            <CourtImage
-              key={court.id}
-              kind={court.kind}
-              photo={photos[court.id]?.url}
-              className="flex-1"
-            />
-          ))}
-        </div>
+        <CourtStrip
+          courts={draft.courts.map((court) => ({ ...court, photo: photos[court.id]?.url }))}
+          className="h-37.5"
+        />
         <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-4.5 py-4">
           <div>
             <h2 className="font-heading text-xl font-semibold">{draft.name}</h2>

@@ -356,7 +356,11 @@ function Board({
                 onClick={() => onOpen({ type: 'close', service })}
                 className="relative mb-2 block h-15 w-full cursor-pointer overflow-hidden rounded-[10px] text-left text-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               >
-                <CourtImage kind={service.kind} className="absolute inset-0 [&_svg]:opacity-20" />
+                <CourtImage
+                  kind={service.kind}
+                  crop
+                  className="absolute inset-0 [&_svg]:opacity-20"
+                />
                 <span className="relative block px-2.5">
                   <span className="block truncate leading-tight font-bold">{service.name}</span>
                   <span className="block truncate text-[13px] leading-tight">

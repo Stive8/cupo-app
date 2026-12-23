@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { StepHeader } from '@/components/booking/step-header';
 import { TurnPicker } from '@/components/booking/turn-picker';
-import { CourtImage, photoUrl } from '@/components/court-image';
+import { CourtStrip, photoUrl } from '@/components/court-image';
 import { summarizeHours } from '@/components/wizard/summary';
 import { groupCourts, type CourtGroup } from '@/lib/courts';
 import { dayKey, formatCents, formatDuration, formatMinute, isDay, plural } from '@/lib/format';
@@ -56,20 +56,12 @@ function Place({ business, courts }: { business: Business; courts: Service[] }) 
       <p className="text-muted-foreground">
         {business.address}, {business.city}
       </p>
-      <div className="mt-4 flex h-36 gap-2 overflow-hidden rounded-2xl sm:h-52">
-        {[...courts]
-          .sort((a, b) => Number(!!b.photoUpdatedAt) - Number(!!a.photoUpdatedAt))
-          .slice(0, 3)
-          .map((court) => (
-            <CourtImage
-              key={court.id}
-              kind={court.kind}
-              photo={photoUrl(court)}
-              alt={court.name}
-              className="flex-1"
-            />
-          ))}
-      </div>
+      {courts.length > 0 && (
+        <CourtStrip
+          courts={courts.map((court) => ({ ...court, photo: photoUrl(court) }))}
+          className="mt-4 h-36 rounded-2xl sm:h-52"
+        />
+      )}
     </>
   );
 }
