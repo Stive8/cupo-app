@@ -88,7 +88,8 @@ export class BusinessesService {
             businessId: In(businesses.map((b) => b.id)),
             isActive: true,
           },
-          order: { priceCents: 'ASC' },
+          // Con precios iguales, el orden no puede depender de la base.
+          order: { priceCents: 'ASC', name: 'ASC' },
         })
       : [];
     return businesses.map((business) => ({
