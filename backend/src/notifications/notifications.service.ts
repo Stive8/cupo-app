@@ -10,7 +10,7 @@ import {
   Repository,
 } from 'typeorm';
 import { Twilio } from 'twilio';
-import { APP_TIME_ZONE } from '../common/constants';
+import { APP_TIME_ZONE, DEFAULT_APP_URL } from '../common/constants';
 import { bookingLink } from '../bookings/booking-link';
 import {
   Booking,
@@ -35,7 +35,6 @@ import {
 const REMINDER_24H_MS = 24 * 60 * 60 * 1000;
 const REMINDER_1H_MS = 60 * 60 * 1000;
 const DISPATCH_BATCH_SIZE = 50;
-const DEFAULT_APP_URL = 'http://localhost:3001';
 
 // Máximo 3 intentos de envío en total. RETRY_BACKOFF_MS[i] es la espera antes
 // del intento (i+2)-ésimo, es decir el gap tras la i-ésima falla: 1 min antes
@@ -48,6 +47,8 @@ const RETRY_BACKOFF_MS = [60 * 1000, 5 * 60 * 1000];
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
   private readonly twilioClient: Twilio | null;
+  /** En la prueba gratis de Twilio solo se le puede escribir a estos celulares. */
+  private readonly testPhones: string[];
   private dispatching = false;
 
   constructor(
@@ -64,6 +65,10 @@ export class NotificationsService {
     const twilioToken = this.config.get<string>('TWILIO_AUTH_TOKEN');
     this.twilioClient =
       twilioSid && twilioToken ? new Twilio(twilioSid, twilioToken) : null;
+    this.testPhones = (this.config.get<string>('WHATSAPP_TEST_PHONES') ?? '')
+      .split(',')
+      .map((phone) => phone.trim())
+      .filter(Boolean);
   }
 
   /** Avisa al cliente (con recordatorios) y al dueño del negocio. */
@@ -138,8 +143,14 @@ export class NotificationsService {
     );
   }
 
-  canSendWhatsApp(): boolean {
-    return this.twilioClient !== null;
+  /**
+   * Si a ese celular le llegan mensajes; sin celular, si le llegan a cualquiera.
+   * Durante la prueba gratis no se le promete nada a quien no está en ella.
+   */
+  canSendWhatsApp(phone?: string): boolean {
+    if (!this.twilioClient) return false;
+    if (this.testPhones.length === 0) return true;
+    return phone !== undefined && this.testPhones.includes(phone);
   }
 
   async sendWhatsApp(phone: string, body: string): Promise<void> {
@@ -147,6 +158,9 @@ export class NotificationsService {
       throw new Error(
         'Twilio no está configurado (TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN)',
       );
+    }
+    if (!this.canSendWhatsApp(phone)) {
+      throw new Error('Ese celular no está en la prueba de WhatsApp');
     }
     await this.twilioClient.messages.create({
       from: `whatsapp:${this.config.get<string>('TWILIO_WHATSAPP_FROM')}`,
