@@ -14,6 +14,7 @@ const NULLABLE = [
   'metadata',
   'nightStartsAt',
   'holidayHours',
+  'directPayment',
 ] as const;
 
 export class UpdateBusinessDto extends IntersectionType(

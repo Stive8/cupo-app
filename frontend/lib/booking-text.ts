@@ -5,7 +5,9 @@ import type { BookingView, OwnBooking } from './types/api';
 export function bookingTitle(booking: OwnBooking): string {
   switch (booking.status) {
     case 'pending':
-      return 'Falta pagar el anticipo';
+      return booking.paymentReportedAt
+        ? 'El negocio está revisando tu pago'
+        : 'Falta pagar el anticipo';
     case 'confirmed':
       return 'Tu reserva está lista';
     case 'completed':
@@ -19,10 +21,13 @@ export function bookingTitle(booking: OwnBooking): string {
  * Si todavía viene. Mira la hora además del estado: con el backend dormido, una
  * reserva que ya pasó o venció puede seguir sin cerrarse.
  */
-export function isUpcoming({ status, endTime, expiresAt }: OwnBooking): boolean {
+export function isUpcoming({ status, endTime, expiresAt, paymentReportedAt }: OwnBooking): boolean {
   const now = Date.now();
-  if (status === 'pending') return !!expiresAt && Date.parse(expiresAt) > now;
-  return status === 'confirmed' && Date.parse(endTime) > now;
+  // Si ya avisó que pagó, la hora no se vence.
+  if (status === 'pending' && !paymentReportedAt) {
+    return !!expiresAt && Date.parse(expiresAt) > now;
+  }
+  return (status === 'pending' || status === 'confirmed') && Date.parse(endTime) > now;
 }
 
 /** Por qué se canceló y qué pasó con la plata. */
@@ -37,7 +42,9 @@ export function cancelledNote(booking: OwnBooking): string {
       : 'Venció porque no recibimos el pago a tiempo. La hora quedó libre.',
     payment_rejected: paidSomething
       ? 'Un pago fue rechazado y, cuando entró el otro, la hora ya no estaba disponible.'
-      : 'El pago fue rechazado y la hora quedó libre. No se te cobró nada.',
+      : booking.paymentReportedAt
+        ? 'El negocio dice que no le llegó tu pago, y la hora quedó libre. Si sí pagaste, escríbele y muéstrale el comprobante.'
+        : 'El pago fue rechazado y la hora quedó libre. No se te cobró nada.',
   }[booking.cancellationReason ?? 'customer'];
   return [
     reason,

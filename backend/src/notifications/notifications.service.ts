@@ -368,6 +368,8 @@ export class NotificationsService {
         return forOwner
           ? 'Una reserva cambió de hora'
           : 'Tu reserva cambió de hora';
+      case NotificationType.PAYMENT_REPORTED:
+        return 'Confirma si te llegó un pago';
     }
   }
 
@@ -421,15 +423,19 @@ export class NotificationsService {
         return forOwner
           ? `Cambió una reserva en ${businessName}: ahora es "${serviceName}" el ${startTime}. Cliente: ${contact}.`
           : `Tu reserva en ${businessName} cambió: ahora es "${serviceName}" el ${startTime}.${link}`;
+      case NotificationType.PAYMENT_REPORTED:
+        return `${contact} dice que ya te pagó ${formatCents(booking.depositCents)} por "${serviceName}" en ${businessName}, el ${startTime}. Revisa tu cuenta y confirma en tu agenda si te llegó.`;
     }
   }
 
-  private whyCancelled({ cancellationReason }: Booking): string {
-    switch (cancellationReason) {
+  private whyCancelled(booking: Booking): string {
+    switch (booking.cancellationReason) {
       case CancellationReason.EXPIRED:
         return ' porque el pago no llegó a tiempo';
       case CancellationReason.PAYMENT_REJECTED:
-        return ' porque el pago fue rechazado';
+        return booking.paymentReportedAt
+          ? ' porque el negocio no encontró el pago'
+          : ' porque el pago fue rechazado';
       case CancellationReason.CUSTOMER:
         return ' por quien reservó';
       case CancellationReason.BUSINESS:

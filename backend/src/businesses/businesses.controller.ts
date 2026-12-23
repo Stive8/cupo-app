@@ -69,7 +69,7 @@ export class BusinessesController {
     description: 'Negocio no encontrado o no activo',
   })
   findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.businessesService.findOnePublic(id);
+    return this.businessesService.findProfile(id);
   }
 
   @Panel()

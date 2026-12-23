@@ -104,7 +104,10 @@ describe('Booking history (e2e)', () => {
       'cancelled customer',
       'refunded business',
     ]);
-    expect(events[1].details).toEqual({ amountCents: booking.depositCents });
+    expect(events[1].details).toEqual({
+      amountCents: booking.depositCents,
+      provider: 'wompi',
+    });
     expect(events[2].details).toMatchObject({
       from: { serviceName: 'Cancha inicial', totalCents: PRICE },
       to: { startTime: moved, staffName: null },

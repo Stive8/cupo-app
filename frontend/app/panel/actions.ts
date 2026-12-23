@@ -9,6 +9,7 @@ import type {
   BusinessVertical,
   BusinessWithServices,
   DayHours,
+  DirectPayment,
   ExpenseCategory,
   MoveOption,
   Payment,
@@ -50,6 +51,8 @@ export interface BusinessInput {
   holidayHours: DayHours;
   nightStartsAt: number | null;
   depositPercentage: number;
+  /** Solo lo cambia el dueño. */
+  directPayment: DirectPayment | null;
 }
 
 /** Quien atiende. Sin lista de servicios, los hace todos. */
@@ -156,6 +159,10 @@ export const cancelBooking = async (id: string) =>
 
 export const collectPayment = async (bookingId: string, provider: 'cash' | 'transfer') =>
   change<Payment>('POST', `/payments/booking/${bookingId}/collect`, { provider });
+
+/** Si le llegó el anticipo que el cliente dice que pagó. */
+export const answerPayment = async (bookingId: string, received: boolean) =>
+  change('POST', `/payments/booking/${bookingId}/answer`, { received });
 
 export const undoCollect = async (paymentId: string) => change('DELETE', `/payments/${paymentId}`);
 

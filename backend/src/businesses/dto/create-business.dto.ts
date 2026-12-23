@@ -26,6 +26,7 @@ import { ServiceDataDto } from '../../services/dto/create-service.dto';
 import { BusinessVertical } from '../entities/business.entity';
 import type { DayHours } from '../entities/business.entity';
 import { OPEN_VERTICALS } from '../verticals';
+import { DirectPaymentDto } from './direct-payment.dto';
 import { IsDayHours, IsOpeningHours } from './opening-hours.validator';
 
 const CITY_CODES = CITIES.map((city) => city.code);
@@ -81,6 +82,12 @@ export class CreateBusinessDto {
   @Min(0)
   @Max(100)
   depositPercentage?: number;
+
+  /** A dónde le pagan el anticipo por fuera de Cupo; null para no recibirlo así. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => DirectPaymentDto)
+  directPayment?: DirectPaymentDto | null;
 
   @IsOpeningHours()
   openingHours: DayHours[];

@@ -44,8 +44,8 @@ export default function AboutPage() {
         </p>
         {IS_TRIAL && (
           <p>
-            Hoy Cupo es un proyecto en pruebas. Los pagos son simulados, así que puedes probarlo
-            todo sin gastar nada. Si algo no funciona o no se entiende,{' '}
+            Hoy Cupo es un proyecto en pruebas. Los pagos por la app son simulados; solo pagas de
+            verdad si el negocio te da su Nequi o su llave Bre-B. Si algo no funciona o no se entiende,{' '}
             <TextLink href="/contacto">cuéntanos</TextLink>.
           </p>
         )}

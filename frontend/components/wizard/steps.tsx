@@ -752,7 +752,11 @@ export function PriceStep({ draft, change }: StepProps) {
 
 const DEPOSITS = [0, 20, 30, 50];
 
-export function DepositStep({ draft, change }: StepProps) {
+export function DepositStep({
+  draft,
+  change,
+  hidesAccount = false,
+}: StepProps & { hidesAccount?: boolean }) {
   const isBarber = isBarbershop(draft);
   const service = offeredServices(draft)[0];
   const price = ((isBarber ? service?.price : draft.courts[0]?.price) ?? 0) * 100;
@@ -803,7 +807,48 @@ export function DepositStep({ draft, change }: StepProps) {
         {formatCents(price)}. Si pides anticipo y no lo paga en 15 minutos,{' '}
         {isBarber ? 'la hora' : 'el turno'} vuelve a quedar libre.
       </p>
+      {draft.depositPercentage > 0 && !hidesAccount && (
+        <DirectPaymentFields draft={draft} change={change} />
+      )}
     </>
+  );
+}
+
+function DirectPaymentFields({ draft, change }: StepProps) {
+  return (
+    <section className="flex flex-col gap-5 border-t pt-6">
+      <div>
+        <h2 className="letrero-2">¿A dónde te pagan el anticipo?</h2>
+        <p className="mt-2 text-muted-foreground">
+          Llega directo a tu cuenta, sin pasar por Cupo. Quien reserva te avisa que pagó, y tú
+          confirmas si te llegó. Solo lo ve quien aparta una hora.
+        </p>
+      </div>
+      <TextField
+        label="A nombre de quién está la cuenta"
+        value={draft.payHolder}
+        onChange={({ target }) => change({ payHolder: target.value })}
+        maxLength={80}
+      />
+      <PhoneField
+        label="Nequi"
+        value={draft.payNequi}
+        onChange={(payNequi) => change({ payNequi })}
+      />
+      <TextField
+        label="Llave Bre-B"
+        value={draft.payBreb}
+        onChange={({ target }) => change({ payBreb: target.value })}
+        maxLength={92}
+        autoCapitalize="none"
+        autoComplete="off"
+        spellCheck={false}
+      />
+      <p className="text-muted-foreground">
+        Con uno de los dos basta. Si dejas todo en blanco, el pago es un ensayo mientras Cupo está
+        en pruebas y no te llega plata.
+      </p>
+    </section>
   );
 }
 
@@ -864,7 +909,7 @@ export function ReviewStep({
     ['Nombre y celular', `${draft.name}, ${draft.phone}`, 'nombre'],
     ['Ubicación', place, 'lugar'],
     ...offer,
-    ['Anticipo', describeDeposit(draft.depositPercentage), 'anticipo'],
+    ['Anticipo', describeDeposit(draft.depositPercentage, !!draft.payHolder), 'anticipo'],
   ];
 
   return (

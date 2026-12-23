@@ -69,6 +69,7 @@ export class AccountsService {
         cash: ofKind('cash'),
         transfer: ofKind('transfer'),
         wompi: ofKind('wompi'),
+        direct: ofKind('direct'),
       },
       movements: period === 'day' ? movements : [],
       days: period === 'day' ? [] : days,

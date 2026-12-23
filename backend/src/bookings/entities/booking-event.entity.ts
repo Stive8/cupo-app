@@ -14,8 +14,10 @@ import { Booking, CancellationReason } from './booking.entity';
 
 export enum BookingEventType {
   CREATED = 'created',
-  /** Entró el anticipo por la app. */
+  /** Entró el anticipo: por la app, o el negocio confirmó que le llegó. */
   PAID = 'paid',
+  /** Dice que ya le pagó el anticipo al negocio. */
+  PAYMENT_REPORTED = 'payment_reported',
   MOVED = 'moved',
   PHONE_CORRECTED = 'phone_corrected',
   COLLECTED = 'collected',

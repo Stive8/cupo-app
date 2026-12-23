@@ -54,8 +54,8 @@ import { lockContact } from '../common/lock-contact';
 import { dayOf, lastBookableDay, MINUTE_MS, Range } from '../common/time';
 import { formatCents } from '../common/money';
 import {
+  DEPOSIT_PROVIDERS,
   Payment,
-  PaymentProvider,
   PaymentStatus,
 } from '../payments/entities/payment.entity';
 import { Service } from '../services/entities/service.entity';
@@ -159,7 +159,7 @@ export class BookingsService implements OnApplicationBootstrap {
       });
       if (pending >= MAX_PENDING_BOOKINGS) {
         throw new ConflictException(
-          `Ese celular tiene ${pending} reservas sin pagar. Paga una o espera ${PENDING_HOLD_MINUTES} minutos`,
+          `Ese celular tiene ${pending} reservas sin pagar o por confirmar. Paga una o espera ${PENDING_HOLD_MINUTES} minutos`,
         );
       }
 
@@ -802,18 +802,38 @@ export class BookingsService implements OnApplicationBootstrap {
     const changeUntil = this.changeUntil(view);
     const inTime = changeUntil > new Date();
     const isConfirmed = view.status === BookingStatus.CONFIRMED;
-    const cancelKeptCents = isConfirmed && !inTime ? view.appPaidCents : 0;
+    const cancelKeptCents = isConfirmed && !inTime ? view.depositPaidCents : 0;
     return {
       ...view,
       link: this.linkOf({ id: view.id, customerPhone }),
       changeUntil,
       canChange: isConfirmed && inTime,
       canCancel:
-        view.status === BookingStatus.PENDING ||
+        (view.status === BookingStatus.PENDING && !view.paymentReportedAt) ||
         (isConfirmed && view.startTime > new Date()),
+      canReportPayment: this.canReportPayment(view),
       cancelRefundCents: isConfirmed ? view.paidCents - cancelKeptCents : 0,
       cancelKeptCents,
     };
+  }
+
+  /** Pudo pagar a tiempo y avisar tarde: si la hora sigue libre, se recupera. */
+  canReportPayment({
+    status,
+    cancellationReason,
+    paymentReportedAt,
+    startTime,
+  }: Pick<
+    Booking,
+    'status' | 'cancellationReason' | 'paymentReportedAt' | 'startTime'
+  >): boolean {
+    if (paymentReportedAt) return false;
+    return (
+      status === BookingStatus.PENDING ||
+      (status === BookingStatus.CANCELLED &&
+        cancellationReason === CancellationReason.EXPIRED &&
+        startTime > new Date())
+    );
   }
 
   /**
@@ -864,7 +884,12 @@ export class BookingsService implements OnApplicationBootstrap {
       where: { status: PaymentStatus.REFUND_PENDING, booking: { businessId } },
       select: { id: true, bookingId: true },
     });
-    const [started, refund] = await Promise.all([
+    const [confirm, started, refund] = await Promise.all([
+      this.findViews({
+        businessId,
+        status: BookingStatus.PENDING,
+        paymentReportedAt: Not(IsNull()),
+      }),
       this.findViews({
         businessId,
         status: In(PLAYED_OR_BOOKED),
@@ -875,7 +900,11 @@ export class BookingsService implements OnApplicationBootstrap {
         ? this.findViews({ id: In(refunds.map((p) => p.bookingId)) })
         : [],
     ]);
-    return { collect: started.filter((b) => b.balanceCents > 0), refund };
+    return {
+      confirm,
+      collect: started.filter((b) => b.balanceCents > 0),
+      refund,
+    };
   }
 
   /** Los clientes salen de las reservas; el celular identifica a cada uno. */
@@ -925,15 +954,18 @@ export class BookingsService implements OnApplicationBootstrap {
     return this.dataSource.transaction(async (manager) => {
       const booking = await this.lockByLink(manager, link);
       this.assertCancellable(booking);
+      if (this.isUnderReview(booking)) {
+        throw new ConflictException(
+          'El negocio está revisando tu pago. Escríbele si quieres cancelar',
+        );
+      }
       const isConfirmed = booking.status === BookingStatus.CONFIRMED;
       if (isConfirmed && booking.startTime <= new Date()) {
         throw new ConflictException('Esta reserva ya empezó');
       }
       const inTime = this.changeUntil(booking) > new Date();
       const paid = await this.paidCents(manager, booking);
-      const kept = inTime
-        ? 0
-        : await this.paidCents(manager, booking, PaymentProvider.WOMPI);
+      const kept = inTime ? 0 : await this.paidCents(manager, booking, true);
       // Pudo pagar, o pasar el límite de 24 h, mientras miraba la pantalla.
       if (kept !== keptCents || paid - kept !== refundCents) {
         throw new ConflictException(
@@ -1058,12 +1090,12 @@ export class BookingsService implements OnApplicationBootstrap {
   private async paidCents(
     manager: EntityManager,
     booking: Booking,
-    provider?: PaymentProvider,
+    onlyDeposit = false,
   ): Promise<number> {
     const paid = await manager.sum(Payment, 'amountCents', {
       bookingId: booking.id,
       status: PaymentStatus.APPROVED,
-      ...(provider && { provider }),
+      ...(onlyDeposit && { provider: In(DEPOSIT_PROVIDERS) }),
     });
     return paid ?? 0;
   }
@@ -1109,6 +1141,12 @@ export class BookingsService implements OnApplicationBootstrap {
         manager,
       );
       this.assertCancellable(booking);
+      // Si la plata ya entró hay que devolverla, y eso solo lo sabe el negocio.
+      if (this.isUnderReview(booking)) {
+        throw new ConflictException(
+          'Primero di si te llegó el pago de esta reserva',
+        );
+      }
       if (!booking.byBusiness && booking.startTime <= new Date()) {
         throw new BadRequestException(
           'No se puede cancelar una reserva que ya empezó',
@@ -1154,7 +1192,7 @@ export class BookingsService implements OnApplicationBootstrap {
         status: PaymentStatus.APPROVED,
         // Un cobro borrado por error no se devuelve.
         deletedAt: IsNull(),
-        ...(!refundsDeposit && { provider: Not(PaymentProvider.WOMPI) }),
+        ...(!refundsDeposit && { provider: Not(In(DEPOSIT_PROVIDERS)) }),
       },
       { status: PaymentStatus.REFUND_PENDING },
     );
@@ -1222,7 +1260,16 @@ export class BookingsService implements OnApplicationBootstrap {
     return booking;
   }
 
+  /** Dijo que ya pagó y el negocio no ha respondido. */
+  isUnderReview(booking: Booking): boolean {
+    return (
+      booking.status === BookingStatus.PENDING &&
+      booking.paymentReportedAt !== null
+    );
+  }
+
   isHoldExpired(booking: Booking): boolean {
+    if (booking.paymentReportedAt) return false;
     return booking.createdAt.getTime() + HOLD_MS <= Date.now();
   }
 
@@ -1252,6 +1299,7 @@ export class BookingsService implements OnApplicationBootstrap {
       where: filters.map((filter) => ({
         ...filter,
         status: BookingStatus.PENDING,
+        paymentReportedAt: IsNull(),
         createdAt,
       })),
     });
@@ -1260,7 +1308,10 @@ export class BookingsService implements OnApplicationBootstrap {
       await this.dataSource.transaction(async (manager) => {
         const booking = await this.lockBooking(manager, id);
         // Pudo pagarse o cancelarse mientras esperaba el bloqueo.
-        if (booking.status === BookingStatus.PENDING) {
+        if (
+          booking.status === BookingStatus.PENDING &&
+          !booking.paymentReportedAt
+        ) {
           await this.cancelLocked(
             manager,
             booking,
@@ -1388,11 +1439,11 @@ export class BookingsService implements OnApplicationBootstrap {
           .filter((p) => p.status === status)
           .reduce((total, p) => total + p.amountCents, 0);
       const paidCents = sum(PaymentStatus.APPROVED);
-      const appPaidCents = own
+      const depositPaidCents = own
         .filter(
           (p) =>
             p.status === PaymentStatus.APPROVED &&
-            p.provider === PaymentProvider.WOMPI,
+            DEPOSIT_PROVIDERS.includes(p.provider),
         )
         .reduce((total, p) => total + p.amountCents, 0);
       const refundCents = sum(PaymentStatus.REFUND_PENDING);
@@ -1411,7 +1462,7 @@ export class BookingsService implements OnApplicationBootstrap {
         totalCents: b.totalCents,
         depositCents: b.depositCents,
         paidCents,
-        appPaidCents,
+        depositPaidCents,
         balanceCents: owes ? Math.max(0, b.totalCents - paidCents) : 0,
         creditCents: owes ? Math.max(0, paidCents - b.totalCents) : 0,
         refundCents,
@@ -1420,9 +1471,10 @@ export class BookingsService implements OnApplicationBootstrap {
         createdAt: b.createdAt,
         cancelledAt: b.cancelledAt,
         expiresAt:
-          b.status === BookingStatus.PENDING
+          b.status === BookingStatus.PENDING && !b.paymentReportedAt
             ? new Date(b.createdAt.getTime() + HOLD_MS)
             : null,
+        paymentReportedAt: b.paymentReportedAt,
         startTime: b.startTime,
         endTime: b.endTime,
         day: workdayOf(b.business, b.startTime),

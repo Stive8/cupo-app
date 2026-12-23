@@ -32,6 +32,7 @@ const KINDS: Record<Movement['kind'], string> = {
   cash: 'Efectivo',
   transfer: 'Transferencia',
   wompi: 'Anticipo por la app',
+  direct: 'Anticipo a tu cuenta',
   refund: 'Devolución',
   expense: 'Gasto',
 };
@@ -113,9 +114,9 @@ export function Accounts({
             <h2 className="flex min-h-12 items-center border-b border-foreground letrero-3">
               Cómo te pagaron
             </h2>
-            {(['cash', 'transfer', 'wompi'] as const).map((kind) => (
+            {(['cash', 'transfer', 'direct', 'wompi'] as const).map((kind) => (
               <div key={kind} className={ROW}>
-                <span>{kind === 'wompi' ? 'Anticipos por la app' : KINDS[kind]}</span>
+                <span>{KINDS[kind].replace('Anticipo', 'Anticipos')}</span>
                 <strong>{formatCents(summary.byProvider[kind])}</strong>
               </div>
             ))}

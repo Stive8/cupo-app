@@ -8,6 +8,7 @@ import { apiFetch, ApiError } from '@/lib/server/api';
 import { getBookingByLink } from '@/lib/server/bookings';
 import type { InitiatePaymentResult } from '@/lib/types/api';
 import { simulatePayment } from '../actions';
+import { DirectPay } from './direct-pay';
 
 export default async function PayPage({ params }: { params: Promise<{ link: string }> }) {
   const booking = await getBookingByLink((await params).link);
@@ -33,7 +34,9 @@ export default async function PayPage({ params }: { params: Promise<{ link: stri
         {formatTimeRange(booking)}
       </p>
       <p>Tienes hasta las {formatTime(booking.expiresAt!)} para pagar y no perder la hora.</p>
-      {payment.simulated ? (
+      {payment.direct ? (
+        <DirectPay link={link} account={payment.direct} amountCents={payment.amountCents} />
+      ) : payment.simulated ? (
         <>
           <Note>
             <strong className="block">Esto es un ensayo: no se cobra nada.</strong>
@@ -49,7 +52,7 @@ export default async function PayPage({ params }: { params: Promise<{ link: stri
             </Action>
           </form>
         </>
-      ) : payment.publicKey ? (
+      ) : payment.publicKey && payment.reference && payment.integritySignature ? (
         <WompiCheckoutButton
           publicKey={payment.publicKey}
           currency={payment.currency}

@@ -6,7 +6,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  IsNull,
+  Not,
+  Repository,
+} from 'typeorm';
 import { Booking, BookingStatus } from '../bookings/entities/booking.entity';
 import { Payment, PaymentStatus } from '../payments/entities/payment.entity';
 import { Service } from '../services/entities/service.entity';
@@ -16,6 +23,7 @@ import {
   Business,
   BusinessStatus,
   BusinessVertical,
+  DirectPayment,
 } from './entities/business.entity';
 import { StaffMember } from './entities/staff-member.entity';
 import { hasOverlappingDays } from './schedule';
@@ -27,7 +35,12 @@ import { UpdateBusinessDto } from './dto/update-business.dto';
 export type BusinessWithServices = Business & { services: Service[] };
 
 /** Negocio visto desde el panel. El encargado no es dueño: no ve las cuentas. */
-export type ManagedBusiness = Business & { isOwner: boolean };
+export type ManagedBusiness = Business & {
+  isOwner: boolean;
+  hasDirectPayment: boolean;
+  /** A dónde le pagan el anticipo. Siempre null para el encargado. */
+  directPayment: DirectPayment | null;
+};
 
 @Injectable()
 export class BusinessesService {
@@ -105,10 +118,19 @@ export class BusinessesService {
       ],
       order: { createdAt: 'ASC' },
     });
-    return businesses.map((business) => ({
-      ...business,
-      isOwner: business.ownerId === userId,
-    }));
+    const payments = await this.findDirectPayments(
+      businesses.map(({ id }) => id),
+    );
+    return businesses.map((business) => {
+      const isOwner = business.ownerId === userId;
+      const directPayment = payments.get(business.id) ?? null;
+      return {
+        ...business,
+        isOwner,
+        hasDirectPayment: directPayment !== null,
+        directPayment: isOwner ? directPayment : null,
+      };
+    });
   }
 
   /** Negocios publicados, todos o los de una ciudad. */
@@ -153,6 +175,36 @@ export class BusinessesService {
     return business;
   }
 
+  /** Lo que ve quien va a reservar: si paga el anticipo directo, pero no a dónde. */
+  async findProfile(
+    id: string,
+  ): Promise<Business & { hasDirectPayment: boolean }> {
+    const business = await this.findOnePublic(id);
+    return {
+      ...business,
+      hasDirectPayment: (await this.findDirectPayment(id)) !== null,
+    };
+  }
+
+  /** A dónde pagarle el anticipo al negocio; null si no lo recibe directo. */
+  async findDirectPayment(
+    id: string,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<DirectPayment | null> {
+    return (await this.findDirectPayments([id], manager)).get(id) ?? null;
+  }
+
+  private async findDirectPayments(
+    ids: string[],
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<Map<string, DirectPayment>> {
+    const businesses = await manager.find(Business, {
+      where: { id: In(ids), directPayment: Not(IsNull()) },
+      select: { id: true, directPayment: true },
+    });
+    return new Map(businesses.map((each) => [each.id, each.directPayment!]));
+  }
+
   async findById(
     id: string,
     manager: EntityManager = this.dataSource.manager,
@@ -195,6 +247,11 @@ export class BusinessesService {
     dto: UpdateBusinessDto,
   ): Promise<Business> {
     const business = await this.findOneManaged(id, userId);
+    if (dto.directPayment !== undefined && business.ownerId !== userId) {
+      throw new ForbiddenException(
+        'Solo el dueño cambia a dónde le pagan el anticipo',
+      );
+    }
     Object.assign(business, dto);
     this.assertSchedule(business);
     if (dto.cityCode) business.city = findCity(dto.cityCode)!.name;

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import {
+  answerPayment,
   cancelBooking,
   collectPayment,
   listBookingEvents,
@@ -26,7 +27,7 @@ import {
 import { groupBy } from '@/lib/utils';
 import { SOURCES } from '@/lib/booking-history';
 import type { BookingEvent, BookingView, MoveOption } from '@/lib/types/api';
-import { bookingLook, describeBooking, whatsappUrl } from './booking-look';
+import { bookingLook, describeBooking, needsAnswer, whatsappUrl } from './booking-look';
 import { EventList } from './event-list';
 import { notify, useSubmit } from './use-submit';
 import { WeekStrip } from '@/components/week-strip';
@@ -70,7 +71,10 @@ function DetailSheet({
   const canMove = !started && booking.status === 'confirmed';
   // Lo que se apartó a mano también se puede soltar después, por si fue un error.
   const canCancel =
-    booking.status !== 'completed' && !booking.noShow && (!started || booking.byBusiness);
+    booking.status !== 'completed' &&
+    !booking.noShow &&
+    !needsAnswer(booking) &&
+    (!started || booking.byBusiness);
 
   return (
     <Sheet
@@ -118,6 +122,7 @@ function DetailSheet({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
+          {needsAnswer(booking) && <AnswerPayment booking={booking} onClose={onClose} />}
           {owes && (
             <Action onClick={() => onMode('collect')}>
               Cobrar {formatCents(booking.balanceCents)}
@@ -169,6 +174,53 @@ function DetailSheet({
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** Si llegó, la reserva queda en firme; si no, se cancela y la hora queda libre. */
+function AnswerPayment({ booking, onClose }: Pick<BookingSheetProps, 'booking' | 'onClose'>) {
+  const { pending, error, submit } = useSubmit();
+  const tellsCustomer = useTellsCustomer(booking);
+  const [denying, setDenying] = useState(false);
+
+  const answer = (received: boolean) =>
+    submit(
+      () => answerPayment(booking.id, received),
+      () => {
+        onClose();
+        notify(received ? 'Reserva confirmada' : 'Reserva cancelada. La hora quedó libre');
+      },
+    );
+
+  return (
+    <div className="flex flex-col gap-3 border-b pb-4">
+      {denying ? (
+        <>
+          <p className="font-semibold">
+            La reserva se cancela y la hora queda libre. Antes pregúntale a {nameOf(booking)}: el
+            pago puede estar a nombre de otra persona.{' '}
+            {tellsCustomer ? 'Le avisaremos por WhatsApp.' : 'Avísale tú: no le llega ningún mensaje.'}{' '}
+            No se puede deshacer.
+          </p>
+          <Action variant="danger" disabled={pending} onClick={() => answer(false)}>
+            No me llegó, cancelar
+          </Action>
+          <Action variant="secondary" disabled={pending} onClick={() => setDenying(false)}>
+            Volver
+          </Action>
+        </>
+      ) : (
+        <>
+          <Action disabled={pending} onClick={() => answer(true)}>
+            Sí me llegó
+          </Action>
+          <Action variant="secondary" disabled={pending} onClick={() => setDenying(true)}>
+            No me llegó
+          </Action>
+        </>
+      )}
+      <ErrorText>{error}</ErrorText>
+    </div>
   );
 }
 

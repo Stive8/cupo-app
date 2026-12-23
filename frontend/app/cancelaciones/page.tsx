@@ -16,6 +16,7 @@ const CASES = [
   ['La reserva no tenía anticipo', 'Cancelas hasta que empiece, sin costo'],
   ['No pagas en 15 minutos', 'La hora queda libre y no debes nada'],
   ['Tu pago es rechazado', 'La hora queda libre y no debes nada'],
+  ['El negocio dice que no le llegó tu pago', 'La hora queda libre; muéstrale el comprobante'],
   ['Tu pago entra tarde y la hora ya se ocupó', 'Te devuelven todo el anticipo'],
 ];
 
@@ -27,8 +28,8 @@ export default function CancellationsPage() {
     >
       {IS_TRIAL && (
         <Note>
-          Cupo está en pruebas y los pagos son simulados. No sale plata de tu cuenta, así que
-          tampoco hay nada que devolver. Estas son las reglas que la página aplica.
+          Cupo está en pruebas y los pagos por la app son simulados: ahí no hay nada que devolver. Si le
+          pagaste directo al negocio, sí es plata de verdad y él te la devuelve según estas reglas.
         </Note>
       )}
       <dl className="overflow-hidden rounded-[14px] border">
@@ -47,7 +48,7 @@ export default function CancellationsPage() {
         <p>
           Abre tu reserva desde su enlace o entra a <TextLink href="/entrar">Mis reservas</TextLink>{' '}
           con tu celular, y toca “Cancelar la reserva”. Antes de confirmar, la página te dice cuánto
-          te devuelven.
+          te devuelven. Si el negocio todavía está revisando tu pago, escríbele a él.
         </p>
       </InfoSection>
       <InfoSection title="Cómo te llega la devolución">

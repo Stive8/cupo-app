@@ -15,7 +15,7 @@ const FIELDS: Record<EditableStep, (keyof BusinessInput)[]> = {
   lugar: ['cityCode', 'address'],
   horario: ['openingHours', 'hasHolidayHours', 'holidayHours'],
   precio: ['nightStartsAt'],
-  anticipo: ['depositPercentage'],
+  anticipo: ['depositPercentage', 'directPayment'],
 };
 
 /** Las mismas preguntas del registro, una a la vez, para cambiar un dato. */
@@ -24,11 +24,14 @@ export function BusinessEditor({
   section,
   initial,
   cities,
+  isOwner,
 }: {
   businessId: string;
   section: EditableStep;
   initial: Draft;
   cities: City[];
+  /** El encargado no ve ni cambia a dónde llega la plata. */
+  isOwner: boolean;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
@@ -57,7 +60,11 @@ export function BusinessEditor({
     const input = toBusinessInput(draft);
     return updateBusiness(
       businessId,
-      Object.fromEntries(FIELDS[section].map((field) => [field, input[field]])),
+      Object.fromEntries(
+        FIELDS[section]
+          .filter((field) => isOwner || field !== 'directPayment')
+          .map((field) => [field, input[field]]),
+      ),
     );
   }
 
@@ -78,7 +85,7 @@ export function BusinessEditor({
       {section === 'lugar' && <PlaceStep {...props} cities={cities} />}
       {section === 'horario' && <HoursStep {...props} />}
       {section === 'precio' && <PriceStep {...props} />}
-      {section === 'anticipo' && <DepositStep {...props} />}
+      {section === 'anticipo' && <DepositStep {...props} hidesAccount={!isOwner} />}
       <p className="text-muted-foreground">
         Los cambios aplican a los turnos libres. Las reservas hechas no se mueven.
       </p>

@@ -1,7 +1,7 @@
 import { forgetLastBooking } from '@/app/actions';
 import { Action, actionClass } from '@/components/kit';
 import { GoLink } from '@/components/nav/going';
-import { bookedName, isUpcoming } from '@/lib/booking-text';
+import { bookedName, bookingTitle, isUpcoming } from '@/lib/booking-text';
 import { dayKey, formatRelativeDay, formatTimeRange } from '@/lib/format';
 import type { OwnBooking } from '@/lib/types/api';
 
@@ -21,7 +21,7 @@ export function LastBooking({ booking }: { booking: OwnBooking }) {
         </p>
         <p className="text-muted-foreground">
           {isNext ? `${booking.businessName}, ${bookedName(booking)}` : bookedName(booking)}
-          {booking.status === 'pending' && '. Falta pagar el anticipo'}
+          {isNext && booking.status === 'pending' && `. ${bookingTitle(booking)}`}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1">

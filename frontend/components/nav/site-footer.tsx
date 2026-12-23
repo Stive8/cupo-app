@@ -10,7 +10,8 @@ export function SiteFooter() {
           <InfoLinks />
           {IS_TRIAL && (
             <p className="mt-2 text-[15px] text-muted-foreground">
-              Cupo está en pruebas: los pagos son simulados y no se cobra nada.
+              Cupo está en pruebas: los pagos por la app son simulados. Solo pagas de verdad si el
+              negocio te da su Nequi o su llave Bre-B.
             </p>
           )}
         </div>

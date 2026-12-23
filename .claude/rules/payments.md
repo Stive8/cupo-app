@@ -20,4 +20,5 @@
 ## Relación con reservas
 - Solo se cobra un depósito (`deposit_cents`), no el total del servicio, según las reglas de negocio del MVP.
 - Un `booking` pasa a `confirmed` solo cuando el pago asociado está en estado `approved`.
+- Con anticipo directo no hay Wompi: lo aprueba o lo rechaza el negocio al responder si le llegó.
 - Un pago `rejected` no debe dejar la hora ocupada: la reserva se cancela y la hora queda libre.

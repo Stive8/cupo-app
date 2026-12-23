@@ -95,6 +95,9 @@ backend/src/
 - Las reservas confirmadas pasan a 'completed' cuando pasa la hora de fin
 - Todas las horas se guardan con zona (timestamptz) y se muestran en America/Bogota
 - Las páginas de información (`/privacidad`, `/terminos`, `/cancelaciones`, `/ayuda`, `/contacto`, `/quienes-somos`) explican estas reglas: si una cambia, se cambia también ahí. Los datos de contacto salen de `CONTACT_*` en `frontend/.env.local`, nunca del código. Antes de cobrar de verdad, `IS_TRIAL` pasa a false en `frontend/lib/server/site.ts`
+- Anticipo directo: el dueño pone su Nequi o su llave Bre-B (`businesses.direct_payment`) y el cliente le paga a él, sin pasar por la app. El cliente tiene 15 minutos para pagar y tocar "Ya pagué"; desde ahí la hora no se vence ni se suelta sola hasta que el negocio responda: si le llegó queda confirmada, si no se cancela (`payment_rejected`). Mientras tanto nadie puede cancelarla. Si avisa tarde, se recupera si la hora sigue libre
+- La cuenta la cambia y la ve solo el dueño, y quien tiene una reserva por pagar; el encargado solo responde si llegó. Nunca sale en rutas públicas (`select: false`): ahí solo va `hasDirectPayment`
+- El anticipo directo es plata de verdad aunque `IS_TRIAL` sea true, y cuenta como anticipo al cancelar (`DEPOSIT_PROVIDERS`). Sin cuenta puesta, el pago sigue por la app
 - Pagos sin Wompi: `PAYMENTS_SIMULATED=true` en el .env del backend (se ignora en producción)
 
 ## Prueba publicada (gratis, no comercial)
@@ -183,6 +186,7 @@ opening_hours JSONB,  ← 7 posiciones, 0 = domingo; {open, close} en minutos, o
 has_holiday_hours BOOL, holiday_hours JSONB NULLABLE,  ← horario de los festivos; null = no abre
 night_starts_at INT NULLABLE,  ← minuto del día; null si el precio es igual todo el día
 deposit_percentage INT,
+direct_payment JSONB NULLABLE,  ← {holder, nequi, breb}; a dónde le pagan el anticipo directo
 metadata JSONB,  ← atributos únicos por vertical
 status ENUM('pending','active','suspended'),
 created_at, deleted_at
@@ -225,18 +229,19 @@ start_time TIMESTAMPTZ, end_time TIMESTAMPTZ,
 status ENUM('pending','confirmed','cancelled','completed'),
 total_cents INT, deposit_cents INT,
 notes TEXT, created_at, cancelled_at, no_show_at,
+payment_reported_at TIMESTAMPTZ,  ← cuándo dijo que le pagó directo al negocio
 cancellation_reason ENUM('customer','business','expired','payment_rejected')
 
 ### booking_events
 id UUID PK, booking_id FK,
-type ENUM('created','paid','moved','phone_corrected','collected','collect_undone','no_show','no_show_undone','cancelled','refunded','refund_undone'),
+type ENUM('created','payment_reported','paid','moved','phone_corrected','collected','collect_undone','no_show','no_show_undone','cancelled','refunded','refund_undone'),
 actor ENUM('customer','business','system'), user_id FK NULLABLE,  ← quién del negocio
 details JSONB, created_at, deleted_at
 ← Historial de cada reserva: solo se agrega
 
 ### payments
 id UUID PK, booking_id FK,
-provider VARCHAR ('wompi','cash','transfer'),  ← efectivo y transferencia los anota el negocio
+provider VARCHAR ('wompi','direct','cash','transfer'),  ← 'direct' es el anticipo pagado al negocio; efectivo y transferencia los anota el negocio
 provider_reference VARCHAR,  ← ID que da Wompi, nunca datos de tarjeta
 amount_cents INT, currency VARCHAR(3),
 status ENUM('pending','approved','rejected','refund_pending','refunded'),
@@ -245,7 +250,7 @@ created_at, paid_at, refunded_at, deleted_at
 ### notifications
 id UUID PK, user_id FK, booking_id FK,
 channel ENUM('whatsapp','email','push'),
-type ENUM('confirmation','reminder_24h','reminder_1h','cancellation','rescheduled'),
+type ENUM('confirmation','reminder_24h','reminder_1h','cancellation','rescheduled','payment_reported'),
 status ENUM('pending','sent','failed','cancelled'),
 scheduled_at TIMESTAMPTZ, sent_at TIMESTAMPTZ
 

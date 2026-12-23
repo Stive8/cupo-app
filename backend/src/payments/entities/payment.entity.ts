@@ -21,9 +21,17 @@ export enum PaymentStatus {
 /** De dónde vino el dinero. Lo cobrado en el sitio lo anota el negocio. */
 export enum PaymentProvider {
   WOMPI = 'wompi',
+  /** El anticipo que el cliente le pagó al negocio por Nequi o Bre-B. */
+  DIRECT = 'direct',
   CASH = 'cash',
   TRANSFER = 'transfer',
 }
+
+/** Con los que entra el anticipo. Con los demás, el negocio cobra en el sitio. */
+export const DEPOSIT_PROVIDERS = [
+  PaymentProvider.WOMPI,
+  PaymentProvider.DIRECT,
+];
 
 @Entity('payments')
 export class Payment {

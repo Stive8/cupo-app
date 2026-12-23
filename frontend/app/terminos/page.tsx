@@ -18,7 +18,8 @@ export default function TermsPage() {
       {IS_TRIAL && (
         <InfoSection title="Cupo está en pruebas">
           <p>
-            Los pagos son simulados: no se cobra ni se devuelve dinero por la página. Puede haber
+            Los pagos por la app son simulados: Cupo no cobra ni devuelve dinero. Si un negocio te da su
+            Nequi o su llave Bre-B, le pagas a él y ese pago sí es de verdad. Puede haber
             fallas, y los negocios publicados pueden ser de ejemplo. Antes de ir, confirma
             con el negocio.
           </p>
@@ -39,6 +40,11 @@ export default function TermsPage() {
             Si el negocio pide anticipo, tu hora queda en firme cuando se aprueba. Tienes 15 minutos
             para pagarlo; si no, la reserva vence. Si no lo pide, queda en firme al confirmar tu
             celular con un código.
+          </li>
+          <li>
+            Algunos negocios reciben el anticipo directo en su cuenta. Ese dinero no pasa por Cupo:
+            el negocio confirma si le llegó, y mientras responde tu hora sigue guardada. Avisa que
+            pagaste solo si ya lo hiciste.
           </li>
           <li>Lo que falta se paga en el sitio, directamente al negocio.</li>
           <li>
@@ -61,6 +67,10 @@ export default function TermsPage() {
           <li>Mantén al día la dirección, el horario y los precios.</li>
           <li>Respeta las reservas confirmadas y el precio con el que se hicieron.</li>
           <li>Si cancelas una reserva pagada, devuelve el anticipo completo.</li>
+          <li>
+            Si recibes el anticipo directo, pon una cuenta tuya o que puedas usar, y responde pronto y
+            con la verdad si te llegó.
+          </li>
           <li>
             Usa los datos de tus clientes solo para atender sus reservas. Si anotas a alguien a mano,
             pídele permiso antes.
