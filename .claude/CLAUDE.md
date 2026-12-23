@@ -73,7 +73,7 @@ backend/src/
 - Hora fija (`bookings.series_id`): repite una reserva 4, 8 o 12 semanas. Son reservas sueltas, en firme y sin anticipo, con el precio de cada día; la semana ocupada o cerrada se salta y se dice cuál. Al alargarla no se vuelve a llenar una semana que ya tuvo la suya, aunque se haya movido. Siguen en pie si se vence Premium, y soltarlas no lo pide
 - Dejó de venir: vino dos veces o más, la última hace más de 30 días, y no tiene nada apartado. El negocio le escribe a mano por WhatsApp
 - El porcentaje de cada barbero (`share_percentage`) lo ve solo el dueño (`select: false`). Se calcula sobre lo que valen sus citas cumplidas, y al cambiarlo cambia también en los meses pasados
-- El encargado (`business_staff`) maneja agenda, clientes y datos del negocio. No ve Cuentas ni el equipo, y no crea, publica ni borra negocios
+- El encargado (`business_staff`) maneja agenda, clientes y datos del negocio. No ve Cuentas ni el equipo, y no crea ni borra negocios, ni los envía a revisión
 - Las ciudades salen de la lista del DANE; se guarda el código, nunca texto libre
 - Recordatorios se programan al CONFIRMAR reserva, no al crearla
 - Reseñas solo si la reserva está en estado 'completed'

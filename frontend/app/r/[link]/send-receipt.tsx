@@ -27,7 +27,7 @@ export function SendReceipt({
             : `En cuanto ${businessName} confirme tu pago, tu reserva queda aprobada. Te puede avisar por WhatsApp, y también lo ves en tu reserva.`}
         </strong>
         {expiresAt &&
-          ` Te guardamos la hora hasta el ${formatMoment(expiresAt)}. Si para entonces no la ha confirmado, queda libre.`}
+          ` Si no la ha confirmado antes del ${formatMoment(expiresAt)}, la hora queda libre.`}
       </Note>
     </>
   );

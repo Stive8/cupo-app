@@ -110,7 +110,7 @@ export const receiptUrl = (booking: OwnBooking) =>
 
 /** Lo que le escribe el negocio a quien reservó cuando le llega el anticipo. */
 export const approvedText = (booking: BookingView) =>
-  `Hola, ${booking.customer.fullName}. Me llegó tu anticipo de ${formatCents(booking.depositCents)}. Tu reserva en ${booking.businessName} quedó aprobada: ${fullDay(booking).toLowerCase()}, ${formatTimeRange(booking)}.`;
+  `Hola, ${booking.customer.fullName}. Me llegó tu anticipo de ${formatCents(booking.depositCents)} y tu reserva del ${fullDay(booking).toLowerCase()}, ${formatTimeRange(booking)}, en ${booking.businessName}, quedó aprobada.`;
 
 export const placeOf = (booking: OwnBooking) =>
   `${booking.businessAddress}, ${booking.businessCity}`;
