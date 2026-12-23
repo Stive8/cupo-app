@@ -155,7 +155,7 @@ export class NotificationsService {
     );
   }
 
-  /** A quien reservó sin cuenta se le escribe solo por WhatsApp, si dejó el celular. */
+  /** A quien reservó sin cuenta se le escribe al celular y al correo que dejó. */
   private async createForCustomer(
     booking: Booking,
     entries: { type: NotificationType; scheduledAt: Date }[],
@@ -163,19 +163,19 @@ export class NotificationsService {
   ): Promise<void> {
     if (booking.userId) {
       await this.createForUser(booking.userId, booking.id, entries, manager);
-    } else if (booking.customerPhone) {
-      await manager.save(
-        entries.map((entry) =>
-          this.build(
-            null,
-            booking.id,
-            NotificationChannel.WHATSAPP,
-            entry,
-            manager,
-          ),
-        ),
-      );
+      return;
     }
+    const channels = [
+      booking.customerPhone && NotificationChannel.WHATSAPP,
+      booking.customerEmail && NotificationChannel.EMAIL,
+    ].filter((channel) => !!channel);
+    await manager.save(
+      entries.flatMap((entry) =>
+        channels.map((channel) =>
+          this.build(null, booking.id, channel, entry, manager),
+        ),
+      ),
+    );
   }
 
   /** Por WhatsApp y por correo. */
@@ -307,11 +307,12 @@ export class NotificationsService {
         }
         await this.whatsApp.sendTemplate(phone, message, notification.id);
       } else {
-        if (!recipient?.email) {
+        const email = recipient ? recipient.email : booking.customerEmail;
+        if (!email) {
           throw new Error('El destinatario no tiene correo');
         }
         await this.emailService.send({
-          to: recipient.email,
+          to: email,
           subject: this.buildSubject(notification.type, forOwner),
           text: renderTemplate(message),
         });
@@ -352,7 +353,9 @@ export class NotificationsService {
       case NotificationType.REMINDER_1H:
         return 'Recordatorio de tu reserva';
       case NotificationType.CANCELLATION:
-        return 'Una reserva fue cancelada';
+        return forOwner
+          ? 'Una reserva fue cancelada'
+          : 'Tu reserva fue cancelada';
       case NotificationType.RESCHEDULED:
         return forOwner
           ? 'Una reserva cambió de hora'

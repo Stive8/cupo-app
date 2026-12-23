@@ -16,6 +16,10 @@ export enum UserRole {
 }
 
 @Entity('users')
+@Index('UQ_users_booking_email', ['bookingEmail'], {
+  unique: true,
+  where: '"deleted_at" IS NULL',
+})
 @Index('UQ_users_verified_phone', ['phone'], {
   unique: true,
   where: '"phone_verified_at" IS NOT NULL AND "deleted_at" IS NULL',
@@ -47,6 +51,10 @@ export class User {
   /** Cuándo se comprobó con un código que el celular es suyo. */
   @Column({ name: 'phone_verified_at', type: 'timestamptz', nullable: true })
   phoneVerifiedAt: Date | null;
+
+  /** Correo con el que reserva, comprobado con un código. No sirve para entrar a un negocio. */
+  @Column({ name: 'booking_email', type: 'varchar', nullable: true })
+  bookingEmail: string | null;
 
   @Column({ type: 'enum', enum: UserRole })
   role: UserRole;

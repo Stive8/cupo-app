@@ -19,10 +19,10 @@ export default function AboutPage() {
         <InfoList>
           <li>Revisamos a mano que cada negocio nuevo exista antes de publicarlo.</li>
           <li>Ves las horas libres y el precio antes de escribir cualquier dato.</li>
-          <li>Reservas con tu nombre y tu celular, sin crear cuenta ni contraseña.</li>
+          <li>Reservas con tu nombre, tu celular y tu correo, sin crear cuenta ni contraseña.</li>
           <li>
             Si el negocio pide anticipo, lo pagas al apartar y el resto al llegar. Si no, solo
-            confirmas tu celular con un código.
+            confirmas con un código que te llega al correo.
           </li>
         </InfoList>
       </InfoSection>

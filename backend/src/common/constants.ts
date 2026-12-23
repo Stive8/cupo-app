@@ -1,3 +1,6 @@
+/** Cómo se llama la app en los correos y mensajes. */
+export const APP_NAME = 'Cupo';
+
 /** Minutos que se guarda la hora mientras el cliente paga el depósito por la app. */
 export const PENDING_HOLD_MINUTES = 15;
 /**

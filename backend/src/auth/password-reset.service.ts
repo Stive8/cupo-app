@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
+import { APP_NAME } from '../common/constants';
 import { lockContact } from '../common/lock-contact';
 import { isTestMode } from '../common/test-mode';
 import { EmailService } from '../notifications/email.service';
@@ -71,10 +72,10 @@ export class PasswordResetService {
     try {
       await this.emailService.send({
         to: email,
-        subject: 'Tu código para cambiar la contraseña de Cupo',
+        subject: `Tu código para cambiar la contraseña de ${APP_NAME}`,
         text: [
           `Hola, ${user.fullName}.`,
-          `Tu código para cambiar la contraseña de Cupo es ${code}. Vence en ${CODE_MINUTES} minutos.`,
+          `Tu código para cambiar la contraseña de ${APP_NAME} es ${code}. Vence en ${CODE_MINUTES} minutos.`,
           'No lo compartas con nadie. Si no lo pediste, ignora este correo: tu contraseña sigue igual.',
         ].join('\n\n'),
       });

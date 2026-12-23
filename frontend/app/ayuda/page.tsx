@@ -35,7 +35,7 @@ export default function HelpPage() {
       <InfoSection title="Reservar">
         <div className="border-t">
           <Question title="¿Necesito crear una cuenta?">
-            No. Reservas con tu nombre y tu celular. Solo los negocios crean cuenta con correo y
+            No. Reservas con tu nombre, tu celular y tu correo. Solo los negocios crean cuenta con correo y
             contraseña.
           </Question>
           <Question title="¿Cómo sé que el negocio es de verdad?">
@@ -48,8 +48,7 @@ export default function HelpPage() {
             Antes de reservar ves cuánto pagas ahora y cuánto al llegar.
           </Question>
           <Question title="¿Por qué me piden un código al reservar?">
-            Porque ese negocio no pide anticipo. El código llega a tu celular y le confirma al
-            negocio que la reserva es tuya. Con un mismo celular puedes tener hasta 3 reservas
+            Porque ese negocio no pide anticipo. El código llega a tu correo y confirma que la reserva es tuya. Con un mismo correo o celular puedes tener hasta 3 reservas
             próximas sin anticipo en cada negocio.
           </Question>
           <Question title="¿Puedo escoger el barbero?">
@@ -66,12 +65,11 @@ export default function HelpPage() {
             Mándale el comprobante por WhatsApp, con el botón que sale al reservar. En cuanto el
             negocio confirme que le llegó, tu reserva queda aprobada. Mientras tanto te guardamos la
             hora, máximo 12 horas y nunca después de la hora de tu reserva. Si se te cerró la página,
-            tu reserva sale en la portada de Cupo en el mismo celular, o entra a “Mis reservas”.
+            tu reserva sale en la portada de Cupo en el mismo navegador, o entra a “Mis reservas”.
           </Question>
           <Question title="¿Cuánto tiempo tengo para pagar?">
             Si le pagas directo al negocio, hazlo apenas reserves: él puede soltar la hora si no ve
-            el pago. Si pagas dentro de Cupo, tienes 15 minutos. Con un mismo celular puedes tener
-            hasta 3 reservas por pagar o por confirmar.
+            el pago. Si pagas dentro de Cupo, tienes 15 minutos. Con un mismo correo o celular puedes tener hasta 3 reservas por pagar o por confirmar.
           </Question>
           <Question title="¿Cuánto tiempo puedo reservar, y con cuánta anticipación?">
             En canchas, de 1 a 3 turnos seguidos. En barberías, el tiempo que dura el servicio. En
@@ -91,8 +89,16 @@ export default function HelpPage() {
         <div className="border-t">
           <Question title="¿Dónde veo mi reserva?">
             En el enlace que te queda al reservar, o en{' '}
-            <TextLink href="/entrar">Mis reservas</TextLink>, con tu celular y un código de 6
+            <TextLink href="/entrar">Mis reservas</TextLink>, con tu correo y un código de 6
             dígitos.
+          </Question>
+          <Question title="No me llega el código, ¿qué hago?">
+            Mira en correo no deseado o spam, y revisa que el correo esté bien escrito. Después de
+            medio minuto puedes pedir otro. Vence a los 10 minutos y sirve el último que te enviamos.
+          </Question>
+          <Question title="Reservé antes y mi reserva no sale">
+            Las reservas hechas antes de que pidiéramos el correo se abren con su enlace. Si lo
+            perdiste, <TextLink href="/contacto">escríbenos</TextLink> o habla con el negocio.
           </Question>
           <Question title="¿Puedo mandarle mi reserva a otra persona?">
             Sí, con el botón de compartir que hay en tu reserva. No le mandes el enlace de tu
@@ -104,10 +110,9 @@ export default function HelpPage() {
             devuelven el anticipo en{' '}
             <TextLink href="/cancelaciones">Cancelaciones y devoluciones</TextLink>.
           </Question>
-          <Question title="Escribí mal mi celular, ¿qué hago?">
+          <Question title="Escribí mal mi celular o mi correo, ¿qué hago?">
             Si pagaste anticipo, abre tu reserva y corrígelo ahí mismo. El enlace cambia y el
-            anterior deja de servir. Si reservaste sin anticipo, ya lo comprobamos con el código:
-            para usar otro, cancela y reserva de nuevo.
+            anterior deja de servir. Si reservaste sin anticipo, cancela y reserva de nuevo: no tiene costo.
           </Question>
         </div>
       </InfoSection>
@@ -144,6 +149,10 @@ export default function HelpPage() {
           <Question title="¿Puedo anotar a quien me llama o llega?">
             Sí. Toca una hora libre en tu agenda y escribe el nombre. Queda confirmada, sin
             anticipo, y nadie más puede reservarla.
+          </Question>
+          <Question title="¿Cómo le recuerdo a un cliente su reserva?">
+            Ábrela en tu agenda y toca “Recordarle por WhatsApp”. Se abre tu WhatsApp con el mensaje
+            escrito y lo envías tú, desde tu número.
           </Question>
           <Question title="¿Cómo me llega el anticipo?">
             En Mi negocio, en Anticipo, elige “Anticipo manual” y escribe tu Nequi o tu llave Bre-B.

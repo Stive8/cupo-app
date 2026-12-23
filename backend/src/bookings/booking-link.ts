@@ -3,19 +3,25 @@ import type { Booking } from './entities/booking.entity';
 
 const ID_LENGTH = 22;
 
-type Linked = Pick<Booking, 'id' | 'customerPhone'>;
+type Linked = Pick<Booking, 'id' | 'customerPhone' | 'customerEmail'>;
 
-const sign = ({ id, customerPhone }: Linked, secret: string): string =>
+const sign = (
+  { id, customerPhone, customerEmail }: Linked,
+  secret: string,
+): string =>
   createHmac('sha256', secret)
-    .update(`booking-link:${id}:${customerPhone ?? ''}`)
+    .update(
+      // Sin correo queda como antes: los enlaces ya enviados siguen sirviendo.
+      `booking-link:${id}:${customerPhone ?? ''}${customerEmail ? `:${customerEmail}` : ''}`,
+    )
     .digest()
     .subarray(0, 16)
     .toString('base64url');
 
 /**
  * Código del enlace privado: quien lo tiene ve, cambia o cancela la reserva sin
- * entrar. No se guarda: se calcula. Lleva el celular en la firma, así que al
- * corregirlo deja de servir el enlace que llegó al número equivocado.
+ * entrar. No se guarda: se calcula. Lleva el celular y el correo en la firma,
+ * así que al corregir uno deja de servir el enlace que le llegó a otra persona.
  */
 export const bookingLink = (booking: Linked, secret: string): string =>
   Buffer.from(booking.id.replace(/-/g, ''), 'hex').toString('base64url') +

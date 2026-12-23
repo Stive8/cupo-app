@@ -16,7 +16,9 @@ export interface NewBooking {
   totalCents: number;
   customerName: string;
   customerPhone: string;
-  /** El que llegó al celular; hace falta si no se pide anticipo. */
+  /** Para los avisos y el código, si llegan al correo. */
+  customerEmail?: string;
+  /** El que llegó al correo o al celular; hace falta si no se pide anticipo. */
   code?: string;
   /** Si encontró el negocio en la portada o llegó directo a su página. */
   source: 'marketplace' | 'link';

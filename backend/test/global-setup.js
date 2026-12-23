@@ -8,8 +8,13 @@ require('dotenv').config({
   quiet: true, // evita el mensaje "injected env" con tips promocionales de dotenv
 });
 
+// Casi todas las pruebas comprueban el celular; las del correo (`email-codes`) lo
+// cambian en su archivo. En la app publicada los códigos van al correo.
+process.env.CODE_CHANNEL = 'whatsapp';
+
 const TABLES_TO_TRUNCATE = [
   'phone_codes',
+  'email_codes',
   'password_codes',
   'notifications',
   'payments',

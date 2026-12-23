@@ -1,4 +1,5 @@
 import { CODE_MINUTES } from '../auth/one-time-codes.service';
+import { APP_NAME } from '../common/constants';
 
 /** Meta la aprueba en "español" para toda Latinoamérica. */
 export const TEMPLATE_LANGUAGE = 'es';
@@ -47,7 +48,7 @@ export const TEMPLATES = {
     ],
   },
   cupo_negocio_nueva_reserva: {
-    body: 'Nueva reserva para el {{1}}: {{2}} en {{3}}. Cliente: {{4}}. Ya quedó en tu agenda de Cupo.',
+    body: `Nueva reserva para el {{1}}: {{2}} en {{3}}. Cliente: {{4}}. Ya quedó en tu agenda de ${APP_NAME}.`,
     example: [
       'viernes, 15 de enero de 2027, 7:00 p. m.',
       'Fútbol 5',
@@ -66,7 +67,7 @@ export const TEMPLATES = {
     ],
   },
   cupo_negocio_cancelada: {
-    body: 'La reserva de {{1}} en {{2}} para el {{3}} fue cancelada. Motivo: {{4}} Míralo en tu agenda de Cupo.',
+    body: `La reserva de {{1}} en {{2}} para el {{3}} fue cancelada. Motivo: {{4}} Míralo en tu agenda de ${APP_NAME}.`,
     example: [
       'Fútbol 5',
       'Cancha El Gol',
@@ -75,7 +76,7 @@ export const TEMPLATES = {
     ],
   },
   cupo_negocio_cambiada: {
-    body: 'Cambió una reserva en {{1}}: ahora es el {{2}} y es de {{3}}. Cliente: {{4}}. Ya está al día en tu agenda de Cupo.',
+    body: `Cambió una reserva en {{1}}: ahora es el {{2}} y es de {{3}}. Cliente: {{4}}. Ya está al día en tu agenda de ${APP_NAME}.`,
     example: [
       'Cancha El Gol',
       'viernes, 15 de enero de 2027, 8:00 p. m.',

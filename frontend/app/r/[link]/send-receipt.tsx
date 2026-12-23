@@ -6,10 +6,11 @@ import type { OwnBooking } from '@/lib/types/api';
 /** Después de pagarle al negocio: mandarle el comprobante y saber qué sigue. */
 export function SendReceipt({
   booking,
-  sendsWhatsApp,
+  notice,
 }: {
   booking: OwnBooking;
-  sendsWhatsApp: boolean;
+  /** Por dónde le avisamos; null si no le llega nada. */
+  notice: string | null;
 }) {
   const { businessName, expiresAt } = booking;
   const url = receiptUrl(booking);
@@ -22,8 +23,8 @@ export function SendReceipt({
       )}
       <Note>
         <strong className="block">
-          {sendsWhatsApp
-            ? `En cuanto ${businessName} confirme tu pago, te avisamos por WhatsApp que tu reserva quedó aprobada.`
+          {notice
+            ? `En cuanto ${businessName} confirme tu pago, te avisamos ${notice} que tu reserva quedó aprobada.`
             : `En cuanto ${businessName} confirme tu pago, tu reserva queda aprobada. Te puede avisar por WhatsApp, y también lo ves en tu reserva.`}
         </strong>
         {expiresAt &&

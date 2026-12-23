@@ -4,8 +4,8 @@ import { AccountMenu } from '@/components/panel/account-menu';
 import { PanelNav } from '@/components/panel/panel-nav';
 import { PublishNotice } from '@/components/panel/publish-notice';
 import { PremiumNotice, PremiumProvider } from '@/components/panel/premium';
-import { WhatsAppProvider } from '@/components/whatsapp-provider';
-import { sendsWhatsApp } from '@/lib/server/channels';
+import { ChannelsProvider } from '@/components/channels-provider';
+import { getChannels } from '@/lib/server/channels';
 import { getManagedBusiness, listManagedBusinesses } from '@/lib/server/businesses';
 import { requirePanel } from '@/lib/server/session';
 
@@ -51,7 +51,7 @@ export default async function BusinessPanelLayout({
             now={new Date().toISOString()}
           />
         )}
-        <WhatsAppProvider value={await sendsWhatsApp()}>
+        <ChannelsProvider value={await getChannels()}>
           <PremiumProvider
             businessId={business.id}
             isOwner={business.isOwner}
@@ -59,7 +59,7 @@ export default async function BusinessPanelLayout({
           >
             {children}
           </PremiumProvider>
-        </WhatsAppProvider>
+        </ChannelsProvider>
       </div>
       <PanelNav businessId={business.id} isOwner={business.isOwner} bottom />
     </div>

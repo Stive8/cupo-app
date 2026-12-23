@@ -58,7 +58,7 @@ export function Browse({
               />
             )}
             <p className="col-span-2 mt-4 max-w-lg text-lg leading-snug sm:col-span-1 sm:text-xl">
-              Mira las horas libres y aparta con tu nombre y tu celular. Sin llamar y sin crear
+              Mira las horas libres y aparta con tu nombre, tu celular y tu correo. Sin llamar y sin crear
               cuenta.
             </p>
           </div>

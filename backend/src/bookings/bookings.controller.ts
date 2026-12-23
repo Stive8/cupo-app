@@ -24,6 +24,7 @@ import type { JwtPayload } from '../auth/strategies/jwt.strategy';
 import { BookingsService } from './bookings.service';
 import {
   CancelBookingDto,
+  CorrectEmailDto,
   CorrectPhoneDto,
   CreateBookingDto,
   CreateManualBookingDto,
@@ -93,6 +94,17 @@ export class BookingsController {
   })
   correctPhone(@Param('link') link: string, @Body() dto: CorrectPhoneDto) {
     return this.bookingsService.correctPhone(link, dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 10 * 60_000 } })
+  @Post('link/:link/email')
+  @ApiOperation({
+    summary: 'Corrige el correo y, si está en firme, reenvía la confirmación',
+    description: 'Devuelve el enlace nuevo; el anterior deja de servir.',
+  })
+  correctEmail(@Param('link') link: string, @Body() dto: CorrectEmailDto) {
+    return this.bookingsService.correctEmail(link, dto);
   }
 
   @Public()

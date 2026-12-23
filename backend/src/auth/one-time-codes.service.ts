@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { createHmac, randomInt, timingSafeEqual } from 'crypto';
 import { EntityManager, MoreThan } from 'typeorm';
 import { MINUTE_MS } from '../common/time';
+import { EmailCode } from './entities/email-code.entity';
 import { PasswordCode } from './entities/password-code.entity';
 import { PhoneCode } from './entities/phone-code.entity';
 
@@ -13,7 +14,13 @@ const MAX_ATTEMPTS = 5;
 const RESEND_MS = 30_000;
 const MAX_CODES_PER_HOUR = 5;
 
-type CodeKind = typeof PhoneCode | typeof PasswordCode;
+type CodeKind = typeof PhoneCode | typeof EmailCode | typeof PasswordCode;
+
+/** Un código para una cosa no sirve para otra. */
+const purposeOf = (kind: CodeKind): string => {
+  if (kind === PhoneCode) return 'phone-code';
+  return kind === EmailCode ? 'email-code' : 'password-code';
+};
 
 /**
  * Códigos de 6 dígitos. Se llama dentro de una transacción que ya puso en fila
@@ -104,9 +111,8 @@ export class OneTimeCodesService {
   }
 
   private hash(kind: CodeKind, recipient: string, code: string): string {
-    const purpose = kind === PhoneCode ? 'phone-code' : 'password-code';
     return createHmac('sha256', this.config.getOrThrow<string>('JWT_SECRET'))
-      .update(`${purpose}:${recipient}:${code}`)
+      .update(`${purposeOf(kind)}:${recipient}:${code}`)
       .digest('hex');
   }
 }

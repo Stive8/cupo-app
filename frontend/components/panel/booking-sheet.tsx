@@ -15,8 +15,9 @@ import {
 } from '@/app/panel/actions';
 import { Action, actionClass, Chip, Detail, ErrorText, Note, Option } from '@/components/kit';
 import { Sheet } from '@/components/sheet';
-import { useSendsWhatsApp } from '@/components/whatsapp-provider';
-import { approvedText, bookedName, whatsappUrl } from '@/lib/booking-text';
+import { useChannels } from '@/components/channels-provider';
+import { approvedText, bookedName, reminderText, whatsappUrl } from '@/lib/booking-text';
+import { noticeOf } from '@/lib/channels';
 import {
   dayKey,
   formatCents,
@@ -47,8 +48,11 @@ interface BookingSheetProps {
   onMoved?: (day: string) => void;
 }
 
-/** Solo se le escribe solo a quien reservó por la app; lo apartado a mano lo avisa el negocio. */
-const useTellsCustomer = (booking: BookingView) => useSendsWhatsApp() && !booking.byBusiness;
+/** Por dónde le avisa Cupo a quien reservó; null si lo tiene que avisar el negocio. */
+const useNotice = (booking: BookingView) => noticeOf(useChannels(), booking);
+
+const noticeText = (notice: string | null) =>
+  notice ? `Le avisaremos ${notice}.` : 'Avísale tú: no le llega ningún mensaje.';
 
 const nameOf = (booking: BookingView) => booking.customer.fullName ?? 'Cliente';
 
@@ -71,12 +75,15 @@ function DetailSheet({
 }: BookingSheetProps & { mode: BookingMode; onMode: (mode: BookingMode) => void }) {
   const { pending, error, submit } = useSubmit();
   const { isPremium, isOwner } = usePremium();
-  const tellsCustomer = useTellsCustomer(booking);
+  const notice = useNotice(booking);
   const name = nameOf(booking);
-  const phone = booking.customer.phone;
+  const { phone, email } = booking.customer;
+  const { whatsapp } = useChannels();
   const started = booking.startTime <= now;
   const owes = booking.status !== 'pending' && booking.balanceCents > 0;
   const canMove = !started && booking.status === 'confirmed';
+  // Con WhatsApp conectado, los recordatorios salen solos.
+  const canRemind = canMove && phone && !whatsapp;
   // Quien no es dueño no puede activar Premium: no se le ofrece.
   const canRepeat =
     ['confirmed', 'completed'].includes(booking.status) &&
@@ -100,6 +107,7 @@ function DetailSheet({
       </p>
       <div className="flex flex-col gap-1.5">
         <Detail label="Celular">{phone ? formatPhone(phone) : 'Sin registrar'}</Detail>
+        {email && <Detail label="Correo"><span className="break-all">{email}</span></Detail>}
         <Detail label="Precio">{formatCents(booking.totalCents)}</Detail>
         {booking.source && <Detail label="Llegó">{SOURCES[booking.source]}</Detail>}
         {booking.seriesId && <Detail label="Hora fija">Cada semana</Detail>}
@@ -112,7 +120,7 @@ function DetailSheet({
             {booking.paidCents > 0
               ? `Tendrás que devolverle ${formatCents(booking.paidCents)} a ${name}.`
               : 'La hora quedará libre para otros clientes.'}{' '}
-            {tellsCustomer ? 'Le avisaremos por WhatsApp.' : 'Avísale tú: no le llega ningún mensaje.'}{' '}
+            {noticeText(notice)}{' '}
             No se puede deshacer.
           </p>
           {booking.seriesId && (
@@ -171,6 +179,16 @@ function DetailSheet({
               Cobrar {formatCents(booking.balanceCents)}
             </Action>
           )}
+          {canRemind && (
+            <a
+              href={whatsappUrl(phone, reminderText(booking))}
+              target="_blank"
+              rel="noreferrer"
+              className={actionClass('secondary')}
+            >
+              Recordarle por WhatsApp
+            </a>
+          )}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3">
             {phone && (
               <a
@@ -179,7 +197,7 @@ function DetailSheet({
                 rel="noreferrer"
                 className={actionClass('secondary')}
               >
-                WhatsApp
+                {canRemind ? 'Escribirle' : 'WhatsApp'}
               </a>
             )}
             {canMove && (
@@ -257,7 +275,7 @@ function AnswerPayment({
   onApproved,
 }: Pick<BookingSheetProps, 'booking' | 'onClose'> & { onApproved: () => void }) {
   const { pending, error, submit } = useSubmit();
-  const tellsCustomer = useTellsCustomer(booking);
+  const notice = useNotice(booking);
   const [denying, setDenying] = useState(false);
   const isLost = booking.status === 'cancelled';
 
@@ -265,10 +283,10 @@ function AnswerPayment({
     submit(
       () => answerPayment(booking.id, received),
       () => {
-        if (received && !isLost && !tellsCustomer && booking.customer.phone) return onApproved();
+        if (received && !isLost && !notice && booking.customer.phone) return onApproved();
         onClose();
         if (isLost) notify(received ? 'Anotado. Mira en “Te falta” si debes devolverlo' : 'Anotado');
-        else notify(received ? 'Reserva confirmada' : 'Reserva cancelada. La hora quedó libre');
+        else notify(received ? `Reserva confirmada${notice ? `. Le avisamos ${notice}` : ''}` : 'Reserva cancelada. La hora quedó libre');
       },
     );
 
@@ -280,7 +298,7 @@ function AnswerPayment({
             {isLost ? 'La reserva sigue cancelada.' : 'La reserva se cancela y la hora queda libre.'}{' '}
             Antes pregúntale a {nameOf(booking)}: el
             pago puede estar a nombre de otra persona.{' '}
-            {tellsCustomer ? 'Le avisaremos por WhatsApp.' : 'Avísale tú: no le llega ningún mensaje.'}{' '}
+            {noticeText(notice)}{' '}
             No se puede deshacer.
           </p>
           <Action variant="danger" disabled={pending} onClick={() => answer(false)}>
@@ -501,7 +519,7 @@ const NEAREST = 6;
 
 function MoveSheet({ booking, onClose, onMoved }: BookingSheetProps) {
   const { pending, error, setError, submit } = useSubmit();
-  const tellsCustomer = useTellsCustomer(booking);
+  const notice = useNotice(booking);
   const today = booking.businessToday;
   const [day, setDay] = useState(booking.day);
   const [loaded, setLoaded] = useState<{ day: string; options: MoveOption[]; error?: string }>();
@@ -546,8 +564,8 @@ function MoveSheet({ booking, onClose, onMoved }: BookingSheetProps) {
         onClose();
         onMoved?.(day);
         notify(
-          tellsCustomer
-            ? 'Hora cambiada. Le avisamos al cliente'
+          notice
+            ? `Hora cambiada. Le avisamos ${notice}`
             : 'Hora cambiada. Avísale al cliente',
         );
       },

@@ -22,7 +22,7 @@ export default function PrivacyPage() {
       <InfoSection title="Qué guardamos">
         <h3 className="font-semibold">Si reservas</h3>
         <InfoList>
-          <li>Tu nombre y tu celular.</li>
+          <li>Tu nombre, tu celular y tu correo.</li>
           <li>
             Tus reservas: negocio, cancha o servicio, quién te atiende, día, hora, precio, y si
             encontraste el negocio en la portada o entraste directo a su página.
@@ -70,8 +70,8 @@ export default function PrivacyPage() {
           <li>Apartar tu hora y que el negocio sepa a nombre de quién está.</li>
           <li>Enviarte la confirmación, los recordatorios y los cambios de tu reserva.</li>
           <li>Registrar pagos y devoluciones.</li>
-          <li>Comprobar que un celular es tuyo antes de mostrar sus reservas, o al reservar sin
-            anticipo.</li>
+          <li>Comprobar con un código que un correo es tuyo antes de mostrar sus reservas, o al
+            reservar sin anticipo.</li>
           <li>Darle al negocio su agenda, su lista de clientes, sus cuentas, el historial de cada
             reserva para aclarar reclamos, y saber por dónde le llegan.</li>
           <li>Mostrarle al negocio qué clientes suyos no han vuelto hace más de un mes, para que te
@@ -83,7 +83,7 @@ export default function PrivacyPage() {
       <InfoSection title="Quién los ve">
         <InfoList>
           <li>
-            El negocio donde reservas y sus encargados ven tu nombre, tu celular y tus reservas en
+            El negocio donde reservas y sus encargados ven tu nombre, tu celular, tu correo y tus reservas en
             ese negocio, no las que hagas en otros.
           </li>
           <li>

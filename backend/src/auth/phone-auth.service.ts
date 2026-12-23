@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, IsNull, Not } from 'typeorm';
 import { Booking } from '../bookings/entities/booking.entity';
+import { codeChannel } from '../common/code-channel';
 import { lockContact } from '../common/lock-contact';
 import { isTestMode } from '../common/test-mode';
 import { WhatsAppService } from '../notifications/whatsapp.service';
@@ -32,6 +33,7 @@ export class PhoneAuthService {
 
   /** En modo de pruebas, y si no puede salir por WhatsApp, el código vuelve en la respuesta. */
   async sendCode(phone: string): Promise<{ testCode: string | null }> {
+    this.assertInUse();
     const canSend = this.whatsApp.canSendCodeTo(phone);
     if (!canSend && !isTestMode(this.config)) {
       throw new ServiceUnavailableException(
@@ -58,6 +60,7 @@ export class PhoneAuthService {
 
   /** Entra con el código. La primera vez crea la cuenta. */
   async verify({ phone, code }: VerifyPhoneDto) {
+    this.assertInUse();
     const user = await this.dataSource.transaction(async (manager) => {
       await lockContact(manager, phone);
       if (!(await this.codes.use(manager, PhoneCode, phone, code))) return null;
@@ -67,6 +70,18 @@ export class PhoneAuthService {
       throw new UnauthorizedException(WRONG_CODE);
     }
     return this.authService.buildAuthResponse(user);
+  }
+
+  /**
+   * Mientras los códigos van al correo, nadie comprueba celulares: el código saldría
+   * en pantalla y con un celular ajeno se verían sus reservas.
+   */
+  private assertInUse(): void {
+    if (codeChannel(this.config) !== 'whatsapp') {
+      throw new ServiceUnavailableException(
+        'Ahora el código llega al correo. Vuelve a cargar la página',
+      );
+    }
   }
 
   /**
