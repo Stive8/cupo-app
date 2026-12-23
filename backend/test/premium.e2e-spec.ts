@@ -181,6 +181,12 @@ describe('Cupo Premium (e2e)', () => {
         created_by: admin.userId,
       });
 
+      // Un dueño que borró su cuenta no puede tumbar la lista.
+      const gone = await registerOwner(app);
+      await createActiveBusiness(app, gone.token);
+      await db.query(`UPDATE users SET deleted_at = now() WHERE id = $1`, [
+        gone.userId,
+      ]);
       const list = await http('get', '/premium/admin', admin.token).expect(200);
       expect(
         list.body.data.find((b: { id: string }) => b.id === businessId),

@@ -72,8 +72,9 @@ export class PremiumService {
         name,
         city,
         phone,
-        ownerName: owner.fullName,
-        ownerEmail: owner.email,
+        // La cuenta del dueño pudo borrarse y el negocio seguir.
+        ownerName: owner?.fullName ?? 'Cuenta borrada',
+        ownerEmail: owner?.email ?? null,
         until: last && last.endsAt > now ? last.endsAt : null,
         kind: last && last.endsAt > now ? last.kind : null,
         usedTrial: own.some(({ kind }) => kind === PremiumKind.TRIAL),
