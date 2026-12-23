@@ -41,6 +41,10 @@ export interface BookingView {
   expiresAt: Date | null;
   /** Cuándo dijo que ya le pagó al negocio; null si no aplica. */
   paymentReportedAt: Date | null;
+  /** El negocio debe responder si le llegó, aunque la hora ya se haya perdido. */
+  awaitsAnswer: boolean;
+  /** El anticipo se le paga al negocio, sin pasar por la app. */
+  hasDirectPayment: boolean;
   startTime: Date;
   endTime: Date;
   /** Jornada del negocio a la que pertenece: la 1 a. m. puede ser del día anterior. */
@@ -109,7 +113,7 @@ export interface BusinessHistory {
 
 /** Lo que le falta por hacer al negocio. */
 export interface BusinessTasks {
-  /** Dicen que ya pagaron el anticipo y falta confirmar si llegó. */
+  /** Dicen que ya pagaron el anticipo, a tiempo o tarde, y falta confirmar si llegó. */
   confirm: BookingView[];
   /** Reservas que ya empezaron y no han pagado completo. */
   collect: BookingView[];

@@ -21,7 +21,6 @@ import {
   formatTimeRange,
 } from '@/lib/format';
 import { getBookingByLink } from '@/lib/server/bookings';
-import { takesDirectPayment } from '@/lib/server/businesses';
 import { sendsWhatsApp } from '@/lib/server/channels';
 import { IS_TRIAL } from '@/lib/server/site';
 import type { OwnBooking } from '@/lib/types/api';
@@ -33,12 +32,11 @@ import { ShareBooking } from './share-booking';
 
 export default async function BookingPage({ params }: { params: Promise<{ link: string }> }) {
   const booking = await getBookingByLink((await params).link);
-  const { status, link } = booking;
+  const { status, link, canReportPayment } = booking;
   const isReady = status === 'confirmed';
-  const inReview = status === 'pending' && !!booking.paymentReportedAt;
-  const wasRejected =
-    booking.cancellationReason === 'payment_rejected' && !!booking.paymentReportedAt;
-  const canReport = booking.canReportPayment && (await takesDirectPayment(booking.businessId));
+  const inReview = status === 'pending' && booking.awaitsAnswer;
+  // Con un pago directo de por medio, lo que falte se arregla con el negocio.
+  const isDisputed = status === 'cancelled' && (canReportPayment || !!booking.paymentReportedAt);
 
   const lateNight = lateNightNote(booking.day, booking.startTime);
 
@@ -72,24 +70,26 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
       </section>
 
       {inReview && <InReview booking={booking} />}
-      {status === 'pending' && !inReview && <Unpaid booking={booking} isDirect={canReport} />}
+      {status === 'pending' && !inReview && <Unpaid booking={booking} />}
       {isReady && <Ready booking={booking} />}
       {status === 'completed' && booking.paidCents > 0 && (
         <p>Pagaste {formatCents(booking.paidCents)}.</p>
       )}
       {status === 'cancelled' && <p>{cancelledNote(booking)}</p>}
-      {status === 'cancelled' && canReport && (
+      {status === 'cancelled' && canReportPayment && (
         <div className="flex flex-col gap-3">
-          <p>¿Le pagaste al negocio y no alcanzaste a avisar? Si la hora sigue libre, la recuperas.</p>
+          <p>
+            ¿Le pagaste al negocio y no alcanzaste a avisar? Si la hora sigue libre, la recuperas. Si
+            no, el negocio sabrá que debe devolverte.
+          </p>
           <ReportPayment link={link} variant="secondary" />
         </div>
       )}
       {(isReady ||
         inReview ||
-        wasRejected ||
+        isDisputed ||
         status === 'completed' ||
-        booking.refundCents > 0 ||
-        (status === 'cancelled' && canReport)) && (
+        booking.refundCents > 0) && (
         <Contact booking={booking} />
       )}
       {(status === 'completed' || status === 'cancelled') && (
@@ -144,16 +144,28 @@ function InReview({ booking }: { booking: OwnBooking }) {
   );
 }
 
-function Unpaid({ booking, isDirect }: { booking: OwnBooking; isDirect: boolean }) {
+function Unpaid({ booking }: { booking: OwnBooking }) {
+  if (booking.hasDirectPayment) {
+    return (
+      <>
+        <p>
+          Paga antes de las {formatTime(booking.expiresAt!)} para no perder la hora. Si ya le pagaste
+          al negocio, solo falta que le avises.
+        </p>
+        <ReportPayment link={booking.link} />
+        <Link href={`/r/${booking.link}/pagar`} className={actionClass('secondary')}>
+          Ver a dónde pagar
+        </Link>
+      </>
+    );
+  }
   return (
     <>
       {/* El pago puede confirmarse unos segundos después de volver de Wompi. */}
       <meta httpEquiv="refresh" content="15" />
       <p>
-        Paga antes de las {formatTime(booking.expiresAt!)} para no perder la hora.{' '}
-        {isDirect
-          ? 'Si ya le pagaste al negocio, entra y toca “Ya pagué”.'
-          : 'Si ya pagaste, la confirmación aparece aquí en un momento.'}
+        Paga antes de las {formatTime(booking.expiresAt!)} para no perder la hora. Si ya pagaste, la
+        confirmación aparece aquí en un momento.
       </p>
       <Link href={`/r/${booking.link}/pagar`} className={actionClass('primary')}>
         Pagar {formatCents(booking.depositCents)}

@@ -4,6 +4,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { createTestApp } from './utils/test-app';
 import {
+  at,
   createActiveBusiness,
   createBooking,
   createService,
@@ -233,12 +234,12 @@ describe('Audit (e2e)', () => {
     });
 
     it('shows what was overpaid after moving to a cheaper hour', async () => {
-      const booking = await paid(turnIn(60), 3);
+      const booking = await paid(at(3, 10), 3);
       await api('patch', `/services/${serviceId}`, owner.token)
         .send({ priceCents: 100_000 })
         .expect(200);
       await api('post', `/bookings/${booking.id}/reschedule`, owner.token)
-        .send({ serviceId, startTime: turnIn(80) })
+        .send({ serviceId, startTime: at(4, 10) })
         .expect(201);
       expect(await view(booking)).toMatchObject({
         totalCents: 300_000,

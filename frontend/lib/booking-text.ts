@@ -34,6 +34,9 @@ export function isUpcoming({ status, endTime, expiresAt, paymentReportedAt }: Ow
 export function cancelledNote(booking: OwnBooking): string {
   const { refundCents, refundedCents, paidCents } = booking;
   const paidSomething = refundCents + refundedCents + paidCents > 0;
+  if (booking.awaitsAnswer) {
+    return `Le avisaste al negocio que pagaste, pero la hora ya no estaba libre. Cuando confirme que le llegó, debe devolverte ${formatCents(booking.depositCents)}. Si quieres otra hora, escríbele.`;
+  }
   const reason = {
     customer: 'La cancelaste.',
     business: 'La canceló el negocio.',
@@ -43,7 +46,7 @@ export function cancelledNote(booking: OwnBooking): string {
     payment_rejected: paidSomething
       ? 'Un pago fue rechazado y, cuando entró el otro, la hora ya no estaba disponible.'
       : booking.paymentReportedAt
-        ? 'El negocio dice que no le llegó tu pago, y la hora quedó libre. Si sí pagaste, escríbele y muéstrale el comprobante.'
+        ? 'El negocio dice que no le llegó tu pago, y la reserva quedó cancelada. Si sí pagaste, escríbele y muéstrale el comprobante.'
         : 'El pago fue rechazado y la hora quedó libre. No se te cobró nada.',
   }[booking.cancellationReason ?? 'customer'];
   return [

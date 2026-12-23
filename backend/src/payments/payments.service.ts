@@ -176,12 +176,13 @@ export class PaymentsService {
 
   /**
    * Quien reservó dice que ya le pagó al negocio. La hora se guarda hasta que el
-   * negocio responda: soltarla sola dejaría sin hora a quien sí pagó.
+   * negocio responda: soltarla sola dejaría sin hora a quien sí pagó. Si avisó
+   * tarde y ya no está libre, el aviso queda para que el negocio le devuelva.
    */
   reportDirect(link: string): Promise<void> {
     return this.dataSource.transaction(async (manager) => {
       const booking = await this.bookingsService.lockByLink(manager, link);
-      if (this.bookingsService.isUnderReview(booking)) return;
+      if (await this.findUnanswered(manager, booking.id)) return;
       const isDirect = await this.businessesService.findDirectPayment(
         booking.businessId,
         manager,
@@ -191,27 +192,15 @@ export class PaymentsService {
       }
       if (
         booking.status === BookingStatus.CANCELLED &&
-        !(await this.bookingsService.reviveLocked(manager, booking))
+        (await this.bookingsService.reviveLocked(
+          manager,
+          booking,
+          booking.endTime,
+        ))
       ) {
-        throw new ConflictException(
-          'La hora ya no está libre. Escríbele al negocio para que te devuelva lo que pagaste',
-        );
+        booking.status = BookingStatus.PENDING;
       }
-
-      booking.status = BookingStatus.PENDING;
-      booking.paymentReportedAt = new Date();
-      await manager.save(booking);
-      await manager.save(
-        manager.create(Payment, {
-          bookingId: booking.id,
-          provider: PaymentProvider.DIRECT,
-          reference: randomUUID(),
-          providerReference: null,
-          amountCents: booking.depositCents,
-          currency: CURRENCY,
-          status: PaymentStatus.PENDING,
-        }),
-      );
+      await this.createDirect(manager, booking);
       await this.events.record(
         manager,
         booking.id,
@@ -229,23 +218,65 @@ export class PaymentsService {
     });
   }
 
-  /** El negocio dice si le llegó: la reserva queda en firme, o la hora queda libre. */
+  private async createDirect(
+    manager: EntityManager,
+    booking: Booking,
+  ): Promise<Payment> {
+    booking.paymentReportedAt = new Date();
+    await manager.save(booking);
+    return manager.save(
+      manager.create(Payment, {
+        bookingId: booking.id,
+        provider: PaymentProvider.DIRECT,
+        reference: randomUUID(),
+        providerReference: null,
+        amountCents: booking.depositCents,
+        currency: CURRENCY,
+        status: PaymentStatus.PENDING,
+      }),
+    );
+  }
+
+  private findUnanswered(
+    manager: EntityManager,
+    bookingId: string,
+  ): Promise<Payment | null> {
+    return manager.findOne(Payment, {
+      where: {
+        bookingId,
+        provider: PaymentProvider.DIRECT,
+        status: PaymentStatus.PENDING,
+      },
+    });
+  }
+
+  /**
+   * El negocio dice si le llegó: la reserva queda en firme, o la hora queda libre.
+   * Si le llegó, no hace falta que el cliente haya avisado.
+   */
   answerDirect(
     bookingId: string,
     userId: string,
     received: boolean,
   ): Promise<void> {
     return this.changeOwn(bookingId, userId, async (manager, booking) => {
-      if (!this.bookingsService.isUnderReview(booking)) {
-        throw new ConflictException('Ya respondiste por este pago');
+      let payment = await this.findUnanswered(manager, bookingId);
+      if (
+        !payment &&
+        received &&
+        booking.status === BookingStatus.PENDING &&
+        (await this.businessesService.findDirectPayment(
+          booking.businessId,
+          manager,
+        ))
+      ) {
+        payment = await this.createDirect(manager, booking);
       }
-      const payment = await manager.findOneOrFail(Payment, {
-        where: {
-          bookingId,
-          provider: PaymentProvider.DIRECT,
-          status: PaymentStatus.PENDING,
-        },
-      });
+      if (!payment) {
+        throw new ConflictException(
+          'Esta reserva no tiene un pago por confirmar',
+        );
+      }
       const by = fromBusiness(userId);
       await (received
         ? this.applyApproved(manager, booking, payment, null, by)
@@ -487,9 +518,14 @@ export class PaymentsService {
     payment.providerReference = transactionId;
     payment.paidAt = new Date();
 
+    const isDirect = payment.provider === PaymentProvider.DIRECT;
     const canConfirm =
       booking.status === BookingStatus.PENDING ||
-      (await this.bookingsService.reviveLocked(manager, booking));
+      (await this.bookingsService.reviveLocked(
+        manager,
+        booking,
+        isDirect ? booking.endTime : undefined,
+      ));
     if (!canConfirm) {
       payment.status = PaymentStatus.REFUND_PENDING;
       await manager.save(payment);
@@ -497,7 +533,7 @@ export class PaymentsService {
         manager,
         booking.id,
         BookingEventType.PAID,
-        SYSTEM,
+        isDirect ? by : SYSTEM,
         { amountCents: payment.amountCents, tooLate: true },
       );
       await this.notifyCancelled(manager, booking);
@@ -544,6 +580,18 @@ export class PaymentsService {
         booking,
         NotificationType.CANCELLATION,
         manager,
+      );
+    } else if (payment.provider === PaymentProvider.DIRECT) {
+      // Avisó tarde y ya estaba cancelada: solo cambia la razón que ve.
+      const reason = CancellationReason.PAYMENT_REJECTED;
+      booking.cancellationReason = reason;
+      await manager.save(booking);
+      await this.events.record(
+        manager,
+        booking.id,
+        BookingEventType.CANCELLED,
+        by,
+        { reason },
       );
     }
   }

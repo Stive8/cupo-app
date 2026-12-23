@@ -56,6 +56,7 @@ import { formatCents } from '../common/money';
 import {
   DEPOSIT_PROVIDERS,
   Payment,
+  PaymentProvider,
   PaymentStatus,
 } from '../payments/entities/payment.entity';
 import { Service } from '../services/entities/service.entity';
@@ -811,28 +812,31 @@ export class BookingsService implements OnApplicationBootstrap {
       canCancel:
         (view.status === BookingStatus.PENDING && !view.paymentReportedAt) ||
         (isConfirmed && view.startTime > new Date()),
-      canReportPayment: this.canReportPayment(view),
+      canReportPayment: view.hasDirectPayment && this.canReportPayment(view),
       cancelRefundCents: isConfirmed ? view.paidCents - cancelKeptCents : 0,
       cancelKeptCents,
     };
   }
 
-  /** Pudo pagar a tiempo y avisar tarde: si la hora sigue libre, se recupera. */
+  /**
+   * Pudo pagar a tiempo y avisar tarde, porque se le cerró la página. Si la hora
+   * ya no está libre, avisar sirve para que le devuelvan.
+   */
   canReportPayment({
     status,
     cancellationReason,
     paymentReportedAt,
-    startTime,
+    endTime,
   }: Pick<
     Booking,
-    'status' | 'cancellationReason' | 'paymentReportedAt' | 'startTime'
+    'status' | 'cancellationReason' | 'paymentReportedAt' | 'endTime'
   >): boolean {
     if (paymentReportedAt) return false;
     return (
       status === BookingStatus.PENDING ||
       (status === BookingStatus.CANCELLED &&
         cancellationReason === CancellationReason.EXPIRED &&
-        startTime > new Date())
+        endTime > new Date())
     );
   }
 
@@ -884,12 +888,18 @@ export class BookingsService implements OnApplicationBootstrap {
       where: { status: PaymentStatus.REFUND_PENDING, booking: { businessId } },
       select: { id: true, bookingId: true },
     });
+    const reported = await this.dataSource.manager.find(Payment, {
+      where: {
+        provider: PaymentProvider.DIRECT,
+        status: PaymentStatus.PENDING,
+        booking: { businessId },
+      },
+      select: { id: true, bookingId: true },
+    });
     const [confirm, started, refund] = await Promise.all([
-      this.findViews({
-        businessId,
-        status: BookingStatus.PENDING,
-        paymentReportedAt: Not(IsNull()),
-      }),
+      reported.length
+        ? this.findViews({ id: In(reported.map((p) => p.bookingId)) })
+        : [],
       this.findViews({
         businessId,
         status: In(PLAYED_OR_BOOKED),
@@ -1208,11 +1218,13 @@ export class BookingsService implements OnApplicationBootstrap {
 
   /**
    * Un pago puede aprobarse después de vencer la reserva (PSE tarda). Si la hora
-   * sigue libre se recupera; devuelve false si ya no se puede.
+   * sigue libre se recupera; devuelve false si ya no se puede. Quien pagó directo
+   * puede estar ya en el sitio: se recupera hasta que termine.
    */
   async reviveLocked(
     manager: EntityManager,
     booking: Booking,
+    until: Date = booking.startTime,
   ): Promise<boolean> {
     const recoverable =
       booking.status === BookingStatus.CANCELLED &&
@@ -1220,7 +1232,7 @@ export class BookingsService implements OnApplicationBootstrap {
         booking.cancellationReason === CancellationReason.PAYMENT_REJECTED);
     if (!recoverable) return false;
 
-    if (booking.startTime <= new Date()) return false;
+    if (until <= new Date()) return false;
     const service = await manager.findOne(Service, {
       where: { id: booking.serviceId, isActive: true },
       lock: { mode: 'for_no_key_update' },
@@ -1425,6 +1437,9 @@ export class BookingsService implements OnApplicationBootstrap {
           order: { createdAt: 'ASC' },
         })
       : [];
+    const direct = await this.businessesService.findWithDirectPayment([
+      ...new Set(bookings.map((b) => b.businessId)),
+    ]);
     const paymentsOf = new Map<string, Payment[]>();
     for (const payment of payments) {
       const list = paymentsOf.get(payment.bookingId) ?? [];
@@ -1475,6 +1490,12 @@ export class BookingsService implements OnApplicationBootstrap {
             ? new Date(b.createdAt.getTime() + HOLD_MS)
             : null,
         paymentReportedAt: b.paymentReportedAt,
+        awaitsAnswer: own.some(
+          (p) =>
+            p.provider === PaymentProvider.DIRECT &&
+            p.status === PaymentStatus.PENDING,
+        ),
+        hasDirectPayment: direct.has(b.businessId),
         startTime: b.startTime,
         endTime: b.endTime,
         day: workdayOf(b.business, b.startTime),

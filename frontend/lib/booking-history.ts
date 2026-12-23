@@ -48,7 +48,7 @@ export function describeEvent({ type, actor, details }: BookingEvent): string {
       return actor === 'system' && reason === 'business'
         ? 'Se canceló porque el pago fue anulado'
         : actor === 'business' && reason === 'payment_rejected'
-          ? 'Dijo que no le llegó el pago, y la hora quedó libre'
+          ? 'Dijo que no le llegó el pago, y la reserva quedó cancelada'
           : CANCELLED[reason!];
     case 'refunded':
       return actor === 'system' ? `Se anuló el pago de ${amount}` : `Marcó que devolvió ${amount}`;

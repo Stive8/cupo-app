@@ -176,12 +176,67 @@ describe('Deposits paid straight to the business (e2e)', () => {
     });
     await report(late).expect(201);
     expect((await see(late)).status).toBe('pending');
+  });
 
+  it('leaves a late notice for the business to refund if the hour was taken', async () => {
+    const lost = await book(80);
+    await age(lost);
+    const other = await book(80);
+    await report(lost).expect(201);
+    await report(lost).expect(201);
+    expect(await see(lost)).toMatchObject({
+      status: 'cancelled',
+      awaitsAnswer: true,
+      canReportPayment: false,
+    });
+    expect((await tasks()).confirm).toMatchObject([{ id: lost.id }]);
+    await http('delete', `/businesses/${businessId}`, owner.token).expect(409);
+
+    await answer(lost, true).expect(201);
+    expect(await see(lost)).toMatchObject({
+      status: 'cancelled',
+      awaitsAnswer: false,
+      refundCents: lost.depositCents,
+    });
+    const after = await tasks();
+    expect(after.confirm).toEqual([]);
+    expect(after.refund).toMatchObject([{ id: lost.id }]);
+    expect((await see(other)).status).toBe('pending');
+  });
+
+  it('closes a late notice if the money never arrived', async () => {
     const lost = await book(80);
     await age(lost);
     await book(80);
-    const res = await report(lost).expect(409);
-    expect(res.body.message).toContain('ya no está libre');
+    await report(lost).expect(201);
+    await answer(lost, false).expect(201);
+    expect(await see(lost)).toMatchObject({
+      status: 'cancelled',
+      cancellationReason: 'payment_rejected',
+      refundCents: 0,
+    });
+    expect((await tasks()).confirm).toEqual([]);
+    const history = await http(
+      'get',
+      `/bookings/${lost.id}/history`,
+      owner.token,
+    );
+    expect(history.body.data.at(-1)).toMatchObject({
+      type: 'cancelled',
+      actor: 'business',
+      details: { reason: 'payment_rejected' },
+    });
+  });
+
+  it('lets the business confirm a payment nobody reported', async () => {
+    const booking = await book();
+    await answer(booking, false).expect(409);
+    await answer(booking, true).expect(201);
+    expect(await see(booking)).toMatchObject({
+      status: 'confirmed',
+      paidCents: booking.depositCents,
+    });
+    await report(booking).expect(409);
   });
 
   it('keeps the deposit on a late cancellation and never lets it be undone as a collection', async () => {

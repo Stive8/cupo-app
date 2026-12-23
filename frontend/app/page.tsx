@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { actionClass } from '@/components/kit';
 import { Browse } from '@/components/marketplace/browse';
 import { Guide } from '@/components/guide';
-import { LastBooking } from '@/components/marketplace/last-booking';
+import { LastBooking, UnreportedPayment } from '@/components/marketplace/last-booking';
 import { isUpcoming } from '@/lib/booking-text';
 import { isGuideHidden } from '@/lib/server/guides';
 import { getLastBooking } from '@/lib/server/last-booking';
@@ -34,6 +34,8 @@ export default async function HomePage({
     isGuideHidden('reservar'),
   ]);
   const isCustomer = !session || session.role === 'customer';
+  // Pudo pagar y no alcanzar a avisar: va de primero, antes de que se pierda la hora.
+  const isUnreported = isCustomer && last?.canReportPayment;
   // La que ya pasó sirve para volver, si el negocio sigue publicado. Una cancelada o vencida, no.
   const isUseful =
     last &&
@@ -43,8 +45,9 @@ export default async function HomePage({
 
   return (
     <>
+      {isUnreported && <UnreportedPayment booking={last} />}
       <Browse businesses={businesses} nextFree={nextFree} search={search}>
-        {isCustomer && isUseful && <LastBooking booking={last} />}
+        {isCustomer && isUseful && !isUnreported && <LastBooking booking={last} />}
         {isCustomer && !last && !guideHidden && (
           <Guide title="Así se reserva" steps={HOW_TO_BOOK} onHide={hideBookingGuide} />
         )}

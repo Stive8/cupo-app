@@ -59,8 +59,10 @@ export default function HelpPage() {
           )}
           <Question title="Le pagué directo al negocio, ¿qué sigue?">
             Toca “Ya pagué” antes de 15 minutos y guarda el comprobante. Tu hora queda guardada hasta
-            que el negocio confirme que le llegó. Si se te pasó el tiempo, avisa igual desde tu
-            reserva: si la hora sigue libre, la recuperas.
+            que el negocio confirme que le llegó. Si se te cerró la página, vuelve a Cupo en el
+            mismo celular: tu reserva sale en la portada con ese botón. Desde otro, entra a “Mis
+            reservas”. Si se te pasó el tiempo, avisa igual: si la hora sigue libre la recuperas, y si
+            no, el negocio debe devolverte.
           </Question>
           <Question title="¿Cuánto tiempo tengo para pagar?">
             15 minutos. Si no pagas, la reserva vence y la hora queda libre para otra persona. Con
@@ -129,7 +131,8 @@ export default function HelpPage() {
             En Mi negocio, en Anticipo, escribe tu Nequi o tu llave Bre-B. Quien reserva te paga
             directo y te avisa. Mira en tu cuenta si llegó y responde en la agenda: con “Sí me llegó”
             la reserva queda confirmada, y con “No me llegó” se cancela. Mientras no respondas, la
-            hora sigue ocupada.
+            hora sigue ocupada. Si te llegó y el cliente no avisó, abre su reserva y toca “Ya me llegó
+            el pago” antes de que venza.
           </Question>
           <Question title="¿Otra persona puede manejar mi agenda?">
             Sí. En Mi negocio invitas a un encargado. Maneja la agenda, los clientes y los datos del

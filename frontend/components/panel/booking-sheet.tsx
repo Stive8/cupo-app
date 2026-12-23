@@ -27,7 +27,7 @@ import {
 import { groupBy } from '@/lib/utils';
 import { SOURCES } from '@/lib/booking-history';
 import type { BookingEvent, BookingView, MoveOption } from '@/lib/types/api';
-import { bookingLook, describeBooking, needsAnswer, whatsappUrl } from './booking-look';
+import { bookingLook, describeBooking, whatsappUrl } from './booking-look';
 import { EventList } from './event-list';
 import { notify, useSubmit } from './use-submit';
 import { WeekStrip } from '@/components/week-strip';
@@ -71,9 +71,9 @@ function DetailSheet({
   const canMove = !started && booking.status === 'confirmed';
   // Lo que se apartó a mano también se puede soltar después, por si fue un error.
   const canCancel =
-    booking.status !== 'completed' &&
+    ['pending', 'confirmed'].includes(booking.status) &&
     !booking.noShow &&
-    !needsAnswer(booking) &&
+    !booking.awaitsAnswer &&
     (!started || booking.byBusiness);
 
   return (
@@ -122,7 +122,9 @@ function DetailSheet({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {needsAnswer(booking) && <AnswerPayment booking={booking} onClose={onClose} />}
+          {(booking.awaitsAnswer || (booking.status === 'pending' && booking.hasDirectPayment)) && (
+            <AnswerPayment booking={booking} onClose={onClose} />
+          )}
           {owes && (
             <Action onClick={() => onMode('collect')}>
               Cobrar {formatCents(booking.balanceCents)}
@@ -177,18 +179,23 @@ function DetailSheet({
   );
 }
 
-/** Si llegó, la reserva queda en firme; si no, se cancela y la hora queda libre. */
+/**
+ * Si llegó, la reserva queda en firme; si no, se cancela y la hora queda libre. Mientras
+ * no haya avisado, solo se puede decir que sí: si no paga, se vence sola.
+ */
 function AnswerPayment({ booking, onClose }: Pick<BookingSheetProps, 'booking' | 'onClose'>) {
   const { pending, error, submit } = useSubmit();
   const tellsCustomer = useTellsCustomer(booking);
   const [denying, setDenying] = useState(false);
+  const isLost = booking.status === 'cancelled';
 
   const answer = (received: boolean) =>
     submit(
       () => answerPayment(booking.id, received),
       () => {
         onClose();
-        notify(received ? 'Reserva confirmada' : 'Reserva cancelada. La hora quedó libre');
+        if (isLost) notify(received ? 'Anotado. Mira en “Te falta” si debes devolverlo' : 'Anotado');
+        else notify(received ? 'Reserva confirmada' : 'Reserva cancelada. La hora quedó libre');
       },
     );
 
@@ -197,13 +204,14 @@ function AnswerPayment({ booking, onClose }: Pick<BookingSheetProps, 'booking' |
       {denying ? (
         <>
           <p className="font-semibold">
-            La reserva se cancela y la hora queda libre. Antes pregúntale a {nameOf(booking)}: el
+            {isLost ? 'La reserva sigue cancelada.' : 'La reserva se cancela y la hora queda libre.'}{' '}
+            Antes pregúntale a {nameOf(booking)}: el
             pago puede estar a nombre de otra persona.{' '}
             {tellsCustomer ? 'Le avisaremos por WhatsApp.' : 'Avísale tú: no le llega ningún mensaje.'}{' '}
             No se puede deshacer.
           </p>
           <Action variant="danger" disabled={pending} onClick={() => answer(false)}>
-            No me llegó, cancelar
+            {isLost ? 'No me llegó' : 'No me llegó, cancelar'}
           </Action>
           <Action variant="secondary" disabled={pending} onClick={() => setDenying(false)}>
             Volver
@@ -212,11 +220,13 @@ function AnswerPayment({ booking, onClose }: Pick<BookingSheetProps, 'booking' |
       ) : (
         <>
           <Action disabled={pending} onClick={() => answer(true)}>
-            Sí me llegó
+            {booking.awaitsAnswer ? 'Sí me llegó' : 'Ya me llegó el pago'}
           </Action>
-          <Action variant="secondary" disabled={pending} onClick={() => setDenying(true)}>
-            No me llegó
-          </Action>
+          {booking.awaitsAnswer && (
+            <Action variant="secondary" disabled={pending} onClick={() => setDenying(true)}>
+              No me llegó
+            </Action>
+          )}
         </>
       )}
       <ErrorText>{error}</ErrorText>

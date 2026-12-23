@@ -15,7 +15,11 @@ import {
   Repository,
 } from 'typeorm';
 import { Booking, BookingStatus } from '../bookings/entities/booking.entity';
-import { Payment, PaymentStatus } from '../payments/entities/payment.entity';
+import {
+  Payment,
+  PaymentProvider,
+  PaymentStatus,
+} from '../payments/entities/payment.entity';
 import { Service } from '../services/entities/service.entity';
 import { findCity } from '../cities/cities';
 import { BusinessMember } from '../team/entities/business-member.entity';
@@ -194,6 +198,11 @@ export class BusinessesService {
     return (await this.findDirectPayments([id], manager)).get(id) ?? null;
   }
 
+  /** De esos negocios, a cuáles se les paga el anticipo directo. */
+  async findWithDirectPayment(ids: string[]): Promise<Set<string>> {
+    return new Set((await this.findDirectPayments(ids)).keys());
+  }
+
   private async findDirectPayments(
     ids: string[],
     manager: EntityManager = this.dataSource.manager,
@@ -323,6 +332,18 @@ export class BusinessesService {
       if (owesRefunds) {
         throw new ConflictException(
           'Tienes devoluciones pendientes. Devuelve ese dinero antes de eliminar el negocio',
+        );
+      }
+      const hasUnanswered = await manager.exists(Payment, {
+        where: {
+          booking: { businessId: id },
+          provider: PaymentProvider.DIRECT,
+          status: PaymentStatus.PENDING,
+        },
+      });
+      if (hasUnanswered) {
+        throw new ConflictException(
+          'Alguien dice que te pagó. Responde si te llegó antes de eliminar el negocio',
         );
       }
       await manager.softRemove(business);
