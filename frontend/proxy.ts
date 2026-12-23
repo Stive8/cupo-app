@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
+import { isBackendAsleep } from '@/lib/server/backend';
+import { wakingPage } from '@/lib/server/waking-page';
 
 const SESSION_COOKIE = 'cupo_session';
 
@@ -19,7 +21,13 @@ function redirectToLogin(request: NextRequest, login: string) {
   return NextResponse.redirect(url);
 }
 
+/** Una visita que abre o recarga la página, no un clic dentro de la app. */
+const isPageLoad = (request: NextRequest) =>
+  request.method === 'GET' && !!request.headers.get('accept')?.includes('text/html');
+
 export async function proxy(request: NextRequest) {
+  if (isPageLoad(request) && (await isBackendAsleep())) return wakingPage();
+
   const match = PROTECTED.find((entry) => request.nextUrl.pathname.startsWith(entry.prefix));
   if (!match) return NextResponse.next();
 
@@ -39,5 +47,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/panel/:path*', '/reservas/:path*'],
+  // Todas las páginas, sin las rutas de la API ni los archivos.
+  matcher: ['/((?!api/|_next/|.*\\.[a-z0-9]+$).*)'],
 };

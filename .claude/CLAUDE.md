@@ -82,6 +82,12 @@ backend/src/
 - Las páginas de información (`/privacidad`, `/terminos`, `/cancelaciones`, `/ayuda`, `/contacto`, `/quienes-somos`) explican estas reglas: si una cambia, se cambia también ahí. Los datos de contacto salen de `CONTACT_*` en `frontend/.env.local`, nunca del código. Antes de cobrar de verdad, `IS_TRIAL` pasa a false en `frontend/lib/server/site.ts`
 - Pagos sin Wompi: `PAYMENTS_SIMULATED=true` en el .env del backend (se ignora en producción)
 
+## Prueba publicada (gratis, no comercial)
+- Web en Vercel (carpeta `frontend`), backend en Render (`render.yaml`) y base en Neon (`DATABASE_URL`). Se publica sola con cada cambio en `master`, y las migraciones corren en el build de Render
+- Usa `NODE_ENV=staging`: con `production` se apagan el pago simulado y el código en pantalla
+- `JWT_SECRET` es el mismo en Render y en Vercel
+- Render duerme el backend a los 15 minutos sin visitas: `frontend/lib/server/backend.ts` lo espera y muestra una página mientras abre. Dormido no corren las tareas de cada minuto. No mantenerlo despierto con visitas automáticas: gasta las horas gratis de Neon
+
 ## Respuesta API estándar
 Todos los endpoints retornan:
 {

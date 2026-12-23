@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
+import { BACKEND_URL, fetchBackend } from '@/lib/server/backend';
 import { getSession } from '@/lib/server/session';
-
-const BACKEND_URL = process.env.BACKEND_URL ?? 'http://localhost:3000';
 
 type Context = { params: Promise<{ serviceId: string }> };
 
@@ -10,7 +9,7 @@ const photoEndpoint = (serviceId: string) =>
 
 export async function GET(_request: Request, { params }: Context) {
   const { serviceId } = await params;
-  const res = await fetch(photoEndpoint(serviceId), { cache: 'no-store' }).catch(() => null);
+  const res = await fetchBackend(photoEndpoint(serviceId), { cache: 'no-store' }).catch(() => null);
   if (!res?.ok) return new NextResponse(null, { status: res?.status ?? 503 });
   return new NextResponse(res.body, {
     headers: {
@@ -35,7 +34,7 @@ export async function POST(request: Request, { params }: Context) {
 
   const body = new FormData();
   body.set('photo', photo);
-  const res = await fetch(photoEndpoint(serviceId), {
+  const res = await fetchBackend(photoEndpoint(serviceId), {
     method: 'POST',
     headers: { Authorization: `Bearer ${session.token}` },
     body,

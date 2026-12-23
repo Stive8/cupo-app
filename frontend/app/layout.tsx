@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans, Bricolage_Grotesque, Geist_Mono } from "next/font/go
 import { Toaster } from "@/components/ui/sonner";
 import { SessionNav } from "@/components/nav/session-nav";
 import { SiteFooter } from "@/components/nav/site-footer";
+import { IS_TRIAL } from "@/lib/server/site";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -23,6 +24,8 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Cupo",
   description: "Reserva canchas deportivas en Colombia",
+  // Los negocios de la prueba no son reales: que no salgan en Google.
+  robots: IS_TRIAL ? { index: false, follow: false } : undefined,
 };
 
 export default function RootLayout({

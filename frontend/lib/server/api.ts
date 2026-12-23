@@ -3,8 +3,8 @@ import { createHmac } from 'node:crypto';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { decodeJwt } from 'jose';
+import { BACKEND_URL, fetchBackend } from './backend';
 
-const BACKEND_URL = process.env.BACKEND_URL ?? 'http://localhost:3000';
 
 export class ApiError extends Error {
   status: number;
@@ -49,7 +49,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   }
 
   const clientIp = await clientIpHeaders();
-  const res = await fetch(url.toString(), {
+  const res = await fetchBackend(url.toString(), {
     method: options.method ?? 'GET',
     headers: {
       ...clientIp,
