@@ -97,6 +97,10 @@ export class Booking {
   @JoinColumn({ name: 'staff_member_id' })
   staffMember: StaffMember | null;
 
+  /** Las reservas de una misma hora fija, cada semana; null si es suelta. */
+  @Column({ name: 'series_id', type: 'uuid', nullable: true })
+  seriesId: string | null;
+
   @Column({ name: 'start_time', type: 'timestamptz' })
   startTime: Date;
 

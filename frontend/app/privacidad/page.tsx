@@ -49,8 +49,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             Los datos del negocio: nombre, dirección, celular de contacto, horario, precios, fotos, gastos que anotes,
-            personas que invites y, en una barbería, el nombre y los días de descanso de quienes
-            atienden.
+            personas que invites y, en una barbería, el nombre, los días de descanso y el porcentaje
+            que le toca a quienes atienden. También tu plan, desde cuándo y lo que pagues por él.
           </li>
           <li>
             Si recibes el anticipo directo: tu Nequi o tu llave Bre-B y a nombre de quién está la
@@ -74,8 +74,10 @@ export default function PrivacyPage() {
             anticipo.</li>
           <li>Darle al negocio su agenda, su lista de clientes, sus cuentas, el historial de cada
             reserva para aclarar reclamos, y saber por dónde le llegan.</li>
+          <li>Mostrarle al negocio qué clientes suyos no han vuelto hace más de un mes, para que te
+            escriba si quiere invitarte a volver. Dile que no lo haga y debe dejar de escribirte.</li>
         </InfoList>
-        <p>No vendemos tus datos ni los usamos para mandarte publicidad.</p>
+        <p>No vendemos tus datos y Cupo no te manda publicidad.</p>
       </InfoSection>
 
       <InfoSection title="Quién los ve">

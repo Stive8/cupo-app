@@ -54,9 +54,13 @@ export async function requireRole(role: UserRole | UserRole[], fallback = '/'): 
   return session;
 }
 
+/** Quien administra Cupo también puede tener negocios propios. */
+export const OWNER_ROLES: UserRole[] = ['business_owner', 'admin'];
+const PANEL_ROLES: UserRole[] = [...OWNER_ROLES, 'business_staff'];
+
 /** Deja pasar a quienes manejan un negocio: el dueño y sus encargados. */
 export function requirePanel(): Promise<Session> {
-  return requireRole(['business_owner', 'business_staff']);
+  return requireRole(PANEL_ROLES);
 }
 
 /** Entra o crea la cuenta en el backend y deja la sesión en una cookie que el navegador no puede leer. */

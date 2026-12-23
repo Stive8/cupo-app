@@ -9,6 +9,7 @@ import {
   CircleHelpIcon,
   ExternalLinkIcon,
   LogOutIcon,
+  SparkleIcon,
   StoreIcon,
 } from 'lucide-react';
 import { logout } from '@/components/nav/logout-button';
@@ -20,9 +21,11 @@ const ICON = 'size-5 shrink-0 text-muted-foreground';
 /** El nombre del negocio abre lo que no es del día a día: cambiar de negocio, ayuda y salir. */
 export function AccountMenu({
   current,
+  isOwner,
   businesses,
 }: {
   current: { id: string; name: string; isPublished: boolean };
+  isOwner: boolean;
   businesses: { id: string; name: string }[];
 }) {
   return (
@@ -58,6 +61,12 @@ export function AccountMenu({
               <Item href={`/negocios/${current.id}`}>
                 <ExternalLinkIcon className={ICON} aria-hidden="true" />
                 Ver mi página
+              </Item>
+            )}
+            {isOwner && (
+              <Item href={`/panel/${current.id}/premium`}>
+                <SparkleIcon className={ICON} aria-hidden="true" />
+                Cupo Premium
               </Item>
             )}
             <Item href="/ayuda">

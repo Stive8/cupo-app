@@ -15,6 +15,7 @@ const TABLES_TO_TRUNCATE = [
   'payments',
   'booking_events',
   'bookings',
+  'premium_grants',
   'expenses',
   'closures',
   'business_members',

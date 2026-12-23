@@ -19,6 +19,11 @@ export class RolesGuard implements CanActivate {
     }
 
     const { user } = context.switchToHttp().getRequest<{ user: JwtPayload }>();
-    return requiredRoles.includes(user.role);
+    // Quien administra Cupo también puede tener negocios propios.
+    const roles =
+      user.role === UserRole.ADMIN
+        ? [UserRole.ADMIN, UserRole.BUSINESS_OWNER]
+        : [user.role];
+    return roles.some((role) => requiredRoles.includes(role));
   }
 }

@@ -13,6 +13,8 @@ import type {
   ExpenseCategory,
   MoveOption,
   Payment,
+  PremiumStatus,
+  RepeatResult,
   Service,
   StaffMember,
 } from '@/lib/types/api';
@@ -155,6 +157,13 @@ export const setNoShow = async (id: string, noShow: boolean) =>
 export const cancelBooking = async (id: string) =>
   change('POST', `/bookings/${id}/cancel-by-business`);
 
+/** Aparta la misma hora las semanas que siguen. */
+export const repeatBooking = async (id: string, weeks: number) =>
+  change<RepeatResult>('POST', `/bookings/${id}/repeat`, { weeks });
+
+export const cancelFollowing = async (id: string) =>
+  change<{ cancelled: number }>('POST', `/bookings/${id}/cancel-following`);
+
 /* Dinero */
 
 export const collectPayment = async (bookingId: string, provider: 'cash' | 'transfer') =>
@@ -175,6 +184,14 @@ export const createExpense = async (
 ) => change<{ id: string }>('POST', `/accounts/${businessId}/expenses`, body);
 
 export const removeExpense = async (id: string) => change('DELETE', `/accounts/expenses/${id}`);
+
+export const setStaffShare = async (staffId: string, percentage: number | null) =>
+  change('PATCH', `/accounts/staff/${staffId}/share`, { percentage });
+
+/* Cupo Premium */
+
+export const startPremiumTrial = async (businessId: string) =>
+  change<PremiumStatus>('POST', `/premium/business/${businessId}/trial`);
 
 /* Personas con acceso */
 

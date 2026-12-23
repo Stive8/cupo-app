@@ -8,6 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'crypto';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import {
@@ -38,6 +39,7 @@ import {
 } from '../auth/one-time-codes.service';
 import {
   CANCELLATION_WINDOW_HOURS,
+  LAPSED_DAYS,
   MAX_ADVANCE_DAYS,
   MAX_PENDING_BOOKINGS,
   MAX_UNPAID_BOOKINGS,
@@ -88,8 +90,10 @@ import {
   BusinessHistory,
   BusinessTasks,
   CustomerSummary,
+  LapsedCustomer,
   MoveOption,
   OwnBookingView,
+  RepeatResult,
 } from './dto/booking-view.dto';
 import {
   CancelBookingDto,
@@ -101,6 +105,7 @@ import {
 } from './dto/create-booking.dto';
 
 const HOUR_MS = 60 * MINUTE_MS;
+const WEEK_MS = 7 * 24 * HOUR_MS;
 const HOLD_MS = PENDING_HOLD_MINUTES * MINUTE_MS;
 /** Un cobro olvidado deja de recordarse después de estos días. */
 const COLLECT_REMINDER_DAYS = 7;
@@ -439,6 +444,178 @@ export class BookingsService implements OnApplicationBootstrap {
       await this.notificationsService.scheduleReminders(booking, manager);
       return booking;
     });
+  }
+
+  /**
+   * Hora fija: aparta lo mismo cada semana. Quedan como reservas sueltas, así que
+   * cobrar, mover o cancelar una no toca las demás, y siguen aunque el Premium
+   * venza. Cada semana va en su transacción: la que no se pueda se salta.
+   */
+  async repeat(
+    id: string,
+    userId: string,
+    weeks: number,
+  ): Promise<RepeatResult> {
+    const { businessId } = await this.findById(id);
+    const business = await this.businessesService.findOneManaged(
+      businessId,
+      userId,
+    );
+    await this.businessesService.assertPremium(businessId);
+    await this.expirePending([{ businessId }]);
+
+    // Marcarla primero: dos toques a la vez comparten la misma serie.
+    const base = await this.dataSource.transaction(async (manager) => {
+      const booking = await this.lockBooking(manager, id);
+      if (!PLAYED_OR_BOOKED.includes(booking.status)) {
+        throw new ConflictException('Esta reserva no está en firme');
+      }
+      booking.seriesId ??= randomUUID();
+      return manager.save(booking);
+    });
+    const taken = new Set(
+      (
+        await this.bookingsRepository.find({
+          where: { seriesId: base.seriesId!, status: In(PLAYED_OR_BOOKED) },
+          select: { id: true, startTime: true },
+        })
+      ).map(({ startTime }) => +startTime),
+    );
+
+    const now = Date.now();
+    const passed = Math.max(0, Math.floor((now - +base.startTime) / WEEK_MS));
+    const result: RepeatResult = { booked: [], skipped: [] };
+    let problem: Error | null = null;
+    for (let week = passed + 1; week <= passed + weeks; week++) {
+      // Colombia no cambia de hora: una semana siempre dura lo mismo.
+      const startTime = new Date(+base.startTime + week * WEEK_MS);
+      if (taken.has(+startTime)) continue;
+      try {
+        await this.dataSource.transaction((manager) =>
+          this.bookAgain(manager, business, base, startTime, userId),
+        );
+        result.booked.push(startTime);
+      } catch (error) {
+        if (
+          !(error instanceof ConflictException) &&
+          !(error instanceof BadRequestException)
+        ) {
+          throw error;
+        }
+        problem = error;
+        result.skipped.push(startTime);
+      }
+    }
+    if (result.booked.length === 0) {
+      const isAlone =
+        (await this.bookingsRepository.countBy({
+          seriesId: base.seriesId!,
+        })) === 1;
+      // Sin otras semanas, no es una hora fija.
+      if (isAlone) await this.bookingsRepository.update(id, { seriesId: null });
+      throw new ConflictException(
+        problem
+          ? `No se pudo apartar ninguna semana. ${problem.message}`
+          : 'Esas semanas ya están apartadas',
+      );
+    }
+    return result;
+  }
+
+  private async bookAgain(
+    manager: EntityManager,
+    business: Business,
+    base: Booking,
+    startTime: Date,
+    userId: string,
+  ): Promise<void> {
+    const place = {
+      serviceId: base.serviceId,
+      startTime: startTime.toISOString(),
+    };
+    const { range } = base.staffMemberId
+      ? await this.claimStaff(manager, business, {
+          ...place,
+          staffMemberId: base.staffMemberId,
+        })
+      : await this.claimService(manager, business, {
+          ...place,
+          turns: await this.turnsToRepeat(manager, base),
+        });
+    const user = base.userId
+      ? await manager.findOne(User, { where: { id: base.userId } })
+      : null;
+    const booking = await this.availability.saveBooking(
+      manager,
+      manager.create(Booking, {
+        ...range,
+        userId: null,
+        byBusiness: true,
+        source: BookingSource.BUSINESS,
+        customerName: user?.fullName ?? base.customerName,
+        customerPhone: user?.phone ?? base.customerPhone,
+        businessId: base.businessId,
+        serviceId: base.serviceId,
+        staffMemberId: base.staffMemberId,
+        seriesId: base.seriesId,
+        status: BookingStatus.CONFIRMED,
+        depositCents: 0,
+        notes: base.notes,
+      }),
+    );
+    await this.events.record(
+      manager,
+      booking.id,
+      BookingEventType.CREATED,
+      fromBusiness(userId),
+    );
+    await this.notificationsService.scheduleReminders(booking, manager);
+  }
+
+  private async turnsToRepeat(
+    manager: EntityManager,
+    base: Booking,
+  ): Promise<number> {
+    const service = await this.availability.lockService(
+      manager,
+      base.serviceId,
+    );
+    const turns = this.turnsIn(base, service);
+    if (!turns) {
+      throw new ConflictException(
+        'Cambió la duración de los turnos. Aparta la hora de nuevo y repítela',
+      );
+    }
+    return turns;
+  }
+
+  /** Suelta la hora fija desde esta reserva. No pide Premium: es para deshacer. */
+  async cancelFollowing(
+    id: string,
+    userId: string,
+  ): Promise<{ cancelled: number }> {
+    const base = await this.findById(id);
+    await this.businessesService.findOneManaged(base.businessId, userId);
+    if (!base.seriesId) {
+      throw new BadRequestException('Esta reserva no es de una hora fija');
+    }
+    const following = await this.bookingsRepository.find({
+      where: {
+        seriesId: base.seriesId,
+        status: BookingStatus.CONFIRMED,
+        startTime: MoreThanOrEqual(base.startTime),
+      },
+      select: { id: true, startTime: true },
+      order: { startTime: 'ASC' },
+    });
+    let cancelled = 0;
+    for (const booking of following) {
+      // La primera es la que tocó: si no se puede cancelar, se le dice por qué.
+      if (booking.id !== id && booking.startTime <= new Date()) continue;
+      await this.cancelByBusiness(booking.id, userId);
+      cancelled += 1;
+    }
+    return { cancelled };
   }
 
   private async claimService(
@@ -950,6 +1127,44 @@ export class BookingsService implements OnApplicationBootstrap {
     return [...customers.values()].sort((a, b) =>
       a.fullName.localeCompare(b.fullName, 'es'),
     );
+  }
+
+  /** Vinieron varias veces, no han vuelto en un mes y no tienen nada apartado. */
+  async getLapsed(
+    businessId: string,
+    userId: string,
+  ): Promise<LapsedCustomer[]> {
+    await this.businessesService.findOneManaged(businessId, userId);
+    await this.businessesService.assertPremium(businessId);
+    const bookings = await this.findViews({
+      businessId,
+      status: In([BookingStatus.PENDING, ...PLAYED_OR_BOOKED]),
+    });
+    const now = new Date();
+    const since = new Date(+now - LAPSED_DAYS * 24 * HOUR_MS);
+    const customers = new Map<string, LapsedCustomer>();
+    const coming = new Set<string>();
+    for (const booking of bookings) {
+      const { fullName, phone } = booking.customer;
+      if (!phone) continue;
+      if (booking.endTime > now) coming.add(phone);
+      else if (!booking.noShow) {
+        customers.set(phone, {
+          key: phone,
+          fullName,
+          phone,
+          visits: (customers.get(phone)?.visits ?? 0) + 1,
+          last: booking.startTime,
+          serviceName: booking.serviceName,
+        });
+      }
+    }
+    return [...customers.values()]
+      .filter(
+        ({ phone, visits, last }) =>
+          visits >= 2 && last < since && !coming.has(phone),
+      )
+      .sort((a, b) => +b.last - +a.last);
   }
 
   /**
@@ -1472,6 +1687,7 @@ export class BookingsService implements OnApplicationBootstrap {
         businessId: b.businessId,
         serviceId: b.serviceId,
         staffMemberId: b.staffMemberId,
+        seriesId: b.seriesId,
         status: b.status,
         cancellationReason: b.cancellationReason,
         totalCents: b.totalCents,

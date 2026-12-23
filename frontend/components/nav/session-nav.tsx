@@ -40,8 +40,13 @@ export async function SessionNav() {
               <LogoutButton />
             </>
           )}
-          {(session?.role === 'business_owner' || session?.role === 'business_staff') && (
+          {session && session.role !== 'customer' && (
             <>
+              {session.role === 'admin' && (
+                <Link href="/admin" className={LINK}>
+                  Admin
+                </Link>
+              )}
               <Link
                 href="/panel"
                 className={LINK}

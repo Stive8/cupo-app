@@ -7,7 +7,8 @@ const SESSION_COOKIE = 'cupo_session';
 
 /** Reservar no pide sesión; solo ver todas las reservas de un celular. */
 const PROTECTED: { prefix: string; roles: string[]; login: string }[] = [
-  { prefix: '/panel', roles: ['business_owner', 'business_staff'], login: '/login' },
+  { prefix: '/panel', roles: ['business_owner', 'business_staff', 'admin'], login: '/login' },
+  { prefix: '/admin', roles: ['admin'], login: '/login' },
   { prefix: '/reservas', roles: ['customer'], login: '/entrar' },
 ];
 

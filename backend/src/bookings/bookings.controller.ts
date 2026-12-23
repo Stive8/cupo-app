@@ -29,6 +29,7 @@ import {
   CreateManualBookingDto,
   ListBookingsQueryDto,
   NoShowDto,
+  RepeatBookingDto,
   RescheduleBookingDto,
 } from './dto/create-booking.dto';
 
@@ -161,6 +162,41 @@ export class BookingsController {
     @Param('businessId', ParseUUIDPipe) businessId: string,
   ) {
     return this.bookingsService.getCustomers(businessId, user.sub);
+  }
+
+  @Panel()
+  @Get('business/:businessId/lapsed')
+  @ApiOperation({ summary: 'Clientes que dejaron de venir (Premium)' })
+  getLapsed(
+    @CurrentUser() user: JwtPayload,
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+  ) {
+    return this.bookingsService.getLapsed(businessId, user.sub);
+  }
+
+  @Panel()
+  @Post(':id/repeat')
+  @ApiOperation({
+    summary: 'Aparta la misma hora las semanas que siguen (Premium)',
+  })
+  repeat(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RepeatBookingDto,
+  ) {
+    return this.bookingsService.repeat(id, user.sub, dto.weeks);
+  }
+
+  @Panel()
+  @Post(':id/cancel-following')
+  @ApiOperation({
+    summary: 'Cancela una reserva de hora fija y las que siguen',
+  })
+  cancelFollowing(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.bookingsService.cancelFollowing(id, user.sub);
   }
 
   @OwnerOnly()

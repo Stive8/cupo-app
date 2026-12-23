@@ -29,6 +29,7 @@ backend/src/
 ├── payments/
 ├── accounts/ (cuentas y gastos)
 ├── team/ (encargados)
+├── premium/ (plan de cada negocio)
 ├── staff/ (barberos: servicios que hacen y descansos)
 ├── cities/ (municipios del DANE)
 ├── notifications/
@@ -66,6 +67,12 @@ backend/src/
 - Un negocio puede cerrar después de medianoche, hasta las 5 a. m. Esas horas son de la jornada en que abrió: la 1 a. m. del sábado sale en el viernes, con su horario, su precio y su agenda. Para saber de qué día es una hora se usa `workdayOf` (`businesses/schedule.ts`, `frontend/lib/schedule.ts`), nunca la fecha sola
 - Cambiar horario o precio no toca las reservas hechas
 - El negocio puede apartar para alguien sin cuenta: queda confirmada de una vez y sin anticipo
+- Cupo Premium es por negocio y trae tres cosas: horas fijas, cuentas del mes (comparar, lo de cada barbero o cancha, Excel) y clientes que dejaron de venir. Nada de lo que era gratis se quitó. Lo que es de Premium se corta en el backend con `BusinessesService.assertPremium`; en la web solo se muestra qué se gana
+- El dueño lo prueba 30 días, una sola vez por negocio. Lo pagado, lo de fundadores y las cortesías los activa a mano quien administra Cupo en `/admin`; los meses se suman a lo que quede. Nada se cobra ni se renueva solo. Se avisa 7 días antes de vencer
+- `/admin` es para el rol `admin`, que se pone en la base (nadie se registra así) y también sirve para tener negocios propios. No da acceso a los negocios de otros
+- Hora fija (`bookings.series_id`): repite una reserva 4, 8 o 12 semanas. Son reservas sueltas, en firme y sin anticipo, con el precio de cada día; la semana ocupada o cerrada se salta y se dice cuál. Siguen en pie si se vence Premium, y soltarlas no lo pide
+- Dejó de venir: vino dos veces o más, la última hace más de 30 días, y no tiene nada apartado. El negocio le escribe a mano por WhatsApp
+- El porcentaje de cada barbero (`share_percentage`) lo ve solo el dueño (`select: false`). Se calcula sobre lo que valen sus citas cumplidas, y al cambiarlo cambia también en los meses pasados
 - El encargado (`business_staff`) maneja agenda, clientes y datos del negocio. No ve Cuentas ni el equipo, y no crea, publica ni borra negocios
 - Las ciudades salen de la lista del DANE; se guarda el código, nunca texto libre
 - Recordatorios se programan al CONFIRMAR reserva, no al crearla
@@ -202,6 +209,7 @@ id UUID PK, business_id FK, name,
 role VARCHAR, is_active BOOL,
 service_ids UUID[] NULLABLE,  ← servicios que hace; null = todos
 days_off INT[],  ← 0 = domingo
+share_percentage INT NULLABLE,  ← lo que le toca de cada servicio; solo lo ve el dueño
 created_at, deleted_at
 ← Obligatorio en barberías; en canchas no se usa
 
@@ -215,6 +223,11 @@ id UUID PK, business_id FK, user_id FK NULLABLE, name,
 invite_hash, invite_expires_at, created_at, deleted_at
 ← Encargados. Sin user_id es una invitación por aceptar
 
+### premium_grants
+id UUID PK, business_id FK, kind ENUM('trial','paid','founder','courtesy'),
+starts_at, ends_at TIMESTAMPTZ, amount_cents INT, created_by FK(users), created_at, deleted_at
+← Cada tiempo de Premium empieza donde termina el anterior. Es Premium mientras no pase el último `ends_at`
+
 ### expenses
 id UUID PK, business_id FK,
 category ENUM('rent','utilities','maintenance','staff','other'),
@@ -223,6 +236,7 @@ amount_cents INT, created_at, deleted_at
 ### bookings
 id UUID PK, user_id FK NULLABLE, customer_name, customer_phone,  ← user_id solo en reservas viejas hechas con cuenta
 by_business BOOL,  ← la apartó el negocio, no el cliente
+series_id UUID NULLABLE,  ← hora fija de cada semana; null si es suelta
 source ENUM('marketplace','link','business') NULLABLE,  ← por dónde llegó; null en las viejas
 business_id FK, service_id FK, staff_member_id FK NULLABLE,
 start_time TIMESTAMPTZ, end_time TIMESTAMPTZ,

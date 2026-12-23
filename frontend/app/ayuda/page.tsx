@@ -117,7 +117,14 @@ export default function HelpPage() {
           </Question>
           <Question title="¿Cuánto cuesta publicar?">
             Es gratis. <TextLink href="/register">Crea la cuenta de tu negocio</TextLink> y agrega
-            tus canchas o tus servicios, tu horario y tus precios.
+            tus canchas o tus servicios, tu horario y tus precios. Recibir reservas también es gratis,
+            sin límite.
+          </Question>
+          <Question title="¿Qué es Cupo Premium?">
+            Un plan opcional de $19.900 al mes por negocio. Aparta horas fijas cada semana, compara tus
+            cuentas mes a mes y las descarga para Excel, y te muestra qué clientes dejaron de venir. Lo
+            pruebas 30 días gratis desde Mi negocio, en Tu plan. Si no sigues, vuelves al plan gratis
+            sin perder nada.
           </Question>
           <Question title="¿Qué hago si un barbero no puede venir?">
             Toca su nombre en la agenda y cierra ese día. Sus citas siguen en pie: abre cada una para
