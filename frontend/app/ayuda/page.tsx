@@ -52,10 +52,18 @@ export default function HelpPage() {
           </Question>
           {IS_TRIAL && (
             <Question title="¿Me van a cobrar de verdad?">
-              No. Cupo está en pruebas y el pago es simulado: tú eliges si sale aprobado o
-              rechazado. No te pedimos tarjeta ni cuenta bancaria.
+              Solo si el negocio recibe el anticipo directo: ahí ves su Nequi o su llave Bre-B y le
+              pagas a él. En los demás, el pago es simulado mientras Cupo está en pruebas: tú eliges
+              si sale aprobado o rechazado. Nunca te pedimos tarjeta ni cuenta bancaria.
             </Question>
           )}
+          <Question title="Le pagué directo al negocio, ¿qué sigue?">
+            Toca “Ya pagué” antes de 15 minutos y guarda el comprobante. Tu hora queda guardada hasta
+            que el negocio confirme que le llegó. Si se te cerró la página, vuelve a Cupo en el
+            mismo celular: tu reserva sale en la portada con ese botón. Desde otro, entra a “Mis
+            reservas”. Si se te pasó el tiempo, avisa igual: si la hora sigue libre la recuperas, y si
+            no, el negocio debe devolverte.
+          </Question>
           <Question title="¿Cuánto tiempo tengo para pagar?">
             15 minutos. Si no pagas, la reserva vence y la hora queda libre para otra persona. Con
             un mismo celular puedes tener hasta 3 reservas sin pagar.
@@ -119,9 +127,16 @@ export default function HelpPage() {
             Sí. Toca una hora libre en tu agenda y escribe el nombre. Queda confirmada, sin
             anticipo, y nadie más puede reservarla.
           </Question>
+          <Question title="¿Cómo me llega el anticipo?">
+            En Mi negocio, en Anticipo, escribe tu Nequi o tu llave Bre-B. Quien reserva te paga
+            directo y te avisa. Mira en tu cuenta si llegó y responde en la agenda: con “Sí me llegó”
+            la reserva queda confirmada, y con “No me llegó” se cancela. Mientras no respondas, la
+            hora sigue ocupada. Si te llegó y el cliente no avisó, abre su reserva y toca “Ya me llegó
+            el pago” antes de que venza.
+          </Question>
           <Question title="¿Otra persona puede manejar mi agenda?">
             Sí. En Mi negocio invitas a un encargado. Maneja la agenda, los clientes y los datos del
-            negocio, pero no ve tus cuentas.
+            negocio y confirma los anticipos, pero no ve tus cuentas ni cambia a dónde te pagan.
           </Question>
           <Question title="Olvidé la contraseña de mi negocio">
             <TextLink href="/recuperar">Pide un código</TextLink> con el correo de tu cuenta y

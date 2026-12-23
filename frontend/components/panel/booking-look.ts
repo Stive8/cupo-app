@@ -14,6 +14,7 @@ const GRAY = 'bg-closed text-muted-foreground';
 const PAID = 'bg-[#D3E9DB] text-[#12402A]';
 
 export function bookingLook(booking: BookingView): BookingLook {
+  if (booking.awaitsAnswer) return { label: 'Por confirmar', strong: UNPAID, soft: UNPAID };
   if (booking.status === 'pending') return { label: 'Sin pagar', strong: UNPAID, soft: UNPAID };
   if (booking.noShow) return { label: 'No llegó', strong: GRAY, soft: GRAY };
   if (booking.balanceCents > 0) {
@@ -29,6 +30,12 @@ export function bookingLook(booking: BookingView): BookingLook {
 export function describeBooking(booking: BookingView): string {
   const paid = formatCents(booking.paidCents);
   const balance = formatCents(booking.balanceCents);
+  if (booking.awaitsAnswer) {
+    const claim = `Dice que ya te pagó el anticipo de ${formatCents(booking.depositCents)}`;
+    return booking.status === 'cancelled'
+      ? `${claim}, pero avisó tarde y la hora ya no estaba libre. Si te llegó, te toca devolverlo.`
+      : `${claim}. Búscalo en tu cuenta y responde.`;
+  }
   if (booking.status === 'pending') {
     return `Esperando pago. Si no paga antes de las ${formatTime(booking.expiresAt!)}, el turno queda libre.`;
   }

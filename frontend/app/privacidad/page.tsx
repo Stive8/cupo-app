@@ -32,8 +32,8 @@ export default function PrivacyPage() {
             no llegaste, y cuándo.
           </li>
           <li>
-            Tus pagos: cuánto, cuándo, en qué estado van y si pagaste en la página, en efectivo o por
-            transferencia. Nunca guardamos números de tarjeta.
+            Tus pagos: cuánto, cuándo, en qué estado van y si pagaste en la página, directo al
+            negocio, en efectivo o por transferencia. Nunca guardamos números de tarjeta.
           </li>
           <li>Los avisos que te enviamos sobre tus reservas.</li>
         </InfoList>
@@ -51,6 +51,10 @@ export default function PrivacyPage() {
             Los datos del negocio: nombre, dirección, celular de contacto, horario, precios, fotos, gastos que anotes,
             personas que invites y, en una barbería, el nombre y los días de descanso de quienes
             atienden.
+          </li>
+          <li>
+            Si recibes el anticipo directo: tu Nequi o tu llave Bre-B y a nombre de quién está la
+            cuenta.
           </li>
         </InfoList>
         <h3 className="font-semibold">Datos técnicos</h3>
@@ -82,14 +86,14 @@ export default function PrivacyPage() {
           </li>
           <li>
             Los demás visitantes solo ven que una hora está ocupada, no quién la tiene. Los datos de
-            un negocio publicado, como su nombre, dirección, precios y quiénes atienden, sí los ve todo el mundo. Su celular de contacto lo ve quien reserva ahí.
+            un negocio publicado, como su nombre, dirección, precios y quiénes atienden, sí los ve todo el mundo. Su celular de contacto y la cuenta donde recibe el anticipo los ve quien reserva ahí.
           </li>
           <li>
             Las empresas que hacen funcionar la página los reciben solo para eso: la que aloja la
             página y la base de datos, Twilio para los mensajes de WhatsApp, Brevo o
             Resend para los correos y Wompi para los pagos.
             {IS_TRIAL &&
-              ' Mientras estamos en pruebas, el pago es simulado y a Wompi no le llega nada.'}
+              ' Mientras estamos en pruebas, el pago por la app es simulado y a Wompi no le llega nada.'}
           </li>
           <li>Las autoridades, si la ley nos obliga.</li>
         </InfoList>

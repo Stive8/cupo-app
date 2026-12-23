@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import {
+  answerPayment,
   cancelBooking,
   collectPayment,
   listBookingEvents,
@@ -70,7 +71,10 @@ function DetailSheet({
   const canMove = !started && booking.status === 'confirmed';
   // Lo que se apartó a mano también se puede soltar después, por si fue un error.
   const canCancel =
-    booking.status !== 'completed' && !booking.noShow && (!started || booking.byBusiness);
+    ['pending', 'confirmed'].includes(booking.status) &&
+    !booking.noShow &&
+    !booking.awaitsAnswer &&
+    (!started || booking.byBusiness);
 
   return (
     <Sheet
@@ -118,6 +122,9 @@ function DetailSheet({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
+          {(booking.awaitsAnswer || (booking.status === 'pending' && booking.hasDirectPayment)) && (
+            <AnswerPayment booking={booking} onClose={onClose} />
+          )}
           {owes && (
             <Action onClick={() => onMode('collect')}>
               Cobrar {formatCents(booking.balanceCents)}
@@ -169,6 +176,61 @@ function DetailSheet({
         </div>
       )}
     </Sheet>
+  );
+}
+
+/**
+ * Si llegó, la reserva queda en firme; si no, se cancela y la hora queda libre. Mientras
+ * no haya avisado, solo se puede decir que sí: si no paga, se vence sola.
+ */
+function AnswerPayment({ booking, onClose }: Pick<BookingSheetProps, 'booking' | 'onClose'>) {
+  const { pending, error, submit } = useSubmit();
+  const tellsCustomer = useTellsCustomer(booking);
+  const [denying, setDenying] = useState(false);
+  const isLost = booking.status === 'cancelled';
+
+  const answer = (received: boolean) =>
+    submit(
+      () => answerPayment(booking.id, received),
+      () => {
+        onClose();
+        if (isLost) notify(received ? 'Anotado. Mira en “Te falta” si debes devolverlo' : 'Anotado');
+        else notify(received ? 'Reserva confirmada' : 'Reserva cancelada. La hora quedó libre');
+      },
+    );
+
+  return (
+    <div className="flex flex-col gap-3 border-b pb-4">
+      {denying ? (
+        <>
+          <p className="font-semibold">
+            {isLost ? 'La reserva sigue cancelada.' : 'La reserva se cancela y la hora queda libre.'}{' '}
+            Antes pregúntale a {nameOf(booking)}: el
+            pago puede estar a nombre de otra persona.{' '}
+            {tellsCustomer ? 'Le avisaremos por WhatsApp.' : 'Avísale tú: no le llega ningún mensaje.'}{' '}
+            No se puede deshacer.
+          </p>
+          <Action variant="danger" disabled={pending} onClick={() => answer(false)}>
+            {isLost ? 'No me llegó' : 'No me llegó, cancelar'}
+          </Action>
+          <Action variant="secondary" disabled={pending} onClick={() => setDenying(false)}>
+            Volver
+          </Action>
+        </>
+      ) : (
+        <>
+          <Action disabled={pending} onClick={() => answer(true)}>
+            {booking.awaitsAnswer ? 'Sí me llegó' : 'Ya me llegó el pago'}
+          </Action>
+          {booking.awaitsAnswer && (
+            <Action variant="secondary" disabled={pending} onClick={() => setDenying(true)}>
+              No me llegó
+            </Action>
+          )}
+        </>
+      )}
+      <ErrorText>{error}</ErrorText>
+    </div>
   );
 }
 

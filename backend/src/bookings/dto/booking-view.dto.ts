@@ -24,8 +24,8 @@ export interface BookingView {
   depositCents: number;
   /** Lo que ya entró, por la app o cobrado en el sitio. */
   paidCents: number;
-  /** De lo que ya entró, lo que pagó por la app: el anticipo. */
-  appPaidCents: number;
+  /** De lo que ya entró, el anticipo: por la app o directo al negocio. */
+  depositPaidCents: number;
   /** Lo que falta por cobrar; cero si no se va a cobrar. */
   balanceCents: number;
   /** Lo que pagó de más, si el negocio la pasó a una hora más barata. */
@@ -39,6 +39,12 @@ export interface BookingView {
   cancelledAt: Date | null;
   /** Hasta cuándo se guarda la hora sin pago; null si ya no aplica. */
   expiresAt: Date | null;
+  /** Cuándo dijo que ya le pagó al negocio; null si no aplica. */
+  paymentReportedAt: Date | null;
+  /** El negocio debe responder si le llegó, aunque la hora ya se haya perdido. */
+  awaitsAnswer: boolean;
+  /** El anticipo se le paga al negocio, sin pasar por la app. */
+  hasDirectPayment: boolean;
   startTime: Date;
   endTime: Date;
   /** Jornada del negocio a la que pertenece: la 1 a. m. puede ser del día anterior. */
@@ -68,6 +74,8 @@ export interface OwnBookingView extends BookingView {
   changeUntil: Date;
   canChange: boolean;
   canCancel: boolean;
+  /** Puede decir que ya le pagó al negocio, también si se le pasó el plazo. */
+  canReportPayment: boolean;
   /** Lo que le devuelven si cancela ahora. */
   cancelRefundCents: number;
   /** El anticipo que pierde si cancela ahora. */
@@ -105,6 +113,8 @@ export interface BusinessHistory {
 
 /** Lo que le falta por hacer al negocio. */
 export interface BusinessTasks {
+  /** Dicen que ya pagaron el anticipo, a tiempo o tarde, y falta confirmar si llegó. */
+  confirm: BookingView[];
   /** Reservas que ya empezaron y no han pagado completo. */
   collect: BookingView[];
   /** Reservas canceladas cuyo dinero falta devolver. */

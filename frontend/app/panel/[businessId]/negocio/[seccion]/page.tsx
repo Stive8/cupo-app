@@ -31,6 +31,7 @@ export default async function EditBusinessPage({
       businessId={businessId}
       section={seccion}
       initial={draftFrom(business, hasStaff(business) ? sortServices(courts) : courts, cities)}
+      isOwner={business.isOwner}
       cities={seccion === 'lugar' ? cities : []}
     />
   );

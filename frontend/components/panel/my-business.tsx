@@ -45,7 +45,7 @@ export function MyBusiness({
     ['Ubicación', `${business.address}, ${business.city}`, 'lugar'],
     ['Horario', summarizeHours(business), 'horario'],
     ['Precio', summarizePrices(draft), 'precio'],
-    ['Anticipo', describeDeposit(business.depositPercentage), 'anticipo'],
+    ['Anticipo', describeDeposit(business.depositPercentage, business.hasDirectPayment), 'anticipo'],
   ];
 
   return (

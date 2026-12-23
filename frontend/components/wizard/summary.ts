@@ -44,8 +44,10 @@ export function summarizePrices(draft: Draft): string {
     .join(draft.hasWeekendPrice ? '. ' : ', ');
 }
 
-export const describeDeposit = (percentage: number) =>
-  percentage === 0 ? 'Sin anticipo' : `${percentage}% al reservar`;
+export const describeDeposit = (percentage: number, isDirect: boolean) =>
+  percentage === 0
+    ? 'Sin anticipo'
+    : `${percentage}% al reservar${isDirect ? ', directo a tu cuenta' : ''}`;
 
 export const summarizeServices = (services: ServiceDraft[]) =>
   services

@@ -20,6 +20,8 @@ export enum NotificationType {
   REMINDER_1H = 'reminder_1h',
   CANCELLATION = 'cancellation',
   RESCHEDULED = 'rescheduled',
+  /** Al negocio: alguien dice que ya le pagó. */
+  PAYMENT_REPORTED = 'payment_reported',
 }
 
 export enum NotificationStatus {

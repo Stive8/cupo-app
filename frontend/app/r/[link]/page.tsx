@@ -8,7 +8,9 @@ import {
   mapUrl,
   placeOf,
   shareText,
-  whatOf, lateNightNote } from '@/lib/booking-text';
+  whatOf,
+  lateNightNote,
+} from '@/lib/booking-text';
 import {
   dayKey,
   formatCents,
@@ -24,12 +26,17 @@ import { IS_TRIAL } from '@/lib/server/site';
 import type { OwnBooking } from '@/lib/types/api';
 import { CancelBooking } from './cancel-booking';
 import { CorrectPhone } from './correct-phone';
+import { KeepFresh } from './keep-fresh';
+import { ReportPayment } from './report-payment';
 import { ShareBooking } from './share-booking';
 
 export default async function BookingPage({ params }: { params: Promise<{ link: string }> }) {
   const booking = await getBookingByLink((await params).link);
-  const { status, link } = booking;
+  const { status, link, canReportPayment } = booking;
   const isReady = status === 'confirmed';
+  const inReview = status === 'pending' && booking.awaitsAnswer;
+  // Con un pago directo de por medio, lo que falte se arregla con el negocio.
+  const isDisputed = status === 'cancelled' && (canReportPayment || !!booking.paymentReportedAt);
 
   const lateNight = lateNightNote(booking.day, booking.startTime);
 
@@ -62,13 +69,27 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
         </p>
       </section>
 
-      {status === 'pending' && <Unpaid booking={booking} />}
+      {inReview && <InReview booking={booking} />}
+      {status === 'pending' && !inReview && <Unpaid booking={booking} />}
       {isReady && <Ready booking={booking} />}
       {status === 'completed' && booking.paidCents > 0 && (
         <p>Pagaste {formatCents(booking.paidCents)}.</p>
       )}
       {status === 'cancelled' && <p>{cancelledNote(booking)}</p>}
-      {(isReady || status === 'completed' || booking.refundCents > 0) && (
+      {status === 'cancelled' && canReportPayment && (
+        <div className="flex flex-col gap-3">
+          <p>
+            ¿Le pagaste al negocio y no alcanzaste a avisar? Si la hora sigue libre, la recuperas. Si
+            no, el negocio sabrá que debe devolverte.
+          </p>
+          <ReportPayment link={link} variant="secondary" />
+        </div>
+      )}
+      {(isReady ||
+        inReview ||
+        isDisputed ||
+        status === 'completed' ||
+        booking.refundCents > 0) && (
         <Contact booking={booking} />
       )}
       {(status === 'completed' || status === 'cancelled') && (
@@ -106,7 +127,38 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
   );
 }
 
+/** Dijo que ya pagó. Mientras el negocio responde no hay nada más que hacer. */
+function InReview({ booking }: { booking: OwnBooking }) {
+  return (
+    <>
+      <KeepFresh />
+      <p>
+        Le avisamos a {booking.businessName} que ya pagaste {formatCents(booking.depositCents)}. Tu
+        hora está guardada: cuando confirme que le llegó, la reserva queda lista y lo ves aquí.
+      </p>
+      <Note>
+        Guarda el comprobante del pago. También puedes volver a esta página en “Mis reservas”, con
+        tu celular.
+      </Note>
+    </>
+  );
+}
+
 function Unpaid({ booking }: { booking: OwnBooking }) {
+  if (booking.hasDirectPayment) {
+    return (
+      <>
+        <p>
+          Paga antes de las {formatTime(booking.expiresAt!)} para no perder la hora. Si ya le pagaste
+          al negocio, solo falta que le avises.
+        </p>
+        <ReportPayment link={booking.link} />
+        <Link href={`/r/${booking.link}/pagar`} className={actionClass('secondary')}>
+          Ver a dónde pagar
+        </Link>
+      </>
+    );
+  }
   return (
     <>
       {/* El pago puede confirmarse unos segundos después de volver de Wompi. */}
@@ -150,7 +202,7 @@ async function Ready({ booking }: { booking: OwnBooking }) {
           booking.depositCents > 0 &&
           `Hasta el ${formatMoment(booking.changeUntil)} puedes cambiarla, o cancelar y que te devuelvan el anticipo.`}
       </p>
-      {IS_TRIAL && booking.paidCents > 0 && (
+      {IS_TRIAL && booking.paidCents > 0 && !booking.paymentReportedAt && (
         <Note>El pago fue un ensayo: no se te cobró nada.</Note>
       )}
       {phone && (

@@ -15,7 +15,9 @@ export default async function MyBookingsPage() {
   if (session?.role !== 'customer') redirect('/entrar');
 
   const bookings = await apiFetch<OwnBooking[]>('/bookings/me', { token: session.token });
-  const isNext = ({ status }: OwnBooking) => status === 'pending' || status === 'confirmed';
+  // Una vencida sigue arriba mientras pueda avisar que sí pagó.
+  const isNext = ({ status, canReportPayment }: OwnBooking) =>
+    status === 'pending' || status === 'confirmed' || canReportPayment;
   const next = bookings.filter(isNext);
   const past = bookings.filter((booking) => !isNext(booking)).reverse();
 
@@ -59,7 +61,10 @@ function BookingCard({ booking }: { booking: OwnBooking }) {
         {booking.businessName}, {bookedName(booking)}
       </span>
       {booking.status !== 'confirmed' && (
-        <span className="text-muted-foreground">{bookingTitle(booking)}</span>
+        <span className="text-muted-foreground">
+          {bookingTitle(booking)}
+          {booking.canReportPayment && '. Si ya pagaste, entra y avisa'}
+        </span>
       )}
     </Link>
   );

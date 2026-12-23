@@ -35,6 +35,13 @@ export async function moveBooking(link: string, serviceId: string, startTime: st
   return result;
 }
 
+/** Le pagó directo al negocio: la hora se guarda hasta que el negocio responda. */
+export async function reportPayment(link: string) {
+  const result = await publicRequest('POST', `/payments/link/${encodeURIComponent(link)}/report`);
+  if (result.ok) redirect(`/r/${link}`);
+  return result;
+}
+
 export async function simulatePayment(link: string, outcome: 'approved' | 'rejected') {
   await publicRequest('POST', `/payments/link/${encodeURIComponent(link)}/simulate`, { outcome });
   // Si ya no se podía pagar, la reserva dice por qué.

@@ -28,6 +28,15 @@ export enum BusinessStatus {
  */
 export type DayHours = { open: number; close: number } | null;
 
+/** A dónde le pagan el anticipo, sin pasar por Cupo. Trae al menos uno de los dos. */
+export interface DirectPayment {
+  /** A nombre de quién está la cuenta, para que quien paga lo compruebe. */
+  holder: string;
+  nequi: string | null;
+  /** Llave de Bre-B. */
+  breb: string | null;
+}
+
 @Entity('businesses')
 export class Business {
   @PrimaryGeneratedColumn('uuid')
@@ -97,6 +106,18 @@ export class Business {
 
   @Column({ name: 'deposit_percentage', type: 'int', default: 30 })
   depositPercentage: number;
+
+  /**
+   * Null si no recibe el anticipo directo. No sale en las consultas: solo lo ven
+   * el dueño y quien tiene que pagar.
+   */
+  @Column({
+    name: 'direct_payment',
+    type: 'jsonb',
+    nullable: true,
+    select: false,
+  })
+  directPayment?: DirectPayment | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

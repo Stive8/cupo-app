@@ -66,12 +66,25 @@ export interface Business {
   nightStartsAt: number | null;
   status: BusinessStatus;
   depositPercentage: number;
+  /** El anticipo le llega directo a su cuenta, sin pasar por la app. */
+  hasDirectPayment: boolean;
   createdAt: string;
+}
+
+/** A dónde le pagan el anticipo al negocio; al menos una de las dos cuentas. */
+export interface DirectPayment {
+  /** A nombre de quién está la cuenta. */
+  holder: string;
+  nequi: string | null;
+  /** Llave Bre-B. */
+  breb: string | null;
 }
 
 /** Negocio visto desde el panel. El encargado no es dueño: no ve las cuentas. */
 export interface ManagedBusiness extends Business {
   isOwner: boolean;
+  /** Null si no lo recibe directo, y para el encargado. */
+  directPayment: DirectPayment | null;
 }
 
 export interface Service {
@@ -166,7 +179,14 @@ export interface BookingView {
   /** Lo que el negocio ya devolvió. */
   refundedCents: number;
   notes: string | null;
+  /** Hasta cuándo se guarda la hora sin pago; null si ya no aplica. */
   expiresAt: string | null;
+  /** Cuándo dijo que le pagó directo al negocio; null si no fue así. */
+  paymentReportedAt: string | null;
+  /** El negocio debe responder si le llegó, aunque la hora ya se haya perdido. */
+  awaitsAnswer: boolean;
+  /** El anticipo se le paga al negocio, sin pasar por la app. */
+  hasDirectPayment: boolean;
   startTime: string;
   endTime: string;
   /** Jornada del negocio: la 1 a. m. puede ser del día anterior. */
@@ -204,6 +224,7 @@ export interface BookingEvent {
   id: string;
   type:
     | 'created'
+    | 'payment_reported'
     | 'paid'
     | 'moved'
     | 'phone_corrected'
@@ -221,7 +242,7 @@ export interface BookingEvent {
     from?: BookingPlace;
     to?: BookingPlace;
     amountCents?: number;
-    provider?: 'cash' | 'transfer';
+    provider?: 'cash' | 'transfer' | 'wompi' | 'direct';
     reason?: CancellationReason;
     tooLate?: boolean;
   };
@@ -250,6 +271,8 @@ export interface OwnBooking extends BookingView {
   changeUntil: string;
   canChange: boolean;
   canCancel: boolean;
+  /** Puede avisar que ya le pagó al negocio, aunque se le pasara el plazo. */
+  canReportPayment: boolean;
   /** Lo que le devuelven si cancela ahora. */
   cancelRefundCents: number;
   /** El anticipo que pierde si cancela ahora. */
@@ -265,6 +288,8 @@ export interface NextFree {
 }
 
 export interface BusinessTasks {
+  /** Dicen que ya pagaron el anticipo y falta responder si llegó. */
+  confirm: BookingView[];
   collect: BookingView[];
   refund: BookingView[];
 }
@@ -294,7 +319,7 @@ export type ExpenseCategory = 'rent' | 'utilities' | 'maintenance' | 'staff' | '
 export interface Movement {
   id: string;
   at: string;
-  kind: 'cash' | 'transfer' | 'wompi' | 'refund' | 'expense';
+  kind: 'cash' | 'transfer' | 'wompi' | 'direct' | 'refund' | 'expense';
   /** Lo que entra es positivo y lo que sale, negativo. */
   amountCents: number;
   customerName: string | null;
@@ -306,7 +331,7 @@ export interface AccountsSummary {
   to: string;
   inCents: number;
   outCents: number;
-  byProvider: { cash: number; transfer: number; wompi: number };
+  byProvider: { cash: number; transfer: number; wompi: number; direct: number };
   movements: Movement[];
   days: { day: string; inCents: number; outCents: number }[];
 }
@@ -331,12 +356,14 @@ export interface Payment {
 }
 
 export interface InitiatePaymentResult {
-  paymentId: string;
-  reference: string;
   amountCents: number;
   currency: string;
+  /** A dónde pagarle al negocio; con esto no hay pago por la app. */
+  direct: DirectPayment | null;
+  paymentId: string | null;
+  reference: string | null;
   publicKey: string | null;
-  integritySignature: string;
+  integritySignature: string | null;
   /** El backend permite aprobar el pago sin Wompi (modo de pruebas). */
   simulated: boolean;
 }

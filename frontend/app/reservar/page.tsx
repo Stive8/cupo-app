@@ -163,13 +163,24 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
         <p>
           {formatRelativeDay(dayKey(held.startTime))}, {formatTimeRange(held)}
         </p>
-        <p>Te la guardamos hasta las {formatTime(held.expiresAt!)} mientras pagas el anticipo.</p>
-        <Link href={`/r/${held.link}/pagar`} className={actionClass('primary')}>
-          Pagar {formatCents(held.depositCents)}
-        </Link>
-        <Link href={`/r/${held.link}`} className={actionClass('link')}>
-          Ver o cancelar esta reserva
-        </Link>
+        {held.expiresAt ? (
+          <>
+            <p>Te la guardamos hasta las {formatTime(held.expiresAt)} mientras pagas el anticipo.</p>
+            <Link href={`/r/${held.link}/pagar`} className={actionClass('primary')}>
+              Pagar {formatCents(held.depositCents)}
+            </Link>
+            <Link href={`/r/${held.link}`} className={actionClass('link')}>
+              Ver o cancelar esta reserva
+            </Link>
+          </>
+        ) : (
+          <>
+            <p>El negocio está revisando tu pago. Mientras responde, la hora está guardada.</p>
+            <Link href={`/r/${held.link}`} className={actionClass('primary')}>
+              Ver mi reserva
+            </Link>
+          </>
+        )}
       </div>
     );
   }
@@ -222,6 +233,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           policy={policy}
           known={known}
           sendsWhatsApp={whatsapp}
+          isDirect={business.hasDirectPayment}
           isTrial={IS_TRIAL}
         >
           <h1 className="letrero-1">Revisa y reserva</h1>

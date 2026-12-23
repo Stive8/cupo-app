@@ -1,7 +1,7 @@
 import type { BusinessInput, CourtInput, NewStaffInput } from '@/app/panel/actions';
 import { courtKind } from '@/lib/courts';
 import { formatPhone, isPhone } from '@/lib/format';
-import type { Business, City, DayHours, Service } from '@/lib/types/api';
+import type { City, DayHours, DirectPayment, ManagedBusiness, Service } from '@/lib/types/api';
 import { BARBER_SERVICES, hasStaff, type OpenVertical } from '@/lib/verticals';
 
 export interface CourtDraft {
@@ -62,6 +62,10 @@ export interface Draft {
   hasNightPrice: boolean;
   nightStartsAt: number;
   depositPercentage: number;
+  /** A dónde le pagan el anticipo; todo vacío si no lo recibe directo. */
+  payHolder: string;
+  payNequi: string;
+  payBreb: string;
 }
 
 export type StepName =
@@ -134,12 +138,15 @@ export const EMPTY_DRAFT: Draft = {
   hasWeekendPrice: false,
   hasNightPrice: false,
   nightStartsAt: 18 * 60,
+  payHolder: '',
+  payNequi: '',
+  payBreb: '',
   ...DEFAULTS.sports_field,
 };
 
 export const MIN_PRICE = 1000;
 
-export function draftFrom(business: Business, courts: Service[], cities: City[]): Draft {
+export function draftFrom(business: ManagedBusiness, courts: Service[], cities: City[]): Draft {
   const isStaffed = hasStaff(business);
   return {
     ...EMPTY_DRAFT,
@@ -165,6 +172,9 @@ export function draftFrom(business: Business, courts: Service[], cities: City[])
     hasNightPrice: business.nightStartsAt !== null,
     nightStartsAt: business.nightStartsAt ?? EMPTY_DRAFT.nightStartsAt,
     depositPercentage: business.depositPercentage,
+    payHolder: business.directPayment?.holder ?? '',
+    payNequi: formatPhone(business.directPayment?.nequi ?? ''),
+    payBreb: business.directPayment?.breb ?? '',
     courts: courts.map((court) => ({
       id: court.id,
       kind: court.kind,
@@ -233,9 +243,28 @@ export function problemIn(step: StepName, draft: Draft): string {
         ? `Escribe el precio de ${courtKind(missing.kind).label}. El mínimo es $1.000.`
         : '';
     }
+    case 'anticipo':
+      return draft.depositPercentage > 0 ? directPaymentProblem(draft) : '';
     default:
       return '';
   }
+}
+
+function directPaymentProblem({ payHolder, payNequi, payBreb }: Draft): string {
+  const holder = payHolder.trim();
+  const breb = payBreb.trim();
+  if (!holder && !payNequi && !breb) return '';
+  if (!payNequi && !breb) return 'Escribe tu Nequi o tu llave Bre-B, o deja todo en blanco.';
+  if (payNequi && !isPhone(payNequi)) return 'El Nequi es un celular de 10 dígitos que empieza por 3.';
+  if (breb && !/^\S{4,92}$/.test(breb)) return 'Escribe la llave Bre-B completa y sin espacios.';
+  return holder ? '' : 'Escribe a nombre de quién está la cuenta, para que tus clientes la reconozcan.';
+}
+
+/** Null si no la puso, o si quedó a medias al pasar a no pedir anticipo. */
+function toDirectPayment(draft: Draft): DirectPayment | null {
+  const holder = draft.payHolder.trim();
+  if (!holder || directPaymentProblem(draft)) return null;
+  return { holder, nequi: draft.payNequi || null, breb: draft.payBreb.trim() || null };
 }
 
 export const offeredServices = (draft: Pick<Draft, 'services'>) =>
@@ -313,6 +342,7 @@ export function toBusinessInput(draft: Draft): BusinessInput {
     holidayHours: draft.holidayHours,
     nightStartsAt: draft.hasNightPrice ? draft.nightStartsAt : null,
     depositPercentage: draft.depositPercentage,
+    directPayment: toDirectPayment(draft),
   };
 }
 

@@ -16,6 +16,7 @@ import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy';
 import { PaymentsService } from './payments.service';
+import { AnswerPaymentDto } from './dto/answer-payment.dto';
 import { CollectPaymentDto } from './dto/collect-payment.dto';
 import { SimulatePaymentDto } from './dto/simulate-payment.dto';
 import type { WompiEvent } from './interfaces/wompi-event.interface';
@@ -56,6 +57,28 @@ export class PaymentsController {
   })
   simulate(@Param('link') link: string, @Body() dto: SimulatePaymentDto) {
     return this.paymentsService.simulate(link, dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post('link/:link/report')
+  @ApiOperation({
+    summary: 'Quien reservó dice que ya le pagó el anticipo al negocio',
+  })
+  @ApiResponse({ status: 409, description: 'La hora ya no se puede guardar' })
+  report(@Param('link') link: string) {
+    return this.paymentsService.reportDirect(link);
+  }
+
+  @Panel()
+  @Post('booking/:bookingId/answer')
+  @ApiOperation({ summary: 'El negocio dice si le llegó el anticipo' })
+  answer(
+    @CurrentUser() user: JwtPayload,
+    @Param('bookingId', ParseUUIDPipe) bookingId: string,
+    @Body() dto: AnswerPaymentDto,
+  ) {
+    return this.paymentsService.answerDirect(bookingId, user.sub, dto.received);
   }
 
   @Panel()

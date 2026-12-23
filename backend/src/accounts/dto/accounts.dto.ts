@@ -23,7 +23,7 @@ export class CreateExpenseDto {
 export interface Movement {
   id: string;
   at: Date;
-  kind: 'cash' | 'transfer' | 'wompi' | 'refund' | 'expense';
+  kind: 'cash' | 'transfer' | 'wompi' | 'direct' | 'refund' | 'expense';
   amountCents: number;
   /** Quién pagó o a quién se le devolvió; null en los gastos. */
   customerName: string | null;
@@ -41,7 +41,7 @@ export interface AccountsSummary {
   to: string;
   inCents: number;
   outCents: number;
-  byProvider: { cash: number; transfer: number; wompi: number };
+  byProvider: { cash: number; transfer: number; wompi: number; direct: number };
   /** Solo en el periodo de un día, del más reciente al más viejo. */
   movements: Movement[];
   /** Solo en semana y mes, del más reciente al más viejo. */

@@ -9,8 +9,16 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomUUID, timingSafeEqual } from 'crypto';
-import { DataSource, EntityManager, IsNull, Not, Repository } from 'typeorm';
 import {
+  DataSource,
+  EntityManager,
+  In,
+  IsNull,
+  Not,
+  Repository,
+} from 'typeorm';
+import {
+  Actor,
   BookingEventsService,
   CUSTOMER,
   fromBusiness,
@@ -25,10 +33,14 @@ import {
 import { BookingEventType } from '../bookings/entities/booking-event.entity';
 import { BusinessesService } from '../businesses/businesses.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { Business } from '../businesses/entities/business.entity';
+import {
+  Business,
+  DirectPayment,
+} from '../businesses/entities/business.entity';
 import { NotificationType } from '../notifications/entities/notification.entity';
 import { isTestMode } from '../common/test-mode';
 import {
+  DEPOSIT_PROVIDERS,
   Payment,
   PaymentProvider,
   PaymentStatus,
@@ -41,6 +53,18 @@ import {
 } from './interfaces/wompi-event.interface';
 
 const CURRENCY = 'COP';
+/** Con el dato para pagar por la app, o con la cuenta del negocio si lo recibe directo. */
+export interface Checkout {
+  amountCents: number;
+  currency: string;
+  direct: DirectPayment | null;
+  paymentId: string | null;
+  reference: string | null;
+  publicKey: string | null;
+  integritySignature: string | null;
+  simulated: boolean;
+}
+
 const SIGNED_FIELDS = [
   'transaction.id',
   'transaction.status',
@@ -66,7 +90,7 @@ export class PaymentsService {
    * Devuelve los datos para pagar el depósito. Repetir la llamada entrega el mismo
    * pago pendiente, para que el cliente pueda recargar la página.
    */
-  initiate(link: string) {
+  initiate(link: string): Promise<Checkout> {
     return this.dataSource.transaction(async (manager) => {
       const booking = await this.bookingsService.lockByLink(manager, link);
       if (
@@ -79,6 +103,26 @@ export class PaymentsService {
       }
       if (booking.status !== BookingStatus.PENDING) {
         throw new ConflictException('Esta reserva ya está pagada');
+      }
+      if (this.bookingsService.isUnderReview(booking)) {
+        throw new ConflictException('El negocio está revisando tu pago');
+      }
+
+      const direct = await this.businessesService.findDirectPayment(
+        booking.businessId,
+        manager,
+      );
+      if (direct) {
+        return {
+          amountCents: booking.depositCents,
+          currency: CURRENCY,
+          direct,
+          paymentId: null,
+          reference: null,
+          publicKey: null,
+          integritySignature: null,
+          simulated: false,
+        };
       }
 
       const payment =
@@ -102,6 +146,7 @@ export class PaymentsService {
         reference: payment.reference,
         amountCents: payment.amountCents,
         currency: payment.currency,
+        direct: null,
         publicKey: this.config.get<string>('WOMPI_PUBLIC_KEY') || null,
         integritySignature: this.buildIntegritySignature(
           payment.reference,
@@ -118,11 +163,124 @@ export class PaymentsService {
       throw new NotFoundException('Los pagos simulados no están habilitados');
     }
     const { reference, amountCents } = await this.initiate(link);
+    if (!reference) {
+      throw new ConflictException('A este negocio se le paga directo');
+    }
     await this.settle({
       id: `simulado-${randomUUID()}`,
       reference,
       status: dto.outcome === 'approved' ? 'APPROVED' : 'DECLINED',
       amount_in_cents: amountCents,
+    });
+  }
+
+  /**
+   * Quien reservó dice que ya le pagó al negocio. La hora se guarda hasta que el
+   * negocio responda: soltarla sola dejaría sin hora a quien sí pagó. Si avisó
+   * tarde y ya no está libre, el aviso queda para que el negocio le devuelva.
+   */
+  reportDirect(link: string): Promise<void> {
+    return this.dataSource.transaction(async (manager) => {
+      const booking = await this.bookingsService.lockByLink(manager, link);
+      if (await this.findUnanswered(manager, booking.id)) return;
+      const isDirect = await this.businessesService.findDirectPayment(
+        booking.businessId,
+        manager,
+      );
+      if (!isDirect || !this.bookingsService.canReportPayment(booking)) {
+        throw new ConflictException('Esta reserva ya no espera un pago');
+      }
+      if (
+        booking.status === BookingStatus.CANCELLED &&
+        (await this.bookingsService.reviveLocked(
+          manager,
+          booking,
+          booking.endTime,
+        ))
+      ) {
+        booking.status = BookingStatus.PENDING;
+      }
+      await this.createDirect(manager, booking);
+      await this.events.record(
+        manager,
+        booking.id,
+        BookingEventType.PAYMENT_REPORTED,
+        CUSTOMER,
+        { amountCents: booking.depositCents },
+      );
+      const { ownerId } = await this.findBusiness(manager, booking);
+      await this.notificationsService.notifyOwner(
+        ownerId,
+        booking,
+        NotificationType.PAYMENT_REPORTED,
+        manager,
+      );
+    });
+  }
+
+  private async createDirect(
+    manager: EntityManager,
+    booking: Booking,
+  ): Promise<Payment> {
+    booking.paymentReportedAt = new Date();
+    await manager.save(booking);
+    return manager.save(
+      manager.create(Payment, {
+        bookingId: booking.id,
+        provider: PaymentProvider.DIRECT,
+        reference: randomUUID(),
+        providerReference: null,
+        amountCents: booking.depositCents,
+        currency: CURRENCY,
+        status: PaymentStatus.PENDING,
+      }),
+    );
+  }
+
+  private findUnanswered(
+    manager: EntityManager,
+    bookingId: string,
+  ): Promise<Payment | null> {
+    return manager.findOne(Payment, {
+      where: {
+        bookingId,
+        provider: PaymentProvider.DIRECT,
+        status: PaymentStatus.PENDING,
+      },
+    });
+  }
+
+  /**
+   * El negocio dice si le llegó: la reserva queda en firme, o la hora queda libre.
+   * Si le llegó, no hace falta que el cliente haya avisado.
+   */
+  answerDirect(
+    bookingId: string,
+    userId: string,
+    received: boolean,
+  ): Promise<void> {
+    return this.changeOwn(bookingId, userId, async (manager, booking) => {
+      let payment = await this.findUnanswered(manager, bookingId);
+      if (
+        !payment &&
+        received &&
+        booking.status === BookingStatus.PENDING &&
+        (await this.businessesService.findDirectPayment(
+          booking.businessId,
+          manager,
+        ))
+      ) {
+        payment = await this.createDirect(manager, booking);
+      }
+      if (!payment) {
+        throw new ConflictException(
+          'Esta reserva no tiene un pago por confirmar',
+        );
+      }
+      const by = fromBusiness(userId);
+      await (received
+        ? this.applyApproved(manager, booking, payment, null, by)
+        : this.applyRejected(manager, booking, payment, null, by));
     });
   }
 
@@ -170,10 +328,10 @@ export class PaymentsService {
     });
   }
 
-  /** Borra un cobro anotado por error. Lo que entró por la app no se toca. */
+  /** Borra un cobro anotado por error. El anticipo no se toca. */
   async undoCollect(paymentId: string, userId: string): Promise<void> {
     const payment = await this.paymentsRepository.findOne({
-      where: { id: paymentId, provider: Not(PaymentProvider.WOMPI) },
+      where: { id: paymentId, provider: Not(In(DEPOSIT_PROVIDERS)) },
     });
     if (!payment) {
       throw new NotFoundException('Cobro no encontrado');
@@ -347,7 +505,8 @@ export class PaymentsService {
     manager: EntityManager,
     booking: Booking,
     payment: Payment,
-    transactionId: string,
+    transactionId: string | null,
+    by: Actor = CUSTOMER,
   ): Promise<void> {
     // Un intento rechazado puede reintentarse y aprobarse con la misma referencia.
     if (
@@ -359,9 +518,14 @@ export class PaymentsService {
     payment.providerReference = transactionId;
     payment.paidAt = new Date();
 
+    const isDirect = payment.provider === PaymentProvider.DIRECT;
     const canConfirm =
       booking.status === BookingStatus.PENDING ||
-      (await this.bookingsService.reviveLocked(manager, booking));
+      (await this.bookingsService.reviveLocked(
+        manager,
+        booking,
+        isDirect ? booking.endTime : undefined,
+      ));
     if (!canConfirm) {
       payment.status = PaymentStatus.REFUND_PENDING;
       await manager.save(payment);
@@ -369,7 +533,7 @@ export class PaymentsService {
         manager,
         booking.id,
         BookingEventType.PAID,
-        SYSTEM,
+        isDirect ? by : SYSTEM,
         { amountCents: payment.amountCents, tooLate: true },
       );
       await this.notifyCancelled(manager, booking);
@@ -380,13 +544,10 @@ export class PaymentsService {
     booking.status = BookingStatus.CONFIRMED;
     await manager.save(payment);
     await manager.save(booking);
-    await this.events.record(
-      manager,
-      booking.id,
-      BookingEventType.PAID,
-      CUSTOMER,
-      { amountCents: payment.amountCents },
-    );
+    await this.events.record(manager, booking.id, BookingEventType.PAID, by, {
+      amountCents: payment.amountCents,
+      provider: payment.provider,
+    });
 
     const business = await this.findBusiness(manager, booking);
     await this.notificationsService.scheduleBookingConfirmed(
@@ -400,7 +561,8 @@ export class PaymentsService {
     manager: EntityManager,
     booking: Booking,
     payment: Payment,
-    transactionId: string,
+    transactionId: string | null,
+    by: Actor = SYSTEM,
   ): Promise<void> {
     if (payment.status !== PaymentStatus.PENDING) return;
     payment.status = PaymentStatus.REJECTED;
@@ -412,12 +574,24 @@ export class PaymentsService {
         manager,
         booking,
         CancellationReason.PAYMENT_REJECTED,
-        SYSTEM,
+        by,
       );
       await this.notificationsService.notifyCustomer(
         booking,
         NotificationType.CANCELLATION,
         manager,
+      );
+    } else if (payment.provider === PaymentProvider.DIRECT) {
+      // Avisó tarde y ya estaba cancelada: solo cambia la razón que ve.
+      const reason = CancellationReason.PAYMENT_REJECTED;
+      booking.cancellationReason = reason;
+      await manager.save(booking);
+      await this.events.record(
+        manager,
+        booking.id,
+        BookingEventType.CANCELLED,
+        by,
+        { reason },
       );
     }
   }

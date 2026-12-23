@@ -174,6 +174,7 @@ export function Agenda({
       {(day === today || !isBoard) && (
         <Tasks
           tasks={tasks}
+          onAnswer={(booking) => setSheet({ type: 'booking', booking })}
           onCollect={(booking) => setSheet({ type: 'booking', booking, mode: 'collect' })}
         />
       )}
@@ -304,18 +305,37 @@ export function Agenda({
 /** Lo que falta por hacer, con el botón para hacerlo. */
 function Tasks({
   tasks,
+  onAnswer,
   onCollect,
 }: {
   tasks: BusinessTasks;
+  onAnswer: (booking: BookingView) => void;
   onCollect: (booking: BookingView) => void;
 }) {
   const { pending, error, submit } = useSubmit();
-  if (tasks.collect.length + tasks.refund.length === 0) return null;
+  if (tasks.confirm.length + tasks.collect.length + tasks.refund.length === 0) return null;
 
   const row = 'flex items-center justify-between gap-3 py-2';
   return (
     <section className="rounded-[14px] bg-notice px-4.5 py-3.5 text-notice-foreground">
       <h2 className="letrero-3">Te falta</h2>
+      {tasks.confirm.map((booking) => (
+        <div key={booking.id} className={row}>
+          <p className="min-w-0">
+            <strong className="text-foreground">
+              ¿Te llegaron {formatCents(booking.depositCents)} de {booking.customer.fullName}?
+            </strong>
+            <br />
+            <span className="text-[15px]">
+              {bookedName(booking)}, {formatRelativeDay(dayKey(booking.startTime)).toLowerCase()},{' '}
+              {formatTime(booking.startTime)}
+            </span>
+          </p>
+          <Action className="shrink-0 px-4" onClick={() => onAnswer(booking)}>
+            Responder
+          </Action>
+        </div>
+      ))}
       {tasks.collect.map((booking) => (
         <div key={booking.id} className={row}>
           <p className="min-w-0">

@@ -25,7 +25,10 @@ export function describeEvent({ type, actor, details }: BookingEvent): string {
   switch (type) {
     case 'created':
       return actor === 'business' ? 'Anotó la reserva' : 'Reservó';
+    case 'payment_reported':
+      return `Dijo que pagó ${amount} directo al negocio`;
     case 'paid':
+      if (provider === 'direct') return `Confirmó que le llegó el anticipo de ${amount}`;
       return tooLate
         ? `Entró un pago de ${amount} cuando la hora ya no estaba libre. Hay que devolverlo`
         : `Pagó ${amount} por la app`;
@@ -44,7 +47,9 @@ export function describeEvent({ type, actor, details }: BookingEvent): string {
     case 'cancelled':
       return actor === 'system' && reason === 'business'
         ? 'Se canceló porque el pago fue anulado'
-        : CANCELLED[reason!];
+        : actor === 'business' && reason === 'payment_rejected'
+          ? 'Dijo que no le llegó el pago, y la reserva quedó cancelada'
+          : CANCELLED[reason!];
     case 'refunded':
       return actor === 'system' ? `Se anuló el pago de ${amount}` : `Marcó que devolvió ${amount}`;
     case 'refund_undone':

@@ -20,6 +20,7 @@ export function BookingForm({
   policy,
   known,
   sendsWhatsApp,
+  isDirect,
   isTrial,
   children,
 }: {
@@ -32,7 +33,9 @@ export function BookingForm({
   /** Los datos de su última reserva, si entró con su celular. */
   known: { name: string; phone: string };
   sendsWhatsApp: boolean;
-  /** Cupo está en pruebas: el pago es un ensayo. */
+  /** El anticipo se le paga al negocio, sin pasar por la app. */
+  isDirect: boolean;
+  /** Cupo está en pruebas: el pago por la app es un ensayo. */
   isTrial: boolean;
   /** Lo que se está reservando, encima de los datos. */
   children: ReactNode;
@@ -137,7 +140,13 @@ export function BookingForm({
           )}
           <p className="mt-1.5 text-[15px] text-muted-foreground">{policy}</p>
         </div>
-        {isTrial && depositCents > 0 && (
+        {isDirect && depositCents > 0 && (
+          <Note>
+            El anticipo se lo pagas directo al negocio, por Nequi o Bre-B. En el siguiente paso te
+            decimos a dónde, y tienes 15 minutos.
+          </Note>
+        )}
+        {isTrial && !isDirect && depositCents > 0 && (
           <Note>Cupo está en pruebas: el pago es un ensayo y no se te cobra nada.</Note>
         )}
         <AcceptTerms when="Al reservar" />
@@ -149,7 +158,9 @@ export function BookingForm({
               : 'Reservar'
             : pending
               ? 'Apartando tu hora…'
-              : `Pagar ${formatCents(depositCents)} y reservar`}
+              : isDirect
+                ? 'Apartar y ver a dónde pagar'
+                : `Pagar ${formatCents(depositCents)} y reservar`}
         </Action>
       </form>
     </>
