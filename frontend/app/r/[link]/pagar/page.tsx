@@ -1,6 +1,7 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { WompiCheckoutButton } from '@/components/booking/wompi-checkout-button';
-import { Action, Note } from '@/components/kit';
+import { Action, actionClass, Note } from '@/components/kit';
 import { dayKey, formatCents, formatRelativeDay, formatTime, formatTimeRange } from '@/lib/format';
 import { apiFetch, ApiError } from '@/lib/server/api';
 import { getBookingByLink } from '@/lib/server/bookings';
@@ -55,6 +56,9 @@ export default async function PayPage({ params }: { params: Promise<{ link: stri
       ) : (
         <Note>Este negocio todavía no puede recibir pagos por la app.</Note>
       )}
+      <Link href={`/r/${link}`} className={actionClass('link', 'self-start')}>
+        Ver o cancelar esta reserva
+      </Link>
     </div>
   );
 }

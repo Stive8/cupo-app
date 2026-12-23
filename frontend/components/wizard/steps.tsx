@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { CourtImage, CourtStrip } from '@/components/court-image';
 import { Chip, Note, Option, RoundButton, SelectField, TextField, Action } from '@/components/kit';
+import { PhoneField } from '@/components/booking/phone-field';
 import { COURT_KINDS, courtKind, nextCourtName } from '@/lib/courts';
 import {
   formatCents,
@@ -53,12 +54,21 @@ export function NameStep({ draft, change }: StepProps) {
       </Question>
       <TextField
         label="Nombre del negocio"
-        hideLabel
         value={draft.name}
         onChange={(event) => change({ name: event.target.value })}
         placeholder="Ej.: Canchas La 80"
         maxLength={120}
       />
+      <div>
+        <PhoneField
+          label="Celular para tus clientes"
+          value={draft.phone}
+          onChange={(phone) => change({ phone })}
+        />
+        <p className="mt-1.5 text-[15px] text-muted-foreground">
+          Lo ven quienes reservan, para escribirte si necesitan algo.
+        </p>
+      </div>
     </>
   );
 }
@@ -657,7 +667,7 @@ export function ReviewStep({
     .join(', ');
   const place = `${draft.address}, ${draft.city ? cityLabel(draft.city) : ''}`;
   const rows: [string, string, StepName][] = [
-    ['Nombre', draft.name, 'nombre'],
+    ['Nombre y celular', `${draft.name}, ${draft.phone}`, 'nombre'],
     ['Ubicación', place, 'lugar'],
     ['Canchas', kinds, 'canchas'],
     ['Duración del partido', formatDuration(draft.durationMinutes), 'duracion'],

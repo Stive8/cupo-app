@@ -1,4 +1,4 @@
-import { formatCents } from '@/lib/format';
+import { formatCents, formatTime } from '@/lib/format';
 import type { BookingView } from '@/lib/types/api';
 
 interface BookingLook {
@@ -30,9 +30,12 @@ export function describeBooking(booking: BookingView): string {
   const paid = formatCents(booking.paidCents);
   const balance = formatCents(booking.balanceCents);
   if (booking.status === 'pending') {
-    return 'Esperando pago. Si no paga en 15 minutos, el turno queda libre.';
+    return `Esperando pago. Si no paga antes de las ${formatTime(booking.expiresAt!)}, el turno queda libre.`;
   }
   if (booking.noShow) return 'No llegó. Quedó anotado en su historial.';
+  if (booking.creditCents > 0) {
+    return `Pagó ${paid}, más de lo que vale. Devuélvele ${formatCents(booking.creditCents)}.`;
+  }
   if (booking.balanceCents === 0) return 'Pagó todo';
   return booking.paidCents
     ? `Pagó ${paid}. Debe ${balance}.`

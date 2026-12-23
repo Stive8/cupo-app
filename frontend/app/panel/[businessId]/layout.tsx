@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { BusinessSwitcher } from '@/components/panel/business-switcher';
 import { PanelNav } from '@/components/panel/panel-nav';
 import { PublishNotice } from '@/components/panel/publish-notice';
+import { WhatsAppProvider } from '@/components/whatsapp-provider';
+import { sendsWhatsApp } from '@/lib/server/channels';
 import { getManagedBusiness, listManagedBusinesses } from '@/lib/server/businesses';
 import { requirePanel } from '@/lib/server/session';
 
@@ -36,7 +38,7 @@ export default async function BusinessPanelLayout({
       </header>
       <div className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-5 px-5 pt-6 pb-10">
         {business.status !== 'active' && <PublishNotice business={business} />}
-        {children}
+        <WhatsAppProvider value={await sendsWhatsApp()}>{children}</WhatsAppProvider>
       </div>
       <PanelNav businessId={business.id} isOwner={business.isOwner} bottom />
     </div>

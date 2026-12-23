@@ -11,6 +11,7 @@ import {
 } from '@/app/panel/actions';
 import { Action, actionClass, Chip, Detail, ErrorText, Note, Option } from '@/components/kit';
 import { Sheet } from '@/components/sheet';
+import { useSendsWhatsApp } from '@/components/whatsapp-provider';
 import {
   dayKey,
   formatCents,
@@ -36,6 +37,9 @@ interface BookingSheetProps {
   onMoved?: (day: string) => void;
 }
 
+/** Solo se le escribe solo a quien reservó por la app; lo apartado a mano lo avisa el negocio. */
+const useTellsCustomer = (booking: BookingView) => useSendsWhatsApp() && !booking.byBusiness;
+
 const nameOf = (booking: BookingView) => booking.customer.fullName ?? 'Cliente';
 
 /** Todo lo que se puede hacer con una reserva. */
@@ -54,13 +58,15 @@ function DetailSheet({
   onClose,
 }: BookingSheetProps & { mode: BookingMode; onMode: (mode: BookingMode) => void }) {
   const { pending, error, submit } = useSubmit();
+  const tellsCustomer = useTellsCustomer(booking);
   const name = nameOf(booking);
   const phone = booking.customer.phone;
   const started = booking.startTime <= now;
   const owes = booking.status !== 'pending' && booking.balanceCents > 0;
   const canMove = !started && booking.status === 'confirmed';
   // Lo que se apartó a mano también se puede soltar después, por si fue un error.
-  const canCancel = !booking.noShow && (!started || booking.byBusiness);
+  const canCancel =
+    booking.status !== 'completed' && !booking.noShow && (!started || booking.byBusiness);
 
   return (
     <Sheet
@@ -81,8 +87,9 @@ function DetailSheet({
         <div className="flex flex-col gap-3">
           <p className="font-semibold">
             {booking.paidCents > 0
-              ? `Avisaremos a ${name} y tendrás que devolverle ${formatCents(booking.paidCents)}.`
+              ? `Tendrás que devolverle ${formatCents(booking.paidCents)} a ${name}.`
               : 'El turno quedará libre para otros clientes.'}{' '}
+            {tellsCustomer ? 'Le avisaremos por WhatsApp.' : 'Avísale tú: no le llega ningún mensaje.'}{' '}
             No se puede deshacer.
           </p>
           <Action
@@ -194,6 +201,7 @@ const NEAREST = 6;
 
 function MoveSheet({ booking, now, onClose, onMoved }: BookingSheetProps) {
   const { pending, error, setError, submit } = useSubmit();
+  const tellsCustomer = useTellsCustomer(booking);
   const today = dayKey(now);
   const [day, setDay] = useState(() => dayKey(booking.startTime));
   const [loaded, setLoaded] = useState<{ day: string; options: MoveOption[]; error?: string }>();
@@ -237,9 +245,9 @@ function MoveSheet({ booking, now, onClose, onMoved }: BookingSheetProps) {
         onClose();
         onMoved?.(day);
         notify(
-          booking.customer.phone || booking.customer.email
+          tellsCustomer
             ? 'Hora cambiada. Le avisamos al cliente'
-            : 'Hora cambiada',
+            : 'Hora cambiada. Avísale al cliente',
         );
       },
     );
@@ -294,8 +302,10 @@ function MoveSheet({ booking, now, onClose, onMoved }: BookingSheetProps) {
       )}
       {choice && choice.totalCents !== booking.totalCents && (
         <Note>
-          El precio pasa de {formatCents(booking.totalCents)} a {formatCents(choice.totalCents)}. La
-          diferencia se arregla al llegar.
+          El precio pasa de {formatCents(booking.totalCents)} a {formatCents(choice.totalCents)}.{' '}
+          {choice.totalCents < booking.paidCents
+            ? `Ya pagó ${formatCents(booking.paidCents)}: tendrás que devolverle ${formatCents(booking.paidCents - choice.totalCents)}.`
+            : 'La diferencia se arregla al llegar.'}
         </Note>
       )}
       <ErrorText>{error}</ErrorText>

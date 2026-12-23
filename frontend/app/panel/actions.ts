@@ -37,6 +37,7 @@ export interface CourtInput {
 export interface BusinessInput {
   name: string;
   address: string;
+  phone: string;
   cityCode: string;
   openingHours: DayHours[];
   nightStartsAt: number | null;

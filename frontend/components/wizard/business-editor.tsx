@@ -11,7 +11,7 @@ import type { EditableStep } from './editable';
 import { DepositStep, HoursStep, NameStep, PlaceStep, PriceStep } from './steps';
 
 const FIELDS: Record<EditableStep, (keyof BusinessInput)[]> = {
-  nombre: ['name'],
+  nombre: ['name', 'phone'],
   lugar: ['cityCode', 'address'],
   horario: ['openingHours'],
   precio: ['nightStartsAt'],

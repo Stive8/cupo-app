@@ -7,14 +7,23 @@ import { useSubmit } from '@/components/panel/use-submit';
 import { isPhone } from '@/lib/format';
 import { correctPhone } from './actions';
 
-export function CorrectPhone({ link, phone }: { link: string; phone: string }) {
+export function CorrectPhone({
+  link,
+  phone,
+  sendsWhatsApp,
+}: {
+  link: string;
+  phone: string;
+  sendsWhatsApp: boolean;
+}) {
   const [value, setValue] = useState<string | null>(null);
   const { pending, error, setError, submit } = useSubmit();
 
   if (value === null) {
     return (
       <p>
-        Te llega por WhatsApp al <strong className="whitespace-nowrap">{phone}</strong>.{' '}
+        {sendsWhatsApp ? 'Te llega por WhatsApp al' : 'Reservaste con el'}{' '}
+        <strong className="whitespace-nowrap">{phone}</strong>.{' '}
         <Action variant="link" onClick={() => setValue(phone)}>
           Corregir
         </Action>
@@ -36,7 +45,7 @@ export function CorrectPhone({ link, phone }: { link: string; phone: string }) {
       <PhoneField value={value} onChange={setValue} />
       <ErrorText>{error}</ErrorText>
       <Action type="submit" variant="secondary" disabled={pending}>
-        {pending ? 'Guardando…' : 'Guardar y reenviar'}
+        {pending ? 'Guardando…' : sendsWhatsApp ? 'Guardar y reenviar' : 'Guardar'}
       </Action>
     </form>
   );

@@ -13,6 +13,7 @@ export function BookingForm({
   totalCents,
   policy,
   known,
+  sendsWhatsApp,
 }: {
   choice: Pick<NewBooking, 'serviceIds' | 'startTime' | 'turns'>;
   depositCents: number;
@@ -20,6 +21,7 @@ export function BookingForm({
   policy: string;
   /** Los datos de su última reserva, si entró con su celular. */
   known: { name: string; phone: string };
+  sendsWhatsApp: boolean;
 }) {
   const [name, setName] = useState(known.name);
   const [phone, setPhone] = useState(formatPhone(known.phone));
@@ -30,7 +32,7 @@ export function BookingForm({
     if (!name.trim()) return setError('Escribe tu nombre');
     if (!isPhone(phone)) return setError('Escribe un celular de 10 dígitos que empiece por 3');
     submit(
-      () => createBooking({ ...choice, customerName: name, customerPhone: phone }),
+      () => createBooking({ ...choice, totalCents, customerName: name, customerPhone: phone }),
       () => {},
     );
   }
@@ -48,7 +50,10 @@ export function BookingForm({
       <div>
         <PhoneField value={phone} onChange={setPhone} />
         <p className="mt-1.5 text-[15px] text-muted-foreground">
-          Ahí te llega la confirmación por WhatsApp. No necesitas contraseña.
+          {sendsWhatsApp
+            ? 'Ahí te llega la confirmación por WhatsApp.'
+            : 'Con este número vuelves a encontrar tu reserva.'}{' '}
+          No necesitas contraseña.
         </p>
       </div>
       <div className="flex flex-col gap-1.5 border-t pt-4">
@@ -56,10 +61,12 @@ export function BookingForm({
           <span>Pagas ahora</span>
           <span>{formatCents(depositCents)}</span>
         </p>
-        <p className="flex justify-between">
-          <span>Pagas al llegar</span>
-          <span>{formatCents(totalCents - depositCents)}</span>
-        </p>
+        {totalCents > depositCents && (
+          <p className="flex justify-between">
+            <span>Pagas al llegar</span>
+            <span>{formatCents(totalCents - depositCents)}</span>
+          </p>
+        )}
         <p className="mt-1.5 text-[15px] text-muted-foreground">{policy}</p>
       </div>
       <ErrorText>{error}</ErrorText>

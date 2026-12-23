@@ -50,6 +50,8 @@ export interface Business {
   vertical: BusinessVertical;
   description: string | null;
   address: string;
+  /** Celular al que escriben los clientes. */
+  phone: string | null;
   city: string;
   cityCode: string | null;
   /** Siete días; el 0 es domingo. */
@@ -111,8 +113,12 @@ export interface BookingView {
   paidCents: number;
   /** Lo que falta por cobrar. */
   balanceCents: number;
+  /** Lo que pagó de más, si pasó a una hora más barata. */
+  creditCents: number;
   /** Lo que el negocio debe devolver. */
   refundCents: number;
+  /** Lo que el negocio ya devolvió. */
+  refundedCents: number;
   notes: string | null;
   expiresAt: string | null;
   startTime: string;
@@ -123,6 +129,8 @@ export interface BookingView {
   businessName: string;
   businessCity: string;
   businessAddress: string;
+  /** Celular del negocio; null si no lo ha puesto. */
+  businessPhone: string | null;
   paymentStatus: PaymentStatus | null;
   customer: { fullName: string; email: string | null; phone: string | null };
 }
@@ -137,6 +145,8 @@ export interface OwnBooking extends BookingView {
   canCancel: boolean;
   /** Lo que le devuelven si cancela ahora. */
   cancelRefundCents: number;
+  /** El anticipo que pierde si cancela ahora. */
+  cancelKeptCents: number;
 }
 
 /** Primeras horas libres de un negocio, para la lista. */

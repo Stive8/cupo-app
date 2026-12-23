@@ -2,6 +2,7 @@ import 'server-only';
 import { createHmac } from 'node:crypto';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { decodeJwt } from 'jose';
 
 const BACKEND_URL = process.env.BACKEND_URL ?? 'http://localhost:3000';
 
@@ -13,6 +14,12 @@ export class ApiError extends Error {
     this.status = status;
   }
 }
+
+const UNAVAILABLE = 'Algo falló de nuestro lado. Intenta de nuevo en un momento';
+
+/** Quien reserva entra con su celular; los negocios, con correo. */
+const loginFor = (token: string) =>
+  decodeJwt(token).role === 'customer' ? '/entrar?expired=1' : '/login?expired=1';
 
 interface ApiFetchOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
@@ -58,14 +65,11 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   const json = await res.json().catch(() => null);
 
   // Con token, un 401 significa que la sesión dejó de ser válida.
-  if (res.status === 401 && options.token) redirect('/login?expired=1');
+  if (res.status === 401 && options.token) redirect(loginFor(options.token));
 
   if (!res.ok) {
-    if (res.status === 429) {
-      throw new ApiError('Hiciste muchos intentos seguidos. Espera un minuto y vuelve a probar', 429);
-    }
-    const rawMessage = json?.message ?? `Error ${res.status}`;
-    const message = Array.isArray(rawMessage) ? rawMessage.join(', ') : rawMessage;
+    const rawMessage = json?.message ?? UNAVAILABLE;
+    const message = Array.isArray(rawMessage) ? rawMessage.join('. ') : rawMessage;
     throw new ApiError(message, res.status);
   }
 

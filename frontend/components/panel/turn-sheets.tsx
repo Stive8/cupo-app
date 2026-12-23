@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { bookTurn, cancelBooking, closeTurns, openTurns } from '@/app/panel/actions';
 import { Action, ErrorText, Option, TextField } from '@/components/kit';
 import { Sheet } from '@/components/sheet';
+import { useSendsWhatsApp } from '@/components/whatsapp-provider';
 import { courtKind } from '@/lib/courts';
 import {
   addDays,
@@ -41,6 +42,7 @@ export function BookSheet({
   onClose,
 }: TurnSheetProps & { turns: BoardTurn[]; customers: CustomerSummary[] }) {
   const { pending, error, setError, submit } = useSubmit();
+  const sendsWhatsApp = useSendsWhatsApp();
   const [count, setCount] = useState(1);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -154,7 +156,7 @@ export function BookSheet({
         )}
         <TextField
           label="Celular"
-          hint="para recordarle por WhatsApp"
+          hint={sendsWhatsApp ? 'para recordarle por WhatsApp' : 'opcional'}
           type="tel"
           inputMode="tel"
           autoComplete="off"

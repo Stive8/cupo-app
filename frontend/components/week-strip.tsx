@@ -12,11 +12,14 @@ export function WeekStrip({
   today,
   onChange,
   onlyFuture,
+  lastDay,
 }: {
   day: string;
   today: string;
   onChange: (day: string) => void;
   onlyFuture?: boolean;
+  /** Hasta dónde se puede elegir; sin límite si no se envía. */
+  lastDay?: string;
 }) {
   const start = addDays(today, Math.floor(daysBetween(today, day) / WEEK) * WEEK);
   const days = Array.from({ length: WEEK }, (_, i) => addDays(start, i));
@@ -43,7 +46,11 @@ export function WeekStrip({
           >
             <ChevronLeftIcon className="size-5" />
           </RoundButton>
-          <RoundButton aria-label="Semana siguiente" onClick={() => onChange(addDays(start, WEEK))}>
+          <RoundButton
+            aria-label="Semana siguiente"
+            disabled={lastDay !== undefined && addDays(start, WEEK) > lastDay}
+            onClick={() => onChange(addDays(start, WEEK))}
+          >
             <ChevronRightIcon className="size-5" />
           </RoundButton>
         </div>
@@ -55,10 +62,11 @@ export function WeekStrip({
             <button
               key={each}
               type="button"
+              disabled={lastDay !== undefined && each > lastDay}
               aria-pressed={each === day}
               aria-label={formatDay(each, today)}
               onClick={() => onChange(each)}
-              className="min-h-[58px] cursor-pointer rounded-[10px] border border-[#C9D2CB] py-2 text-center outline-none hover:border-foreground focus-visible:ring-3 focus-visible:ring-ring/40 aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+              className="min-h-[58px] cursor-pointer rounded-[10px] border border-[#C9D2CB] py-2 text-center outline-none hover:border-foreground focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-default disabled:opacity-35 aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
             >
               <span className="block text-[13px]">{weekday}</span>
               <span className="block text-lg leading-tight font-bold">{number}</span>
