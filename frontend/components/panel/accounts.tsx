@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition, type FormEvent } from 'react';
+import { PlusIcon } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { createExpense, removeExpense, undoCollect } from '@/app/panel/actions';
 import { Action, Chip, ErrorText, Segmented } from '@/components/kit';
@@ -130,7 +131,8 @@ export function Accounts({
               <h2 className="font-heading text-[19px] font-semibold">
                 {period === 'day' ? 'Movimientos' : 'Día por día'}
               </h2>
-              <Action variant="link" onClick={() => setAddingExpense(true)}>
+              <Action variant="link" className="gap-1" onClick={() => setAddingExpense(true)}>
+                <PlusIcon className="size-4.5" aria-hidden="true" />
                 Anotar gasto
               </Action>
             </div>

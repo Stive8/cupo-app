@@ -58,7 +58,14 @@ export function MovePicker({
         aria-busy={loading}
       >
         <h2 className="font-heading text-xl font-semibold">{formatRelativeDay(day, today)}</h2>
-        <HourGrid hours={options} selected={startTime} onSelect={setStartTime} />
+        <HourGrid
+          hours={options}
+          selected={startTime}
+          onSelect={setStartTime}
+          onNextDay={
+            day < addDays(today, MAX_ADVANCE_DAYS) ? () => changeDay(addDays(day, 1)) : undefined
+          }
+        />
       </div>
       {chosen && chosen.startTime <= safeFrom && (
         <Note>

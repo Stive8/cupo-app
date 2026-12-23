@@ -2,8 +2,8 @@
 
 import { useOptimistic, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { ChevronDownIcon, ChevronRightIcon, LockIcon, LockOpenIcon, PlusIcon } from 'lucide-react';
 import { setRefunded } from '@/app/panel/actions';
-import { CourtImage } from '@/components/court-image';
 import { Action, Segmented } from '@/components/kit';
 import { courtKind } from '@/lib/courts';
 import {
@@ -105,7 +105,7 @@ export function Agenda({ business, view, board, bookings, tasks, customers, now 
             </p>
           )}
         </div>
-        <div className="flex flex-1 basis-75 items-center justify-between gap-3 sm:justify-end">
+        <div className="flex flex-1 basis-75 flex-wrap items-center justify-between gap-3 sm:justify-end">
           <Segmented
             label="Cómo ver la agenda"
             value={view}
@@ -114,10 +114,15 @@ export function Agenda({ business, view, board, bookings, tasks, customers, now 
           />
           {isBoard && day >= today && free + closed > 0 && (
             <Action
-              variant="link"
-              className="sm:order-first"
+              variant="secondary"
+              className="min-h-11 gap-2 px-3.5 sm:order-first"
               onClick={() => setSheet({ type: 'close', service: null })}
             >
+              {free === 0 ? (
+                <LockOpenIcon className="size-4.5" aria-hidden="true" />
+              ) : (
+                <LockIcon className="size-4.5" aria-hidden="true" />
+              )}
               {free === 0 ? 'Abrir el día' : 'Cerrar el día'}
             </Action>
           )}
@@ -354,18 +359,12 @@ function Board({
                 type="button"
                 aria-label={`Opciones de ${service.name}`}
                 onClick={() => onOpen({ type: 'close', service })}
-                className="relative mb-2 block h-15 w-full cursor-pointer overflow-hidden rounded-[10px] text-left text-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="mb-2 flex h-15 w-full cursor-pointer flex-col justify-center gap-0.5 rounded-[10px] bg-accent px-2 text-left outline-none hover:bg-[#DDEBE2] focus-visible:ring-3 focus-visible:ring-ring/50"
               >
-                <CourtImage
-                  kind={service.kind}
-                  crop
-                  className="absolute inset-0 [&_svg]:opacity-20"
-                />
-                <span className="relative block px-2.5">
-                  <span className="block truncate leading-tight font-bold">{service.name}</span>
-                  <span className="block truncate text-[13px] leading-tight">
-                    {courtKind(service.kind).label}
-                  </span>
+                <span className="block truncate leading-tight font-bold">{service.name}</span>
+                <span className="flex items-center justify-between gap-1 text-[13px] leading-tight text-muted-foreground">
+                  <span className="truncate">{courtKind(service.kind).label}</span>
+                  <ChevronDownIcon className="size-4 shrink-0" aria-hidden="true" />
                 </span>
               </button>
               <div className="relative" style={{ height }}>
@@ -443,7 +442,17 @@ function TurnCell({
           : 'bg-[#E6EAE7] text-[#46534B]',
       )}
     >
-      {style.height > ONE_LINE_PX && <span className="block font-bold">{label}</span>}
+      {style.height > ONE_LINE_PX && (
+        <span
+          className={cn(
+            'flex items-center justify-between font-bold',
+            turn.status === 'free' && 'text-primary',
+          )}
+        >
+          {label}
+          {turn.status === 'free' && <PlusIcon className="size-4 shrink-0" aria-hidden="true" />}
+        </span>
+      )}
       {turn.status === 'free' && style.height > TWO_LINES_PX && (
         <span className="block text-[13px]">{formatCents(turn.priceCents)}</span>
       )}
@@ -494,6 +503,10 @@ function Upcoming({
             >
               {look.label}
             </span>
+            <ChevronRightIcon
+              className="-mr-1 size-5 shrink-0 text-muted-foreground max-[374px]:hidden"
+              aria-hidden="true"
+            />
           </button>
         );
       })}

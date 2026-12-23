@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { ChevronRightIcon } from 'lucide-react';
 import { Action, actionClass, Detail, TextField } from '@/components/kit';
 import { Sheet } from '@/components/sheet';
 import { formatDateTime, formatPhone, plainText, plural } from '@/lib/format';
@@ -62,6 +63,7 @@ export function Customers({ customers, now }: { customers: CustomerSummary[]; no
                 </span>
               )}
             </span>
+            <ChevronRightIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
         ))}
       </div>

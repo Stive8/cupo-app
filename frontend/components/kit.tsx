@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { ChevronDownIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const FOCUS = 'outline-none focus-visible:ring-3 focus-visible:ring-ring/40';
@@ -7,7 +8,7 @@ const ACTION = {
   primary: 'rounded-[10px] bg-primary px-6 text-primary-foreground hover:bg-[#154C31]',
   secondary: 'rounded-[10px] border border-foreground bg-background px-5 hover:bg-muted',
   danger: 'rounded-[10px] bg-destructive px-6 text-white hover:bg-[#82260B]',
-  link: 'px-1 underline underline-offset-[3px]',
+  link: 'px-1 text-primary underline underline-offset-[3px]',
 };
 
 export function actionClass(variant: keyof typeof ACTION = 'primary', className?: string): string {
@@ -73,7 +74,13 @@ export function SelectField({
 }: ComponentProps<'select'> & FieldLabel) {
   return (
     <Labeled label={label} hint={hint} hideLabel={hideLabel}>
-      <select className={cn(FIELD, 'cursor-pointer', className)} {...props} />
+      <span className="relative block">
+        <select className={cn(FIELD, 'cursor-pointer appearance-none pr-11', className)} {...props} />
+        <ChevronDownIcon
+          className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2"
+          aria-hidden="true"
+        />
+      </span>
     </Labeled>
   );
 }
@@ -157,7 +164,7 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={value === id}
           onClick={() => onChange(id)}
-          className="min-h-11 cursor-pointer whitespace-nowrap px-4 font-semibold outline-none focus-visible:underline aria-pressed:bg-foreground aria-pressed:text-background"
+          className="min-h-11 cursor-pointer whitespace-nowrap px-4 font-semibold outline-none focus-visible:underline aria-pressed:bg-primary aria-pressed:text-primary-foreground"
         >
           {text}
         </button>

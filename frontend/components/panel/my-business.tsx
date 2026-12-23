@@ -118,7 +118,10 @@ export function MyBusiness({
       {team && <Team businessId={business.id} businessName={business.name} members={team} />}
 
       <div className="mt-3">
-        <LogoutButton />
+        <SectionTitle>Tu sesión</SectionTitle>
+        <div className="mt-4">
+          <LogoutButton />
+        </div>
       </div>
 
       {sheet && (

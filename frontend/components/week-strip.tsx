@@ -34,7 +34,7 @@ export function WeekStrip({
             <button
               type="button"
               onClick={() => onChange(today)}
-              className="min-h-11 cursor-pointer px-2 font-semibold underline underline-offset-[3px]"
+              className="min-h-11 cursor-pointer px-2 font-semibold text-primary underline underline-offset-[3px]"
             >
               Volver a hoy
             </button>
@@ -66,7 +66,7 @@ export function WeekStrip({
               aria-pressed={each === day}
               aria-label={formatDay(each, today)}
               onClick={() => onChange(each)}
-              className="min-h-[58px] cursor-pointer rounded-[10px] border border-[#C9D2CB] py-2 text-center outline-none hover:border-foreground focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-default disabled:opacity-35 aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+              className="min-h-[58px] cursor-pointer rounded-[10px] border border-[#C9D2CB] py-2 text-center outline-none hover:border-foreground focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-default disabled:opacity-35 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
             >
               <span className="block text-[13px]">{weekday}</span>
               <span className="block text-lg leading-tight font-bold">{number}</span>
