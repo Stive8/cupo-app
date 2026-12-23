@@ -6,8 +6,11 @@ import { publicRequest } from '@/lib/server/action';
 
 const path = (link: string) => `/bookings/link/${encodeURIComponent(link)}`;
 
-export async function cancelBooking(link: string, refundCents: number) {
-  const result = await publicRequest('POST', `${path(link)}/cancel`, { refundCents });
+export async function cancelBooking(link: string, refundCents: number, keptCents: number) {
+  const result = await publicRequest('POST', `${path(link)}/cancel`, {
+    refundCents,
+    keptCents,
+  });
   // También si falló: la pantalla debe mostrar lo que cambió mientras tanto.
   refresh();
   return result;

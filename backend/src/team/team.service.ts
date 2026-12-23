@@ -99,11 +99,11 @@ export class TeamService {
   async accept(token: string, dto: AcceptInvitationDto) {
     return this.dataSource.transaction(async (manager) => {
       const member = await this.findInvitation(manager, token, true);
-      await this.businessesService.findById(member.businessId);
-      const auth = await this.authService.registerOrLoginStaff({
-        ...dto,
-        fullName: member.name,
-      });
+      await this.businessesService.findById(member.businessId, manager);
+      const auth = await this.authService.registerOrLoginStaff(
+        { ...dto, fullName: member.name },
+        manager,
+      );
       const repeated = await manager.exists(BusinessMember, {
         where: { businessId: member.businessId, userId: auth.user.id },
       });

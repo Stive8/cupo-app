@@ -1,0 +1,58 @@
+import { BadRequestException, ValidationError } from '@nestjs/common';
+
+/** Cómo se llama cada dato para quien lo escribe. */
+const LABELS: Record<string, string> = {
+  name: 'el nombre',
+  fullName: 'el nombre',
+  customerName: 'el nombre',
+  notes: 'la nota',
+  description: 'la descripción',
+  address: 'la dirección',
+  email: 'el correo',
+  password: 'la contraseña',
+  turns: 'la cantidad de turnos',
+  serviceIds: 'la cancha',
+  serviceId: 'la cancha',
+  kind: 'el tipo de cancha',
+  durationMinutes: 'la duración',
+  priceCents: 'el precio',
+  nightPriceCents: 'el precio de noche',
+  nightStartsAt: 'la hora en que empieza la noche',
+  depositPercentage: 'el anticipo',
+  amountCents: 'el valor',
+  provider: 'la forma de pago',
+  startTime: 'la hora',
+  endTime: 'la hora final',
+};
+
+/** Los mensajes que trae class-validator están en inglés y nombran el campo. */
+const isDefault = (property: string, message: string): boolean =>
+  message.startsWith(`${property} `) ||
+  message.startsWith('each value in ') ||
+  message.startsWith(`property ${property} `);
+
+function describe({ property, constraints = {} }: ValidationError): string[] {
+  const own = Object.values(constraints).filter(
+    (message) => !isDefault(property, message),
+  );
+  if (own.length > 0) return own;
+  if ('whitelistValidation' in constraints) {
+    return [`No se esperaba el dato "${property}"`];
+  }
+  const label = LABELS[property] ?? `el dato "${property}"`;
+  return [
+    'maxLength' in constraints && Object.keys(constraints).length === 1
+      ? `Acorta ${label}: es muy largo`
+      : `Revisa ${label}`,
+  ];
+}
+
+const collect = (errors: ValidationError[]): string[] =>
+  errors.flatMap((error) => [
+    ...(error.constraints ? describe(error) : []),
+    ...collect(error.children ?? []),
+  ]);
+
+/** Todo lo que está mal en lo enviado, en español y sin repetir. */
+export const validationException = (errors: ValidationError[]) =>
+  new BadRequestException([...new Set(collect(errors))]);

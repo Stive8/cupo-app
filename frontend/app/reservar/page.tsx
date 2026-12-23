@@ -6,14 +6,18 @@ import { actionClass } from '@/components/kit';
 import { groupCourts } from '@/lib/courts';
 import {
   dayKey,
+  formatCents,
   formatMoment,
   formatRelativeDay,
+  formatTime,
   formatTimeRange,
 } from '@/lib/format';
-import { apiFetch } from '@/lib/server/api';
+import { apiFetch, ApiError } from '@/lib/server/api';
 import { listCourts } from '@/lib/server/businesses';
+import { sendsWhatsApp } from '@/lib/server/channels';
+import { heldAt } from '@/lib/server/held-booking';
 import { getSession } from '@/lib/server/session';
-import { depositOf, hoursOf, type FreeByCourt } from '@/lib/turns';
+import { depositOf, hoursOf, MAX_TURNS, type FreeByCourt } from '@/lib/turns';
 import type { Business, OwnBooking } from '@/lib/types/api';
 import { BookingForm } from './booking-form';
 
@@ -25,7 +29,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 async function knownCustomer() {
   const session = await getSession();
   if (session?.role !== 'customer') return { name: '', phone: '' };
-  const bookings = await apiFetch<OwnBooking[]>('/bookings/me', { token: session.token });
+  // Es solo una ayuda: con la sesión vencida se puede reservar igual.
+  const bookings = await apiFetch<OwnBooking[]>('/bookings/me', { token: session.token }).catch(
+    () => [],
+  );
   const last = bookings.at(-1)?.customer;
   return { name: last?.fullName ?? '', phone: last?.phone ?? '' };
 }
@@ -41,27 +48,57 @@ export default async function ReviewPage({
     turnos?: string;
   }>;
 }) {
-  const { negocio, tipo, cancha, inicio, turnos = '1' } = await searchParams;
+  const { negocio, tipo, cancha, inicio, turnos: asked } = await searchParams;
   if (!negocio || !tipo || !inicio || Number.isNaN(Date.parse(inicio))) notFound();
 
-  const [business, courts, free, known] = await Promise.all([
+  const turns = Math.min(MAX_TURNS, Math.max(1, Math.floor(Number(asked)) || 1));
+  const turnos = String(turns);
+
+  const [business, courts, free, known, whatsapp] = await Promise.all([
     apiFetch<Business>(`/businesses/${negocio}`),
     listCourts(negocio),
     apiFetch<FreeByCourt>(`/agenda/${negocio}/free`, {
       query: { from: dayKey(inicio), days: '1' },
     }),
     knownCustomer(),
-  ]);
+    sendsWhatsApp(),
+  ]).catch((error: unknown) => {
+    // El negocio ya no está, o el enlace quedó mal copiado.
+    if (error instanceof ApiError && [400, 404].includes(error.status)) notFound();
+    throw error;
+  });
   const groups = groupCourts(courts);
   const group = groups.find((each) => each.courts.some(({ id }) => id === tipo));
   if (!group) notFound();
   const court = group.courts.find(({ id }) => id === cancha);
-  const turns = Number(turnos);
   const courtIds = court ? [court.id] : group.courts.map(({ id }) => id);
   const hour = hoursOf(free, courtIds, turns).find(({ startTime }) => startTime === inicio);
 
   const choice = { tipo, turnos, inicio, ...(court && { cancha: court.id }) };
   const back = `/negocios/${negocio}?${new URLSearchParams(choice)}`;
+
+  const held = hour ? null : await heldAt(negocio, inicio);
+  if (held) {
+    return (
+      <div className="mx-auto flex max-w-2xl flex-col items-start gap-4 px-5 py-10">
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">
+          Ya apartaste esta hora
+        </h1>
+        <p>
+          {formatRelativeDay(dayKey(held.startTime))}, {formatTimeRange(held)}
+        </p>
+        <p>
+          Te la guardamos hasta las {formatTime(held.expiresAt!)} mientras pagas el anticipo.
+        </p>
+        <Link href={`/r/${held.link}/pagar`} className={actionClass('primary')}>
+          Pagar {formatCents(held.depositCents)}
+        </Link>
+        <Link href={`/r/${held.link}`} className={actionClass('link')}>
+          Ver o cancelar esta reserva
+        </Link>
+      </div>
+    );
+  }
 
   if (!hour) {
     return (
@@ -107,6 +144,7 @@ export default async function ReviewPage({
         totalCents={hour.totalCents}
         policy={policy}
         known={known}
+        sendsWhatsApp={whatsapp}
       />
     </div>
   );

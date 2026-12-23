@@ -11,12 +11,12 @@ import { cancelBooking } from './actions';
 export function CancelBooking({
   link,
   isPaid,
-  paidCents,
+  keptCents,
   refundCents,
 }: {
   link: string;
   isPaid: boolean;
-  paidCents: number;
+  keptCents: number;
   refundCents: number;
 }) {
   const [open, setOpen] = useState(false);
@@ -24,9 +24,13 @@ export function CancelBooking({
 
   const money = !isPaid
     ? 'No has pagado nada.'
-    : refundCents > 0
-      ? `El negocio te devuelve ${formatCents(refundCents)}.`
-      : `El negocio se queda con el anticipo de ${formatCents(paidCents)}, porque falta menos de un día.`;
+    : [
+        keptCents > 0 &&
+          `El negocio se queda con el anticipo de ${formatCents(keptCents)}, porque falta menos de un día.`,
+        refundCents > 0 && `El negocio te devuelve ${formatCents(refundCents)}.`,
+      ]
+        .filter(Boolean)
+        .join(' ');
 
   return (
     <>
@@ -51,7 +55,7 @@ export function CancelBooking({
             disabled={pending}
             onClick={() =>
               submit(
-                () => cancelBooking(link, refundCents),
+                () => cancelBooking(link, refundCents, keptCents),
                 () => setOpen(false),
               )
             }

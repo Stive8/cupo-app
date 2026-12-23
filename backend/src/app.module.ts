@@ -45,6 +45,8 @@ if (process.env.NODE_ENV !== 'test') {
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot({
       throttlers: [{ ttl: 60_000, limit: 120 }],
+      errorMessage:
+        'Hiciste muchos intentos seguidos. Espera unos minutos y vuelve a probar',
     }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
@@ -56,6 +58,8 @@ if (process.env.NODE_ENV !== 'test') {
         password: config.get<string>('DB_PASSWORD'),
         database: config.get<string>('DB_NAME'),
         synchronize: false,
+        // Mejor un error a tiempo que una pantalla cargando para siempre.
+        connectTimeoutMS: 10_000,
         entities: [join(__dirname, '**', '*.entity.{ts,js}')],
       }),
     }),

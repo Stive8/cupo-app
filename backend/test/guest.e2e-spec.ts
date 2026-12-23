@@ -83,8 +83,15 @@ describe('Booking without an account (e2e)', () => {
   };
   const view = async (link: string) =>
     (await api('get', `/bookings/link/${link}`).expect(200)).body.data;
-  const cancel = ({ link }: { link: string }, refundCents: number) =>
-    api('post', `/bookings/link/${link}/cancel`).send({ refundCents });
+  const cancel = (
+    { link }: { link: string },
+    refundCents: number,
+    keptCents = 0,
+  ) =>
+    api('post', `/bookings/link/${link}/cancel`).send({
+      refundCents,
+      keptCents,
+    });
   const notificationsOf = (bookingId: string) =>
     db.manager.findBy(Notification, { bookingId });
 
@@ -241,7 +248,7 @@ describe('Booking without an account (e2e)', () => {
       // La pantalla prometía la devolución, pero el plazo ya pasó.
       await cancel(booking, booking.depositCents).expect(409);
       expect((await view(booking.link)).status).toBe('confirmed');
-      await cancel(booking, 0).expect(201);
+      await cancel(booking, 0, booking.depositCents).expect(201);
       expect(await view(booking.link)).toMatchObject({
         status: 'cancelled',
         paidCents: booking.depositCents,

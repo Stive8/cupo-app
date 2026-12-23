@@ -8,6 +8,7 @@ import { CreateBusinessDto } from './create-business.dto';
 
 const NULLABLE = [
   'description',
+  'phone',
   'lat',
   'lng',
   'metadata',

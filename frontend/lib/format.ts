@@ -72,7 +72,10 @@ export function daysBetween(from: string, to: string): number {
 }
 
 export function isDay(value: string | undefined): value is string {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') && !Number.isNaN(Date.parse(value!));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? '')) return false;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  // "2027-02-31" no existe, aunque algunos navegadores lo pasen a marzo.
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value!);
 }
 
 /** "Martes 22"; con el mes si no es el actual. */

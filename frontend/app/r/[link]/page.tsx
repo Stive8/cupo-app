@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { CheckIcon } from 'lucide-react';
-import { actionClass } from '@/components/kit';
-import { bookingTitle, cancelledNote, mapUrl, placeOf, shareText, whatOf } from '@/lib/booking-text';
+import { actionClass, Note } from '@/components/kit';
+import { bookingTitle, cancelledNote, contactUrl, mapUrl, placeOf, shareText, whatOf } from '@/lib/booking-text';
 import {
   dayKey,
   formatCents,
@@ -12,6 +12,7 @@ import {
   formatTimeRange,
 } from '@/lib/format';
 import { getBookingByLink } from '@/lib/server/bookings';
+import { sendsWhatsApp } from '@/lib/server/channels';
 import type { OwnBooking } from '@/lib/types/api';
 import { CancelBooking } from './cancel-booking';
 import { CorrectPhone } from './correct-phone';
@@ -46,6 +47,9 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
       {isReady && <Ready booking={booking} />}
       {status === 'completed' && <p>Pagaste {formatCents(booking.paidCents)}.</p>}
       {status === 'cancelled' && <p>{cancelledNote(booking)}</p>}
+      {(isReady || status === 'completed' || booking.refundCents > 0) && (
+        <Contact booking={booking} />
+      )}
       {(status === 'completed' || status === 'cancelled') && (
         <Link href={`/negocios/${booking.businessId}`} className={actionClass('primary')}>
           Reservar otra vez
@@ -56,7 +60,8 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
         <div className="border-t pt-3">
           {isReady && !booking.canChange && (
             <p className="mb-1 text-[15px] text-muted-foreground">
-              Falta menos de un día: para cambiar la hora, habla con el negocio.
+              Falta menos de un día: para cambiar la hora,{' '}
+              {booking.businessPhone ? 'escríbele al negocio' : 'habla con el negocio'}.
             </p>
           )}
           <div className="flex flex-wrap gap-x-5">
@@ -69,7 +74,7 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
               <CancelBooking
                 link={link}
                 isPaid={isReady}
-                paidCents={booking.paidCents}
+                keptCents={booking.cancelKeptCents}
                 refundCents={booking.cancelRefundCents}
               />
             )}
@@ -96,17 +101,44 @@ function Unpaid({ booking }: { booking: OwnBooking }) {
   );
 }
 
-function Ready({ booking }: { booking: OwnBooking }) {
+/** Para acordar algo con el negocio: llegar tarde, una devolución, cambiar a última hora. */
+function Contact({ booking }: { booking: OwnBooking }) {
+  const url = contactUrl(booking);
+  if (!url) return null;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className={actionClass('link', 'self-start')}
+    >
+      Escribirle a {booking.businessName} por WhatsApp
+    </a>
+  );
+}
+
+async function Ready({ booking }: { booking: OwnBooking }) {
   const { phone } = booking.customer;
+  const whatsapp = await sendsWhatsApp();
   return (
     <>
       <p>
         Pagaste {formatCents(booking.paidCents)}.{' '}
         {booking.balanceCents > 0 && `Al llegar pagas ${formatCents(booking.balanceCents)}. `}
+        {booking.creditCents > 0 &&
+          `Esta hora vale menos: el negocio te devuelve ${formatCents(booking.creditCents)}. `}
         {booking.canChange &&
           `Hasta el ${formatMoment(booking.changeUntil)} puedes cambiarla, o cancelar y que te devuelvan el anticipo.`}
       </p>
-      {phone && <CorrectPhone link={booking.link} phone={formatPhone(phone)} />}
+      {phone && (
+        <CorrectPhone link={booking.link} phone={formatPhone(phone)} sendsWhatsApp={whatsapp} />
+      )}
+      {!whatsapp && (
+        <Note>
+          Todavía no enviamos mensajes. Guarda esta página, o vuelve a verla en “Mis reservas” con tu
+          celular.
+        </Note>
+      )}
       <div className="flex flex-col gap-2.5">
         <ShareBooking
           text={shareText(booking)}

@@ -255,7 +255,7 @@ function Intro() {
 const NEXT_STEPS = [
   [
     'Cuando alguien reserve',
-    'Te avisamos por WhatsApp y correo, y el turno sale ocupado en tu agenda.',
+    'El turno sale ocupado en tu agenda, con el nombre y el celular del cliente.',
   ],
   [
     'Cuando te llamen a apartar',

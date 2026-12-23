@@ -6,8 +6,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { Booking, BookingStatus } from '../bookings/entities/booking.entity';
+import { Payment, PaymentStatus } from '../payments/entities/payment.entity';
 import { Service } from '../services/entities/service.entity';
 import { findCity } from '../cities/cities';
 import { BusinessMember } from '../team/entities/business-member.entity';
@@ -98,8 +99,16 @@ export class BusinessesService {
     }));
   }
 
-  async findOnePublic(id: string): Promise<Business> {
-    const business = await this.businessesRepository.findOne({
+  /*
+   * Dentro de una transacción hay que pasar su `manager`: pedir otra conexión
+   * mientras se ocupa una deja la app colgada cuando llegan varias a la vez.
+   */
+
+  async findOnePublic(
+    id: string,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<Business> {
+    const business = await manager.findOne(Business, {
       where: { id, status: BusinessStatus.ACTIVE },
     });
     if (!business) {
@@ -108,8 +117,11 @@ export class BusinessesService {
     return business;
   }
 
-  async findById(id: string): Promise<Business> {
-    const business = await this.businessesRepository.findOne({ where: { id } });
+  async findById(
+    id: string,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<Business> {
+    const business = await manager.findOne(Business, { where: { id } });
     if (!business) {
       throw new NotFoundException('Negocio no encontrado');
     }
@@ -125,10 +137,14 @@ export class BusinessesService {
   }
 
   /** Deja pasar al dueño y a sus encargados. */
-  async findOneManaged(id: string, userId: string): Promise<Business> {
-    const business = await this.findById(id);
+  async findOneManaged(
+    id: string,
+    userId: string,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<Business> {
+    const business = await this.findById(id, manager);
     if (business.ownerId === userId) return business;
-    const isMember = await this.dataSource.manager.exists(BusinessMember, {
+    const isMember = await manager.exists(BusinessMember, {
       where: { businessId: id, userId },
     });
     if (!isMember) {
@@ -183,6 +199,17 @@ export class BusinessesService {
       if (hasBookings) {
         throw new ConflictException(
           'No puedes eliminar un negocio con reservas activas',
+        );
+      }
+      const owesRefunds = await manager.exists(Payment, {
+        where: {
+          booking: { businessId: id },
+          status: PaymentStatus.REFUND_PENDING,
+        },
+      });
+      if (owesRefunds) {
+        throw new ConflictException(
+          'Tienes devoluciones pendientes. Devuelve ese dinero antes de eliminar el negocio',
         );
       }
       await manager.softRemove(business);

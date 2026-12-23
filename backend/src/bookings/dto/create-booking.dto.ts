@@ -22,7 +22,7 @@ import { OptionalNotNull } from '../../common/decorators/optional-not-null.decor
 import { Trim } from '../../common/transforms';
 
 class StartDto {
-  @IsDateString()
+  @IsDateString({ strict: true }, { message: 'La hora no es válida' })
   @Matches(HAS_OFFSET, { message: OFFSET_MESSAGE })
   startTime: string;
 }
@@ -64,6 +64,12 @@ export class CreateBookingDto extends NewBookingDto {
 
   @IsMobile()
   customerPhone: string;
+
+  /** Lo que la pantalla dijo que vale; si ya cambió, no se reserva sin avisar. */
+  @OptionalNotNull()
+  @IsInt()
+  @Min(0)
+  totalCents?: number;
 }
 
 /** Reserva que el negocio aparta para alguien que llamó o llegó. */
@@ -81,6 +87,11 @@ export class CancelBookingDto {
   @IsInt()
   @Min(0)
   refundCents: number;
+
+  /** El anticipo que la pantalla dijo que perdía. */
+  @IsInt()
+  @Min(0)
+  keptCents: number;
 }
 
 export class CorrectPhoneDto {

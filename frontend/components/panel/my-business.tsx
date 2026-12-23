@@ -10,7 +10,7 @@ import type { EditableStep } from '@/components/wizard/editable';
 import { SummaryRow } from '@/components/wizard/steps';
 import { summarizeHours, summarizePrices } from '@/components/wizard/summary';
 import { courtKind } from '@/lib/courts';
-import { formatCents, formatDuration } from '@/lib/format';
+import { formatCents, formatDuration, formatPhone } from '@/lib/format';
 import type { ManagedBusiness, Service, TeamMember } from '@/lib/types/api';
 import { CourtSheet } from './court-sheet';
 import { Team } from './team';
@@ -28,7 +28,11 @@ export function MyBusiness({
   const [sheet, setSheet] = useState<{ court: Service | null } | null>(null);
   const draft = draftFrom(business, courts, []);
   const rows: [string, string, EditableStep][] = [
-    ['Nombre', business.name, 'nombre'],
+    [
+      'Nombre y celular',
+      `${business.name}, ${business.phone ? formatPhone(business.phone) : 'sin celular para tus clientes'}`,
+      'nombre',
+    ],
     ['Ubicación', `${business.address}, ${business.city}`, 'lugar'],
     ['Horario', summarizeHours(business.openingHours), 'horario'],
     ['Precio', summarizePrices(draft), 'precio'],

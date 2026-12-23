@@ -1,4 +1,4 @@
-import { APP_TIME_ZONE, APP_UTC_OFFSET } from './constants';
+import { APP_TIME_ZONE, APP_UTC_OFFSET, MAX_ADVANCE_DAYS } from './constants';
 
 export const MINUTE_MS = 60_000;
 export const DAY_MINUTES = 24 * 60;
@@ -24,6 +24,10 @@ export function addDays(day: string, days: number): string {
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
+
+/** Último día que un cliente puede reservar. */
+export const lastBookableDay = (): string =>
+  addDays(dayOf(new Date()), MAX_ADVANCE_DAYS);
 
 /** Dos rangos se cruzan si comparten tiempo; tocarse en el borde no cuenta. */
 export const overlaps = (

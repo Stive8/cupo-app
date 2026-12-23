@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Action, ErrorText, Note, TextField } from '@/components/kit';
 import { PhoneField } from '@/components/booking/phone-field';
 import { AcceptTerms } from '@/components/nav/accept-terms';
@@ -25,6 +26,7 @@ export function PhoneForm() {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState<{ testCode: string | null } | null>(null);
+  const expired = useSearchParams().has('expired');
   const { pending, error, setError, submit } = useSubmit();
 
   function send(event?: FormEvent) {
@@ -52,6 +54,7 @@ export function PhoneForm() {
     return (
       <form onSubmit={send} className="flex flex-col gap-5" noValidate>
         <h1 className="font-heading text-3xl font-semibold tracking-tight">Entra con tu celular</h1>
+        {expired && <Note>Tu sesión terminó. Entra otra vez con tu celular.</Note>}
         <p>Usa el mismo número con el que reservas. Te enviamos un código, sin contraseñas.</p>
         <PhoneField value={phone} onChange={setPhone} />
         <AcceptTerms when="Al pedir el código" />

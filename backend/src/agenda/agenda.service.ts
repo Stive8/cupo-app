@@ -7,7 +7,13 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, LessThan, MoreThan } from 'typeorm';
 import { BusinessesService } from '../businesses/businesses.service';
 import { DayHours } from '../businesses/entities/business.entity';
-import { DAY_MINUTES, dayOf, MINUTE_MS, weekdayOf } from '../common/time';
+import {
+  DAY_MINUTES,
+  dayOf,
+  lastBookableDay,
+  MINUTE_MS,
+  weekdayOf,
+} from '../common/time';
 import { Service } from '../services/entities/service.entity';
 import {
   AvailabilityService,
@@ -70,10 +76,16 @@ export class AgendaService {
       query.days ?? DEFAULT_DAYS,
     );
     const now = new Date();
+    const last = lastBookableDay();
     return services.map(({ service, turns }) => ({
       serviceId: service.id,
       turns: turns
-        .filter((turn) => turn.status === 'free' && turn.startTime > now)
+        .filter(
+          (turn) =>
+            turn.status === 'free' &&
+            turn.startTime > now &&
+            dayOf(turn.startTime) <= last,
+        )
         .map(({ startTime, endTime, priceCents }) => ({
           startTime,
           endTime,

@@ -129,7 +129,11 @@ export class PaymentsService {
         manager,
         bookingId,
       );
-      await this.businessesService.findOneManaged(booking.businessId, userId);
+      await this.businessesService.findOneManaged(
+        booking.businessId,
+        userId,
+        manager,
+      );
       if (
         booking.status !== BookingStatus.CONFIRMED &&
         booking.status !== BookingStatus.COMPLETED
@@ -313,6 +317,7 @@ export class PaymentsService {
     if (!canConfirm) {
       payment.status = PaymentStatus.REFUND_PENDING;
       await manager.save(payment);
+      await this.notifyCancelled(manager, booking);
       return;
     }
 
@@ -370,16 +375,23 @@ export class PaymentsService {
         booking,
         CancellationReason.BUSINESS,
       );
-      const business = await this.findBusiness(manager, booking);
-      const type = NotificationType.CANCELLATION;
-      await this.notificationsService.notifyCustomer(booking, type, manager);
-      await this.notificationsService.notifyOwner(
-        business.ownerId,
-        booking,
-        type,
-        manager,
-      );
+      await this.notifyCancelled(manager, booking);
     }
+  }
+
+  private async notifyCancelled(
+    manager: EntityManager,
+    booking: Booking,
+  ): Promise<void> {
+    const { ownerId } = await this.findBusiness(manager, booking);
+    const type = NotificationType.CANCELLATION;
+    await this.notificationsService.notifyCustomer(booking, type, manager);
+    await this.notificationsService.notifyOwner(
+      ownerId,
+      booking,
+      type,
+      manager,
+    );
   }
 
   private findBusiness(

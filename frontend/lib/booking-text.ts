@@ -17,21 +17,35 @@ export function bookingTitle(booking: OwnBooking): string {
 
 /** Por qué se canceló y qué pasó con la plata. */
 export function cancelledNote(booking: OwnBooking): string {
+  const { refundCents, refundedCents, paidCents } = booking;
+  const paidSomething = refundCents + refundedCents + paidCents > 0;
   const reason = {
     customer: 'La cancelaste.',
     business: 'La canceló el negocio.',
-    expired: 'Venció porque no recibimos el pago a tiempo. La hora quedó libre.',
-    payment_rejected: 'El pago fue rechazado y la hora quedó libre. No se te cobró nada.',
+    expired: paidSomething
+      ? 'Tu pago llegó después del plazo, cuando la hora ya no estaba disponible.'
+      : 'Venció porque no recibimos el pago a tiempo. La hora quedó libre.',
+    payment_rejected: paidSomething
+      ? 'Un pago fue rechazado y, cuando entró el otro, la hora ya no estaba disponible.'
+      : 'El pago fue rechazado y la hora quedó libre. No se te cobró nada.',
   }[booking.cancellationReason ?? 'customer'];
-  if (booking.refundCents > 0) {
-    return `${reason} El negocio debe devolverte ${formatCents(booking.refundCents)}.`;
-  }
-  if (booking.paymentStatus === 'refunded') return `${reason} El negocio ya te devolvió el anticipo.`;
-  if (booking.paidCents > 0) {
-    return `${reason} El negocio se quedó con el anticipo de ${formatCents(booking.paidCents)}, porque faltaba menos de un día.`;
-  }
-  return reason;
+  return [
+    reason,
+    paidCents > 0 &&
+      `El negocio se quedó con el anticipo de ${formatCents(paidCents)}, porque faltaba menos de un día.`,
+    refundCents > 0 && `El negocio debe devolverte ${formatCents(refundCents)}.`,
+    refundedCents > 0 && `El negocio ya te devolvió ${formatCents(refundedCents)}.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
+
+/** Chat de WhatsApp con el negocio, diciendo de qué reserva se trata; null si no dejó celular. */
+export const contactUrl = (booking: OwnBooking) =>
+  booking.businessPhone &&
+  `https://wa.me/${booking.businessPhone.replace(/\D/g, '')}?${new URLSearchParams({
+    text: `Hola. Te escribo por mi reserva del ${fullDay(booking).toLowerCase()}, ${formatTimeRange(booking)}, a nombre de ${booking.customer.fullName}.`,
+  })}`;
 
 export const placeOf = (booking: OwnBooking) =>
   `${booking.businessAddress}, ${booking.businessCity}`;

@@ -6,10 +6,10 @@ import { TurnPicker } from '@/components/booking/turn-picker';
 import { CourtStrip, photoUrl } from '@/components/court-image';
 import { summarizeHours } from '@/components/wizard/summary';
 import { groupCourts, type CourtGroup } from '@/lib/courts';
-import { dayKey, formatCents, formatDuration, formatMinute, isDay, plural } from '@/lib/format';
+import { addDays, dayKey, formatCents, formatDuration, formatMinute, isDay, plural } from '@/lib/format';
 import { ApiError, apiFetch } from '@/lib/server/api';
 import { listCourts } from '@/lib/server/businesses';
-import { MAX_TURNS, type FreeByCourt } from '@/lib/turns';
+import { MAX_ADVANCE_DAYS, MAX_TURNS, type FreeByCourt } from '@/lib/turns';
 import type { Business, Service } from '@/lib/types/api';
 
 export const metadata: Metadata = { title: 'Reserva una cancha | Cupo' };
@@ -132,7 +132,9 @@ async function WhenStep({
   const today = dayKey(new Date());
   const start = Number.isNaN(Date.parse(search.inicio ?? '')) ? null : search.inicio!;
   const asked = start ? dayKey(start) : search.dia;
-  const day = isDay(asked) && asked >= today ? asked : today;
+  const isOpen =
+    isDay(asked) && asked >= today && asked <= addDays(today, MAX_ADVANCE_DAYS);
+  const day = isOpen ? asked : today;
   const turns = Number(search.turnos);
   const free = await apiFetch<FreeByCourt>(`/agenda/${business.id}/free`, {
     query: { from: day, days: '1' },

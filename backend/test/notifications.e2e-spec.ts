@@ -90,7 +90,7 @@ describe('Notifications (e2e)', () => {
 
     await request(app.getHttpServer())
       .post(`/bookings/link/${booking.link}/cancel`)
-      .send({ refundCents: 0 })
+      .send({ refundCents: 0, keptCents: 0 })
       .expect(201);
 
     const notifications = await notificationsRepository.find({
@@ -126,7 +126,7 @@ describe('Notifications (e2e)', () => {
 
     await request(app.getHttpServer())
       .post(`/bookings/link/${booking.link}/cancel`)
-      .send({ refundCents: 0 })
+      .send({ refundCents: 0, keptCents: 0 })
       .expect(201);
 
     const after = await notificationsRepository.findOneByOrFail({

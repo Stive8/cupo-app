@@ -8,8 +8,14 @@ import { HourGrid } from '@/components/booking/hour-grid';
 import { actionClass, Chip, SelectField } from '@/components/kit';
 import { WeekStrip } from '@/components/week-strip';
 import type { CourtGroup } from '@/lib/courts';
-import { formatCents, formatDuration, formatRelativeDay, formatTimeRange } from '@/lib/format';
-import { hoursOf, MAX_TURNS, type FreeByCourt } from '@/lib/turns';
+import {
+  addDays,
+  formatCents,
+  formatDuration,
+  formatRelativeDay,
+  formatTimeRange,
+} from '@/lib/format';
+import { hoursOf, MAX_ADVANCE_DAYS, MAX_TURNS, type FreeByCourt } from '@/lib/turns';
 import { cn } from '@/lib/utils';
 
 export interface Choice {
@@ -92,7 +98,13 @@ export function TurnPicker({
           ))}
         </SelectField>
       )}
-      <WeekStrip day={day} today={today} onlyFuture onChange={changeDay} />
+      <WeekStrip
+        day={day}
+        today={today}
+        onlyFuture
+        lastDay={addDays(today, MAX_ADVANCE_DAYS)}
+        onChange={changeDay}
+      />
       <div
         className={cn('flex flex-col gap-5 transition-opacity', loading && 'opacity-50')}
         aria-busy={loading}

@@ -1,5 +1,6 @@
 import type { BusinessInput, CourtInput } from '@/app/panel/actions';
 import { courtKind } from '@/lib/courts';
+import { formatPhone, isPhone } from '@/lib/format';
 import type { Business, City, DayHours, Service } from '@/lib/types/api';
 
 export interface CourtDraft {
@@ -16,6 +17,8 @@ export interface CourtDraft {
 
 export interface Draft {
   name: string;
+  /** Al que escriben los clientes. */
+  phone: string;
   city: City | null;
   address: string;
   courts: CourtDraft[];
@@ -54,6 +57,7 @@ export const DEFAULT_HOURS: DayHours[] = DAY_NAMES.map((_, day) =>
 
 export const EMPTY_DRAFT: Draft = {
   name: '',
+  phone: '',
   city: null,
   address: '',
   courts: [],
@@ -70,6 +74,7 @@ export function draftFrom(business: Business, courts: Service[], cities: City[])
   return {
     ...EMPTY_DRAFT,
     name: business.name,
+    phone: formatPhone(business.phone ?? ''),
     city: cities.find((city) => city.code === business.cityCode) ?? null,
     address: business.address,
     hours: business.openingHours,
@@ -92,7 +97,10 @@ export function draftFrom(business: Business, courts: Service[], cities: City[])
 export function problemIn(step: StepName, draft: Draft): string {
   switch (step) {
     case 'nombre':
-      return draft.name.trim() ? '' : 'Escribe el nombre de tu negocio para continuar.';
+      if (!draft.name.trim()) return 'Escribe el nombre de tu negocio para continuar.';
+      return isPhone(draft.phone)
+        ? ''
+        : 'Escribe un celular de 10 dígitos que empiece por 3, para que tus clientes te escriban.';
     case 'lugar':
       if (!draft.city) return 'Elige tu ciudad de la lista para que te encuentren.';
       return draft.address.trim()
@@ -129,6 +137,7 @@ export function priceProblem(price: number, nightPrice: number | null): string {
 export function toBusinessInput(draft: Draft): BusinessInput {
   return {
     name: draft.name,
+    phone: draft.phone,
     address: draft.address,
     cityCode: draft.city?.code ?? '',
     openingHours: draft.hours,

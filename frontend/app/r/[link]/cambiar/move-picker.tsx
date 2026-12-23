@@ -4,10 +4,11 @@ import { useOptimistic, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { BottomBar } from '@/components/booking/bottom-bar';
 import { HourGrid } from '@/components/booking/hour-grid';
-import { Action, ErrorText } from '@/components/kit';
+import { Action, ErrorText, Note } from '@/components/kit';
 import { useSubmit } from '@/components/panel/use-submit';
 import { WeekStrip } from '@/components/week-strip';
-import { formatCents, formatRelativeDay, formatTimeRange } from '@/lib/format';
+import { addDays, formatCents, formatRelativeDay, formatTimeRange } from '@/lib/format';
+import { MAX_ADVANCE_DAYS } from '@/lib/turns';
 import type { MoveOption } from '@/lib/types/api';
 import { cn } from '@/lib/utils';
 import { moveBooking } from '../actions';
@@ -16,12 +17,15 @@ export function MovePicker({
   link,
   day: loadedDay,
   today,
+  safeFrom,
   options,
   paidCents,
 }: {
   link: string;
   day: string;
   today: string;
+  /** Antes de este momento ya no se puede volver a cambiar ni recuperar el anticipo. */
+  safeFrom: string;
   options: MoveOption[];
   paidCents: number;
 }) {
@@ -42,7 +46,13 @@ export function MovePicker({
 
   return (
     <div className="flex flex-col gap-5">
-      <WeekStrip day={day} today={today} onlyFuture onChange={changeDay} />
+      <WeekStrip
+        day={day}
+        today={today}
+        onlyFuture
+        lastDay={addDays(today, MAX_ADVANCE_DAYS)}
+        onChange={changeDay}
+      />
       <div
         className={cn('flex flex-col gap-5 transition-opacity', loading && 'opacity-50')}
         aria-busy={loading}
@@ -50,6 +60,12 @@ export function MovePicker({
         <h2 className="font-heading text-xl font-semibold">{formatRelativeDay(day, today)}</h2>
         <HourGrid hours={options} selected={startTime} onSelect={setStartTime} />
       </div>
+      {chosen && chosen.startTime <= safeFrom && (
+        <Note>
+          Falta menos de un día para esta hora: si la eliges, ya no podrás cambiarla ni recuperar el
+          anticipo si cancelas.
+        </Note>
+      )}
       <ErrorText>{error}</ErrorText>
       {chosen && !loading && (
         <BottomBar

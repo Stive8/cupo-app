@@ -2,6 +2,8 @@ import { minuteOf, dayKey } from './format';
 import type { FreeTurn } from './types/api';
 
 export const MAX_TURNS = 3;
+/** Días hacia adelante que un cliente puede reservar. */
+export const MAX_ADVANCE_DAYS = 90;
 
 export interface TurnLength {
   /** Cuántos turnos seguidos. */

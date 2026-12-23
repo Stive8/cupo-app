@@ -79,6 +79,6 @@ export async function openSession(path: string, body: unknown): Promise<NextResp
         { status: error.status },
       );
     }
-    return NextResponse.json({ success: false, message: 'Error inesperado' }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'Algo falló de nuestro lado. Intenta de nuevo en un momento' }, { status: 500 });
   }
 }
