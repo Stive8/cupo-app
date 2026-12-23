@@ -14,6 +14,7 @@ import { Booking, BookingStatus } from '../bookings/entities/booking.entity';
 import { StaffMember } from '../businesses/entities/staff-member.entity';
 import { rulesOf } from '../businesses/verticals';
 import { BusinessesService } from '../businesses/businesses.service';
+import { Schedule, workdayOf, workdayRange } from '../businesses/schedule';
 import {
   addDays,
   addMonths,
@@ -48,6 +49,10 @@ function firstDay(period: Period, today: string): string {
   return addDays(today, -((weekdayOf(today) + 6) % 7));
 }
 
+/** Suma meses a un "YYYY-MM". */
+const monthAfter = (month: string, count: number): string =>
+  dayOf(addMonths(atMinute(`${month}-01`, 0), count)).slice(0, 7);
+
 const totalsOf = (movements: Movement[]): Totals => {
   const sum = (sign: 1 | -1) =>
     movements.reduce(
@@ -67,16 +72,22 @@ export class AccountsService {
     private readonly businessesService: BusinessesService,
   ) {}
 
-  /** Cuentas de hoy, de esta semana o de este mes, según el día en que se movió la plata. */
+  /** Cuentas de hoy, de esta semana o de este mes, según la jornada en que se movió la plata. */
   async getSummary(
     businessId: string,
     ownerId: string,
     period: Period,
   ): Promise<AccountsSummary> {
-    await this.businessesService.findOneOwned(businessId, ownerId);
-    const to = dayOf(new Date());
+    const business = await this.businessesService.findOneOwned(
+      businessId,
+      ownerId,
+    );
+    const to = workdayOf(business, new Date());
     const from = firstDay(period, to);
-    const movements = await this.findMovements(businessId, atMinute(from, 0));
+    const movements = await this.findMovements(
+      businessId,
+      workdayRange(business, from).startTime,
+    );
 
     const sum = (list: Movement[]) =>
       list.reduce((total, { amountCents }) => total + amountCents, 0);
@@ -85,10 +96,11 @@ export class AccountsService {
     const ofKind = (kind: Movement['kind']) =>
       sum(income.filter((m) => m.kind === kind));
 
-    const days = [...new Set(movements.map((m) => dayOf(m.at)))].map((day) => ({
+    const dayIn = ({ at }: Movement) => workdayOf(business, at);
+    const days = [...new Set(movements.map(dayIn))].map((day) => ({
       day,
-      inCents: sum(income.filter((m) => dayOf(m.at) === day)),
-      outCents: -sum(outcome.filter((m) => dayOf(m.at) === day)),
+      inCents: sum(income.filter((m) => dayIn(m) === day)),
+      outCents: -sum(outcome.filter((m) => dayIn(m) === day)),
     }));
 
     return {
@@ -119,10 +131,9 @@ export class AccountsService {
     );
     await this.businessesService.assertPremium(businessId);
     const now = new Date();
-    const range = this.monthRange(month);
-    const before = this.monthRange(
-      dayOf(addMonths(range.startTime, -1)).slice(0, 7),
-    );
+    const previousMonth = monthAfter(month, -1);
+    const range = this.monthRange(business, month);
+    const before = this.monthRange(business, previousMonth);
     // Comparar medio mes con uno entero siempre diría que va mal.
     const isPartial = now >= range.startTime && now < range.endTime;
     const soFar = +before.startTime + (+now - +range.startTime);
@@ -140,7 +151,7 @@ export class AccountsService {
       month,
       ...totalsOf(movements),
       previous: {
-        month: dayOf(before.startTime).slice(0, 7),
+        month: previousMonth,
         isPartial,
         ...totalsOf(previous),
       },
@@ -150,9 +161,14 @@ export class AccountsService {
     };
   }
 
-  private monthRange(month: string): Range {
-    const startTime = atMinute(`${month}-01`, 0);
-    return { startTime, endTime: addMonths(startTime, 1) };
+  /** De la primera jornada del mes a la última: la noche del 31 termina el 1. */
+  private monthRange(business: Schedule, month: string): Range {
+    const startOf = (each: string) =>
+      workdayRange(business, `${each}-01`).startTime;
+    return {
+      startTime: startOf(month),
+      endTime: startOf(monthAfter(month, 1)),
+    };
   }
 
   /** Cuenta las reservas que ya terminaron y a las que el cliente llegó. */

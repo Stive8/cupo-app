@@ -52,9 +52,9 @@ export default function HelpPage() {
           </Question>
           {IS_TRIAL && (
             <Question title="¿Me van a cobrar de verdad?">
-              Solo si el negocio recibe el anticipo directo: ahí ves su Nequi o su llave Bre-B y le
-              pagas a él. En los demás, el pago es simulado mientras Cupo está en pruebas: tú eliges
-              si sale aprobado o rechazado. Nunca te pedimos tarjeta ni cuenta bancaria.
+              Cupo no te cobra. Si el negocio pide anticipo, ves su Nequi o su llave Bre-B y se lo
+              pagas a él: es plata de verdad. Si no lo pide, pagas todo al llegar. Nunca te pedimos
+              tarjeta ni cuenta bancaria.
             </Question>
           )}
           <Question title="Le pagué directo al negocio, ¿qué sigue?">
@@ -100,8 +100,9 @@ export default function HelpPage() {
             <TextLink href="/cancelaciones">Cancelaciones y devoluciones</TextLink>.
           </Question>
           <Question title="Escribí mal mi celular, ¿qué hago?">
-            Abre tu reserva y corrígelo ahí mismo. El enlace cambia y el anterior
-            deja de servir.
+            Si pagaste anticipo, abre tu reserva y corrígelo ahí mismo. El enlace cambia y el
+            anterior deja de servir. Si reservaste sin anticipo, ya lo comprobamos con el código:
+            para usar otro, cancela y reserva de nuevo.
           </Question>
         </div>
       </InfoSection>
@@ -135,8 +136,8 @@ export default function HelpPage() {
             anticipo, y nadie más puede reservarla.
           </Question>
           <Question title="¿Cómo me llega el anticipo?">
-            En Mi negocio, en Anticipo, escribe tu Nequi o tu llave Bre-B. Quien reserva te paga
-            directo y te avisa. Mira en tu cuenta si llegó y responde en la agenda: con “Sí me llegó”
+            En Mi negocio, en Anticipo, escribe tu Nequi o tu llave Bre-B. Sin uno de los dos no se
+            pide anticipo. Quien reserva te paga directo y te avisa. Mira en tu cuenta si llegó y responde en la agenda: con “Sí me llegó”
             la reserva queda confirmada, y con “No me llegó” se cancela. Mientras no respondas, la
             hora sigue ocupada. Si te llegó y el cliente no avisó, abre su reserva y toca “Ya me llegó
             el pago” antes de que venza.

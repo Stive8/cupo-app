@@ -299,7 +299,10 @@ export class NotificationsService {
       }
 
       const forOwner = recipient?.id === booking.business.ownerId;
-      const phone = recipient ? recipient.phone : booking.customerPhone;
+      // Al dueño que no dejó su celular se le escribe al del negocio.
+      const phone = recipient
+        ? (recipient.phone ?? (forOwner ? booking.business.phone : null))
+        : booking.customerPhone;
       const refundCents =
         (await this.bookingsRepository.manager.sum(Payment, 'amountCents', {
           bookingId: booking.id,

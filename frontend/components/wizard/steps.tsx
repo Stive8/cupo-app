@@ -810,6 +810,11 @@ export function DepositStep({
       {draft.depositPercentage > 0 && !hidesAccount && (
         <DirectPaymentFields draft={draft} change={change} />
       )}
+      {draft.depositPercentage > 0 && hidesAccount && (
+        <p className="text-muted-foreground">
+          El anticipo se pide solo si el dueño ya puso a dónde se lo pagan.
+        </p>
+      )}
     </>
   );
 }
@@ -845,8 +850,8 @@ function DirectPaymentFields({ draft, change }: StepProps) {
         spellCheck={false}
       />
       <p className="text-muted-foreground">
-        Con uno de los dos basta. Si dejas todo en blanco, el pago es un ensayo mientras Cupo está
-        en pruebas y no te llega plata.
+        Con uno de los dos basta. Si dejas todo en blanco, no se pide anticipo: quien reserva
+        confirma con un código y te paga todo al llegar.
       </p>
     </section>
   );

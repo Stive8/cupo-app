@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Accounts } from '@/components/panel/accounts';
-import { dayKey } from '@/lib/format';
+import { workdayOf } from '@/lib/schedule';
 import { apiFetch } from '@/lib/server/api';
 import { getManagedBusiness } from '@/lib/server/businesses';
 import { requirePanel } from '@/lib/server/session';
@@ -29,7 +29,7 @@ export default async function AccountsPage({
     apiFetch<AccountsSummary>(`/accounts/${businessId}`, { token, query: { period } }),
     apiFetch<BookingView[]>(`/bookings/business/${businessId}`, {
       token,
-      query: { day: dayKey(new Date()) },
+      query: { day: workdayOf(business, new Date()) },
     }),
   ]);
   const missingCents = today

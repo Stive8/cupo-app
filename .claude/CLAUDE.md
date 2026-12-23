@@ -64,21 +64,21 @@ backend/src/
 - El precio se suma turno por turno, según la hora en que empieza cada uno: de noche (`night_starts_at`) se cobra `night_price_cents`
 - En canchas puede haber otro precio para sábados, domingos y festivos (`weekend_price_cents`), también de noche
 - Los festivos de Colombia se calculan (`common/holidays.ts`, con copia en `frontend/lib/holidays.ts`: se cambian juntas). El negocio decide si abren como cualquier día, a otra hora o no abren
-- Un negocio puede cerrar después de medianoche, hasta las 5 a. m. Esas horas son de la jornada en que abrió: la 1 a. m. del sábado sale en el viernes, con su horario, su precio y su agenda. Para saber de qué día es una hora se usa `workdayOf` (`businesses/schedule.ts`, `frontend/lib/schedule.ts`), nunca la fecha sola
+- Un negocio puede cerrar después de medianoche, hasta las 5 a. m. Esas horas son de la jornada en que abrió: la 1 a. m. del sábado sale en el viernes, con su horario, su precio y su agenda. Para saber de qué día es una hora se usa `workdayOf` (`businesses/schedule.ts`, `frontend/lib/schedule.ts`), nunca la fecha sola. Las cuentas van igual: cada pago y gasto cuenta en su jornada
 - Cambiar horario o precio no toca las reservas hechas
 - El negocio puede apartar para alguien sin cuenta: queda confirmada de una vez y sin anticipo
 - Cupo Premium es por negocio y trae tres cosas: horas fijas, cuentas del mes (comparar, lo de cada barbero o cancha, Excel) y clientes que dejaron de venir. Nada de lo que era gratis se quitó. Lo que es de Premium se corta en el backend con `BusinessesService.assertPremium`; en la web solo se muestra qué se gana
 - El dueño lo prueba 30 días, una sola vez por negocio. Lo pagado, lo de fundadores y las cortesías los activa a mano quien administra Cupo en `/admin`; los meses se suman a lo que quede. Nada se cobra ni se renueva solo. Se avisa 7 días antes de vencer
 - `/admin` es para el rol `admin`, que se pone en la base (nadie se registra así) y también sirve para tener negocios propios. No da acceso a los negocios de otros. Al entrar abre `/admin`, y sin negocio propio no se le pide crear uno
-- Hora fija (`bookings.series_id`): repite una reserva 4, 8 o 12 semanas. Son reservas sueltas, en firme y sin anticipo, con el precio de cada día; la semana ocupada o cerrada se salta y se dice cuál. Siguen en pie si se vence Premium, y soltarlas no lo pide
+- Hora fija (`bookings.series_id`): repite una reserva 4, 8 o 12 semanas. Son reservas sueltas, en firme y sin anticipo, con el precio de cada día; la semana ocupada o cerrada se salta y se dice cuál. Al alargarla no se vuelve a llenar una semana que ya tuvo la suya, aunque se haya movido. Siguen en pie si se vence Premium, y soltarlas no lo pide
 - Dejó de venir: vino dos veces o más, la última hace más de 30 días, y no tiene nada apartado. El negocio le escribe a mano por WhatsApp
 - El porcentaje de cada barbero (`share_percentage`) lo ve solo el dueño (`select: false`). Se calcula sobre lo que valen sus citas cumplidas, y al cambiarlo cambia también en los meses pasados
 - El encargado (`business_staff`) maneja agenda, clientes y datos del negocio. No ve Cuentas ni el equipo, y no crea, publica ni borra negocios
 - Las ciudades salen de la lista del DANE; se guarda el código, nunca texto libre
 - Recordatorios se programan al CONFIRMAR reserva, no al crearla
 - Reseñas solo si la reserva está en estado 'completed'
-- Una reserva sin pagar vence a los 15 minutos y libera la hora; máximo 3 sin pagar por celular
-- Reservar no pide cuenta: nombre y celular. La reserva se maneja con un enlace privado (`/r/<enlace>`, firmado con `JWT_SECRET`, no se guarda); al corregir el celular cambia el enlace y el anterior deja de servir
+- Una reserva sin pagar vence a los 15 minutos y libera la hora; máximo 3 sin pagar por celular. Las que ya pasaron sin que el negocio respondiera no cuentan
+- Reservar no pide cuenta: nombre y celular. La reserva se maneja con un enlace privado (`/r/<enlace>`, firmado con `JWT_SECRET`, no se guarda); al corregir el celular cambia el enlace y el anterior deja de servir. Solo se corrige si pagó anticipo: sin anticipo ese celular ya se comprobó con el código
 - Barberías: la agenda es de cada barbero, no del servicio. Cada uno tiene los servicios que hace y los días que descansa, y sigue el horario del negocio. Un barbero no entra a la app
 - En barbería se reserva una cita de un servicio, que puede empezar cada 30 minutos. El cliente elige barbero o "Cualquiera", y se le asigna uno libre que haga ese servicio. El precio es el mismo todo el día
 - El negocio pasa una cita a otro barbero a la misma hora, si está libre y hace ese servicio. Cerrar un rato o el día es por barbero o para todos, y no toca las citas hechas
@@ -89,7 +89,7 @@ backend/src/
 - No se borra un negocio con devoluciones pendientes
 - Cada cosa que le pasa a una reserva queda en `booking_events`, en la misma transacción del cambio (`BookingEventsService.record`): si se agrega una acción nueva, se registra ahí. No guarda datos del cliente. El dueño y el encargado ven el de cada reserva; el de todo el negocio (`/panel/<negocio>/negocio/historial`), solo el dueño
 - La reserva guarda por dónde llegó (`source`): portada, enlace del negocio o anotada por él. La portada se marca en la pestaña (`frontend/lib/visit.ts`); ante la duda cuenta como enlace, a favor del negocio. Lo dice el navegador, así que hay que comprobarlo mejor antes de cobrar comisión con ese dato
-- Quien reserva ve el celular del negocio (`businesses.phone`) para escribirle por WhatsApp. Sin Twilio, la app no promete mensajes
+- Quien reserva ve el celular del negocio (`businesses.phone`) para escribirle por WhatsApp. Sin Twilio, la app no promete mensajes. Los avisos al negocio llegan al celular del dueño y, si no tiene, al del negocio
 - Dentro de una transacción, toda consulta usa su `manager`: pedir otra conexión ahí bloquea la app con muchas reservas a la vez
 - Con anticipo, el cliente cambia la hora hasta 24h antes; en canchas, solo entre canchas iguales, y nunca a una que valga menos de lo que ya pagó
 - "Mis reservas" se abre con el celular y un código de 6 dígitos (10 minutos, 5 intentos, un solo uso). Solo un celular verificado así muestra sus reservas. Sin Twilio y en modo de pruebas, el código sale en pantalla
@@ -103,9 +103,9 @@ backend/src/
 - Todas las horas se guardan con zona (timestamptz) y se muestran en America/Bogota
 - Las páginas de información (`/privacidad`, `/terminos`, `/cancelaciones`, `/ayuda`, `/contacto`, `/quienes-somos`) explican estas reglas: si una cambia, se cambia también ahí. Los datos de contacto salen de `CONTACT_*` en `frontend/.env.local`, nunca del código. Antes de cobrar de verdad, `IS_TRIAL` pasa a false en `frontend/lib/server/site.ts`
 - Anticipo directo: el dueño pone su Nequi o su llave Bre-B (`businesses.direct_payment`) y el cliente le paga a él, sin pasar por la app. El cliente tiene 15 minutos para pagar y tocar "Ya pagué"; desde ahí la hora no se vence ni se suelta sola hasta que el negocio responda: si le llegó queda confirmada, si no se cancela (`payment_rejected`). Mientras tanto nadie puede cancelarla. Si avisa tarde, hasta que termine la hora, se recupera si sigue libre; si no, queda cancelada y el negocio responde si le llegó, para devolverlo. La portada y "Mis reservas" le muestran "Ya pagué" si se le cerró la página, y el negocio puede confirmar el pago de una reserva sin vencer aunque el cliente no avise
-- La cuenta la cambia y la ve solo el dueño, y quien tiene una reserva por pagar; el encargado solo responde si llegó. Nunca sale en rutas públicas (`select: false`): ahí solo va `hasDirectPayment`
-- El anticipo directo es plata de verdad aunque `IS_TRIAL` sea true, y cuenta como anticipo al cancelar (`DEPOSIT_PROVIDERS`). Sin cuenta puesta, el pago sigue por la app
-- Pagos sin Wompi: `PAYMENTS_SIMULATED=true` en el .env del backend (se ignora en producción)
+- La cuenta la cambia y la ve solo el dueño, y quien tiene una reserva por pagar; el encargado solo responde si llegó. Nunca sale en rutas públicas (`select: false`): ahí solo va `hasDirectPayment`. No se quita mientras alguien esté en sus 15 minutos para pagar (409)
+- El anticipo directo es plata de verdad aunque `IS_TRIAL` sea true, y cuenta como anticipo al cancelar (`DEPOSIT_PROVIDERS`). Sin cuenta puesta y sin Wompi conectado (`WOMPI_PUBLIC_KEY` y `WOMPI_INTEGRITY_SECRET`) no se pide anticipo, aunque el negocio haya elegido un porcentaje: `BusinessesService.findDeposit`. El porcentaje se guarda, y vuelve a pedirse al poner la cuenta. Al conectar Wompi, el pago sigue por la app y hay que cambiar los textos que dicen que no se pide
+- Pago simulado: `PAYMENTS_SIMULATED=true` en el .env del backend (se ignora en producción). Para ensayarlo hacen falta además las dos llaves de Wompi, aunque sean inventadas
 
 ## Prueba publicada (gratis, no comercial)
 - Web en Vercel (carpeta `frontend`), backend en Render (`render.yaml`) y base en Neon (`DATABASE_URL`). Se publica sola con cada cambio en `master`, y las migraciones corren en el build de Render

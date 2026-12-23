@@ -38,7 +38,11 @@ export async function proxy(request: NextRequest) {
   try {
     const { payload } = await jwtVerify(token, getSecret());
     if (!match.roles.includes(String(payload.role))) {
-      return NextResponse.redirect(new URL('/', request.url));
+      // Entró con el celular y va al panel, o al revés: le toca la otra entrada.
+      const isOtherAccount = (payload.role === 'customer') !== match.roles.includes('customer');
+      return isOtherAccount
+        ? redirectToLogin(request, match.login)
+        : NextResponse.redirect(new URL('/', request.url));
     }
   } catch {
     return redirectToLogin(request, match.login);

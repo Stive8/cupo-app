@@ -30,6 +30,31 @@ export function isUpcoming({ status, endTime, expiresAt, paymentReportedAt }: Ow
   return (status === 'pending' || status === 'confirmed') && Date.parse(endTime) > now;
 }
 
+/**
+ * El anticipo se pagó por la app, que en modo de pruebas no cobra. Lo que pagó en
+ * efectivo o directo al negocio sí es de verdad.
+ */
+export const hasAppDeposit = ({
+  depositCents,
+  paymentReportedAt,
+  paidCents,
+  refundCents,
+  refundedCents,
+}: OwnBooking): boolean =>
+  depositCents > 0 && !paymentReportedAt && paidCents + refundCents + refundedCents > 0;
+
+/** En pruebas, un anticipo que nadie cobró tampoco se devuelve; lo pagado en el sitio, sí. */
+export const withoutRehearsal = (booking: OwnBooking): OwnBooking => {
+  if (!hasAppDeposit(booking)) return booking;
+  const { depositCents, refundCents, refundedCents } = booking;
+  return {
+    ...booking,
+    paidCents: 0,
+    refundCents: Math.max(0, refundCents - depositCents),
+    refundedCents: refundCents > 0 ? refundedCents : Math.max(0, refundedCents - depositCents),
+  };
+};
+
 /** Por qué se canceló y qué pasó con la plata. */
 export function cancelledNote(booking: OwnBooking): string {
   const { refundCents, refundedCents, paidCents } = booking;
