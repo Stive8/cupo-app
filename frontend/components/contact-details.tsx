@@ -5,17 +5,19 @@ import type { Contact } from '@/lib/server/site';
 
 /** Los canales que estén configurados; si no hay ninguno, lo dice. */
 export function ContactDetails({ contact }: { contact: Contact }) {
-  const { name, city, email, whatsapp } = contact;
+  const { name, city, email, whatsapp, isExample } = contact;
   if (!email && !whatsapp) {
     return <Note>Todavía no hemos publicado un canal de contacto.</Note>;
   }
+  const link = (href: string, text: string) =>
+    isExample ? text : <TextLink href={href}>{text}</TextLink>;
   const rows = [
     ['Responsable', name],
     ['Ciudad', city && `${city}, Colombia`],
-    ['WhatsApp', whatsapp && <TextLink href={`https://wa.me/57${whatsapp}`}>{formatPhone(whatsapp)}</TextLink>],
-    ['Correo', email && <TextLink href={`mailto:${email}`}>{email}</TextLink>],
+    ['WhatsApp', whatsapp && link(`https://wa.me/57${whatsapp}`, formatPhone(whatsapp))],
+    ['Correo', email && link(`mailto:${email}`, email)],
   ] as const;
-  return (
+  const details = (
     <dl className="flex flex-col gap-2 rounded-[14px] bg-accent p-4">
       {rows.map(
         ([label, value]) =>
@@ -27,5 +29,12 @@ export function ContactDetails({ contact }: { contact: Contact }) {
           ),
       )}
     </dl>
+  );
+  if (!isExample) return details;
+  return (
+    <div className="flex flex-col gap-3">
+      {details}
+      <Note>Son datos de ejemplo mientras Cupo está en pruebas: todavía no reciben mensajes.</Note>
+    </div>
   );
 }

@@ -17,16 +17,28 @@ export interface Contact {
   email: string | null;
   /** 10 dígitos, sin +57. */
   whatsapp: string | null;
+  /** Inventado para las pruebas: se muestra sin enlaces, porque el correo o el número pueden ser de otra persona. */
+  isExample: boolean;
 }
+
+const EXAMPLE: Contact = {
+  name: null,
+  city: null,
+  email: 'contacto@cupo.com',
+  whatsapp: '3000000000',
+  isExample: true,
+};
 
 const read = (key: string) => process.env[key]?.trim() || null;
 
 /** Sale del .env y no del código porque el repositorio es público. */
 export function getContact(): Contact {
-  return {
+  const contact = {
     name: read('CONTACT_NAME'),
     city: read('CONTACT_CITY'),
     email: read('CONTACT_EMAIL'),
     whatsapp: read('CONTACT_WHATSAPP')?.replace(/\D/g, '').slice(-10) || null,
+    isExample: false,
   };
+  return IS_TRIAL && !contact.email && !contact.whatsapp ? EXAMPLE : contact;
 }
