@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Action, ErrorText, TextField } from '@/components/kit';
+import { Action, ErrorText, Note, TextField } from '@/components/kit';
 import { useSubmit } from '@/components/panel/use-submit';
 import { goAfterAuth } from '@/lib/safe-redirect';
 import type { ActionResult } from '@/lib/server/action';
@@ -27,16 +27,16 @@ export function RecoverForm() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<{ testCode: string | null } | null>(null);
   const { pending, error, setError, submit } = useSubmit();
 
   function send(event?: FormEvent) {
     event?.preventDefault();
     submit(
       () => sendPasswordCode(email),
-      () => {
+      (data) => {
         setCode('');
-        setSent(true);
+        setSent(data);
       },
     );
   }
@@ -56,7 +56,7 @@ export function RecoverForm() {
         <h1 className="font-heading text-3xl font-semibold tracking-tight">
           ¿Olvidaste tu contraseña?
         </h1>
-        <p>Escribe el correo con el que entras a tu negocio y te enviamos un código.</p>
+        <p>Escribe el correo con el que entras a tu negocio y te damos un código para cambiarla.</p>
         <TextField
           label="Correo"
           type="email"
@@ -67,7 +67,7 @@ export function RecoverForm() {
         />
         <ErrorText>{error}</ErrorText>
         <Action type="submit" disabled={pending}>
-          {pending ? 'Enviando…' : 'Enviar código'}
+          {pending ? 'Un momento…' : 'Pedir código'}
         </Action>
         <Link href="/login" className="font-semibold underline">
           Volver a entrar
@@ -81,10 +81,16 @@ export function RecoverForm() {
       <h1 className="font-heading text-3xl font-semibold tracking-tight">
         Crea tu contraseña nueva
       </h1>
-      <p>
-        Si <strong className="break-words">{email}</strong> tiene una cuenta, te acabamos de enviar
-        un código. Si no lo ves en un minuto, revisa el correo no deseado (spam).
-      </p>
+      {sent.testCode ? (
+        <Note>
+          Modo de pruebas: no se envía ningún correo. Tu código es <strong>{sent.testCode}</strong>.
+        </Note>
+      ) : (
+        <p>
+          Si <strong className="break-words">{email}</strong> tiene una cuenta, te acabamos de
+          enviar un código. Si no lo ves en un minuto, revisa el correo no deseado (spam).
+        </p>
+      )}
       <TextField
         label="Código de 6 dígitos"
         inputMode="numeric"
@@ -111,14 +117,14 @@ export function RecoverForm() {
       </Action>
       <div className="flex flex-wrap gap-x-5">
         <Action variant="link" disabled={pending} onClick={() => send()}>
-          Enviar otro código
+          Pedir otro código
         </Action>
         <Action
           variant="link"
           disabled={pending}
           onClick={() => {
             setError('');
-            setSent(false);
+            setSent(null);
           }}
         >
           Cambiar el correo

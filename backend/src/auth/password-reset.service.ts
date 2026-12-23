@@ -1,12 +1,15 @@
 import {
   Injectable,
   Logger,
+  NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { lockContact } from '../common/lock-contact';
+import { isTestMode } from '../common/test-mode';
 import { EmailService } from '../notifications/email.service';
 import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
@@ -25,6 +28,7 @@ export class PasswordResetService {
   private readonly logger = new Logger(PasswordResetService.name);
 
   constructor(
+    private readonly config: ConfigService,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly authService: AuthService,
     private readonly usersService: UsersService,
@@ -33,11 +37,13 @@ export class PasswordResetService {
   ) {}
 
   /**
-   * Responde igual si el correo no tiene cuenta. El código nunca sale en
-   * pantalla, ni en modo de pruebas: con él se entra a la cuenta de otro.
+   * En modo de pruebas, y sin correo configurado, el código vuelve en la
+   * respuesta: quien sepa el correo de un negocio puede entrar a su cuenta.
+   * Con el correo configurado responde igual si no hay cuenta.
    */
-  async sendCode(email: string): Promise<null> {
-    if (!this.emailService.canSend()) {
+  async sendCode(email: string): Promise<{ testCode: string | null }> {
+    const canSend = this.emailService.canSend();
+    if (!canSend && !isTestMode(this.config)) {
       throw new ServiceUnavailableException(
         'Por ahora no podemos enviar correos. Escríbenos desde la página de contacto y te ayudamos a entrar',
       );
@@ -52,7 +58,15 @@ export class PasswordResetService {
         };
       },
     );
-    if (!user) return null;
+    if (!canSend) {
+      if (!user) {
+        throw new NotFoundException(
+          'Ningún negocio usa ese correo. Revísalo y prueba otra vez',
+        );
+      }
+      return { testCode: code };
+    }
+    if (!user) return { testCode: null };
 
     try {
       await this.emailService.send({
@@ -72,7 +86,7 @@ export class PasswordResetService {
         'No pudimos enviar el correo. Intenta de nuevo en un minuto',
       );
     }
-    return null;
+    return { testCode: null };
   }
 
   /** Cambia la contraseña, cierra las sesiones abiertas y entra. */

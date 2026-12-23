@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { PasswordCode } from '../src/auth/entities/password-code.entity';
 import { Email, EmailService } from '../src/notifications/email.service';
@@ -68,6 +69,8 @@ describe('Contraseña olvidada (e2e)', () => {
       email: uniqueEmail('nadie'),
     });
     expect(unknown.status).toBe(known.status);
+    // Con correo, el código nunca vuelve en la respuesta.
+    expect(known.body.data).toEqual({ testCode: null });
     expect(unknown.body.data).toEqual(known.body.data);
     expect(send).toHaveBeenCalledTimes(1);
   });
@@ -101,12 +104,31 @@ describe('Contraseña olvidada: límites (e2e)', () => {
   const ask = (email: string) =>
     request(app.getHttpServer()).post('/auth/password/code').send({ email });
 
-  it('avisa si el correo no está configurado o no sale, y espera entre códigos', async () => {
+  it('sin correo configurado, muestra el código solo en modo de pruebas', async () => {
     const { email } = await registerOwner(app);
-    // Ni en modo de pruebas sale el código en pantalla.
-    const res = await ask(email).expect(503);
-    expect(JSON.stringify(res.body)).not.toMatch(/\d{6}"/);
+    const res = await ask(email).expect(200);
+    const { testCode } = res.body.data;
+    expect(testCode).toMatch(/^\d{6}$/);
+    await request(app.getHttpServer())
+      .post('/auth/password/reset')
+      .send({ email, code: testCode, password: NEW_PASSWORD })
+      .expect(200);
+    await ask(uniqueEmail('nadie')).expect(404);
 
+    const config = app.get(ConfigService);
+    const get = config.get.bind(config);
+    jest
+      .spyOn(config, 'get')
+      .mockImplementation((key: string) =>
+        key === 'NODE_ENV' ? 'production' : get(key),
+      );
+    const other = await registerOwner(app);
+    const blocked = await ask(other.email).expect(503);
+    expect(blocked.body.data?.testCode).toBeUndefined();
+  });
+
+  it('avisa si el correo no sale, y espera entre códigos', async () => {
+    const { email } = await registerOwner(app);
     const service = app.get(EmailService);
     jest.spyOn(service, 'canSend').mockReturnValue(true);
     jest.spyOn(service, 'send').mockRejectedValue(new Error('Brevo 403'));

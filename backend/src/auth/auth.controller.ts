@@ -80,7 +80,8 @@ export class AuthController {
   })
   @ApiResponse({
     status: 200,
-    description: 'La misma respuesta si el correo no tiene cuenta',
+    description:
+      'La misma respuesta si el correo no tiene cuenta. En pruebas y sin correo configurado, trae el código',
   })
   @ApiResponse({ status: 429, description: 'Pidió muchos códigos seguidos' })
   @ApiResponse({ status: 503, description: 'El correo no se pudo enviar' })

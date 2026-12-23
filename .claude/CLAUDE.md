@@ -75,7 +75,7 @@ backend/src/
 - El cliente cambia la hora hasta 24h antes, solo entre canchas iguales, y nunca a una que valga menos de lo que ya pagó
 - "Mis reservas" se abre con el celular y un código de 6 dígitos (10 minutos, 5 intentos, un solo uso). Solo un celular verificado así muestra sus reservas. Sin Twilio y en modo de pruebas, el código sale en pantalla
 - Con correo y contraseña solo se registran los negocios
-- Contraseña olvidada (`/recuperar`): código de 6 dígitos al correo, con los mismos límites que el del celular. Nunca sale en pantalla, ni en pruebas. Cambiarla cierra las sesiones abiertas
+- Contraseña olvidada (`/recuperar`): código de 6 dígitos al correo, con los mismos límites que el del celular. Sin correo configurado y en modo de pruebas, sale en pantalla: quien sepa el correo de un negocio puede entrar, así que hay que conectar el correo antes de abrir a desconocidos. Cambiarla cierra las sesiones abiertas
 - Al cancelar una reserva pagada, el pago pasa a 'refund_pending' hasta que el dueño marca la devolución
 - Un servicio equivale a una cancha: sus turnos duran lo mismo que el servicio y van seguidos
 - Las reservas confirmadas pasan a 'completed' cuando pasa la hora de fin

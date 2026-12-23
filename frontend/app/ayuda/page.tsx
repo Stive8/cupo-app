@@ -98,8 +98,8 @@ export default function HelpPage() {
             negocio, pero no ve tus cuentas.
           </Question>
           <Question title="Olvidé la contraseña de mi negocio">
-            <TextLink href="/recuperar">Pide un código</TextLink> al correo con el que creaste la
-            cuenta y escribe una contraseña nueva. Si no te llega, revisa el correo no deseado.
+            <TextLink href="/recuperar">Pide un código</TextLink> con el correo de tu cuenta y
+            escribe una contraseña nueva.
           </Question>
           <Question title="Cancelé una reserva pagada, ¿qué sigue?">
             Debes devolver el anticipo completo por el medio que acuerdes con el cliente, y después
