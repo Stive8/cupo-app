@@ -13,7 +13,7 @@ export default function AboutPage() {
   return (
     <InfoPage
       title="Quiénes somos"
-      intro="Cupo es una página colombiana para reservar en negocios que atienden con cita o por horas. Muestra qué horas están libres de verdad y te deja apartar la tuya en un minuto."
+      intro="Cupo es una página colombiana que muestra dónde hay cupo. Quien busca ve las horas libres de verdad y aparta la suya en un minuto, y cualquier negocio que atienda gente puede empezar a llenar las que le sobran."
     >
       <InfoSection title="Para quien reserva">
         <InfoList>
@@ -27,6 +27,10 @@ export default function AboutPage() {
       </InfoSection>
       <InfoSection title="Para quien tiene un negocio">
         <InfoList>
+          <li>
+            No tienes que manejar reservas desde antes: sirve si hoy anotas en un cuaderno, por
+            WhatsApp o atiendes a quien va llegando.
+          </li>
           <li>Las reservas llegan solas a una agenda, y nadie puede apartar la misma hora dos veces.</li>
           <li>Anotas también a quien llama o llega, y ves quién falta por pagar.</li>
           <li>En una barbería, cada barbero tiene su propia agenda.</li>
@@ -35,8 +39,8 @@ export default function AboutPage() {
       </InfoSection>
       <InfoSection title="En qué vamos">
         <p>
-          Hoy puedes reservar canchas deportivas y barberías. Más adelante queremos llegar a otros
-          negocios que atienden con reserva, como el maquillaje y las veterinarias.
+          Hoy puedes reservar canchas deportivas y barberías. Siguen maquillaje y
+          veterinarias, y después más negocios.
         </p>
         {IS_TRIAL && (
           <p>
@@ -50,8 +54,8 @@ export default function AboutPage() {
         <Link href="/" className={actionClass('primary')}>
           Ver negocios
         </Link>
-        <Link href="/register" className={actionClass('secondary')}>
-          Publicar mi negocio
+        <Link href="/para-negocios" className={actionClass('secondary')}>
+          Traer mi negocio
         </Link>
       </div>
     </InfoPage>

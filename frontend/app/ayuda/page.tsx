@@ -95,6 +95,14 @@ export default function HelpPage() {
       </InfoSection>
       <InfoSection title="Tengo un negocio">
         <div className="border-t">
+          <Question title="¿Me sirve si hoy no manejo reservas?">
+            Sí. Pones tu horario y Cupo te arma la agenda. A quien llega sin avisar lo anotas tú, y
+            los demás pueden apartar solos. <TextLink href="/para-negocios">Mira cómo empezar</TextLink>.
+          </Question>
+          <Question title="¿Qué negocios pueden entrar?">
+            Hoy, canchas y barberías. Siguen maquillaje y veterinarias, y después más tipos de
+            negocio.
+          </Question>
           <Question title="¿Cuánto cuesta publicar?">
             Es gratis. <TextLink href="/register">Crea la cuenta de tu negocio</TextLink> y agrega
             tus canchas o tus servicios, tu horario y tus precios.

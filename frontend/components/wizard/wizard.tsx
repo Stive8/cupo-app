@@ -8,6 +8,7 @@ import { Action, actionClass, ErrorText } from '@/components/kit';
 import { Logo } from '@/components/nav/logo';
 import { LogoutButton } from '@/components/nav/logout-button';
 import { BarberImage } from '@/components/barber-pole';
+import { StartSteps } from '@/components/start-steps';
 import { plural } from '@/lib/format';
 import { uploadPhoto } from '@/lib/photos';
 import { joinNames } from '@/lib/staff-text';
@@ -255,30 +256,11 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
   );
 }
 
-const INTRO = [
-  ['Cuéntanos de tu negocio', 'Cómo se llama y dónde queda.'],
-  ['Agrega lo que ofreces', 'Tus canchas, o tus servicios y quién los hace.'],
-  [
-    'Pon tu horario y publica',
-    'Con tu horario armamos la agenda completa. No creas los turnos uno por uno.',
-  ],
-];
-
 function Intro() {
   return (
     <>
-      <Question title="Pon tu negocio a recibir reservas" />
-      <ol>
-        {INTRO.map(([title, text], i) => (
-          <li key={title} className="flex gap-5 border-b py-5.5 last:border-b-0">
-            <span className="w-6 shrink-0 letrero-2">{i + 1}</span>
-            <div>
-              <h2 className="letrero-2">{title}</h2>
-              <p className="text-muted-foreground">{text}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <Question title="Que se sepa que hay cupo" />
+      <StartSteps level="h2" />
     </>
   );
 }

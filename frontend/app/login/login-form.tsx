@@ -61,12 +61,12 @@ export function LoginForm() {
         </Action>
       </form>
       <p className="mt-4 text-muted-foreground">
-        ¿No tienes cuenta?{' '}
+        ¿Tu negocio todavía no está en Cupo?{' '}
         <Link
           href={redirectTo ? `/register?redirect=${encodeURIComponent(redirectTo)}` : '/register'}
           className="font-semibold text-foreground underline"
         >
-          Regístrate
+          Empieza gratis
         </Link>
       </p>
       <ForCustomers />

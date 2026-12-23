@@ -21,8 +21,8 @@ export async function SessionNav() {
         <nav className="flex items-center gap-1 text-[15px] max-[359px]:gap-0 max-[359px]:text-sm">
           {!session && (
             <>
-              <Link href="/login" className={LINK}>
-                Soy un negocio
+              <Link href="/para-negocios" className={LINK}>
+                Para negocios
               </Link>
               <Link href="/entrar" className={LINK}>
                 Mis reservas
