@@ -5,11 +5,12 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
-import { ALL_KINDS } from '../../businesses/verticals';
+import { KIND_PATTERN } from '../../businesses/verticals';
 import { OptionalNotNull } from '../../common/decorators/optional-not-null.decorator';
 import { Trim } from '../../common/transforms';
 
@@ -27,7 +28,7 @@ export class ServiceDataDto {
   name: string;
 
   @IsOptional()
-  @IsIn(ALL_KINDS)
+  @Matches(KIND_PATTERN, { message: 'Ese tipo de cancha o servicio no sirve' })
   kind?: string | null;
 
   @IsInt()

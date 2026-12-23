@@ -1,3 +1,4 @@
+import { BadgeCheckIcon } from 'lucide-react';
 import { Storefront } from '@/components/storefront';
 import { summarizeHours } from '@/components/wizard/summary';
 import type { Business, Service } from '@/lib/types/api';
@@ -9,6 +10,12 @@ export function Place({ business, services }: { business: Business; services: Se
       <p className="mt-2.5 text-muted-foreground">
         {business.address}, {business.city}
       </p>
+      {business.reviewedAt && (
+        <p className="mt-1 flex items-center gap-1.5 font-semibold">
+          <BadgeCheckIcon className="size-5 text-primary" aria-hidden="true" />
+          Negocio revisado por Cupo
+        </p>
+      )}
     </>
   );
 }

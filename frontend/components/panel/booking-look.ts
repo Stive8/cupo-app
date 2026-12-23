@@ -1,4 +1,4 @@
-import { formatCents, formatTime } from '@/lib/format';
+import { formatCents, formatMoment, formatTime } from '@/lib/format';
 import type { BookingView } from '@/lib/types/api';
 
 interface BookingLook {
@@ -31,10 +31,14 @@ export function describeBooking(booking: BookingView): string {
   const paid = formatCents(booking.paidCents);
   const balance = formatCents(booking.balanceCents);
   if (booking.awaitsAnswer) {
-    const claim = `Dice que ya te pagó el anticipo de ${formatCents(booking.depositCents)}`;
-    return booking.status === 'cancelled'
-      ? `${claim}, pero avisó tarde y la hora ya no estaba libre. Si te llegó, te toca devolverlo.`
-      : `${claim}. Búscalo en tu cuenta y responde.`;
+    const deposit = `el anticipo de ${formatCents(booking.depositCents)}`;
+    if (booking.status === 'cancelled') {
+      return `No respondiste a tiempo y la hora quedó libre. Si te llegó ${deposit}, dilo: la reserva se recupera si nadie más la tomó; si no, te toca devolverlo.`;
+    }
+    const limit = booking.expiresAt
+      ? ` Si no respondes antes del ${formatMoment(booking.expiresAt)}, la hora queda libre.`
+      : '';
+    return `Espera ${deposit} y el comprobante. Cuando lo veas en tu cuenta, confírmalo aquí.${limit}`;
   }
   if (booking.status === 'pending') {
     return `Esperando pago. Si no paga antes de las ${formatTime(booking.expiresAt!)}, el turno queda libre.`;
@@ -47,8 +51,4 @@ export function describeBooking(booking: BookingView): string {
   return booking.paidCents
     ? `Pagó ${paid}. Debe ${balance}.`
     : `Debe ${balance}. No ha pagado nada.`;
-}
-
-export function whatsappUrl(phone: string): string {
-  return `https://wa.me/${phone.replace(/\D/g, '')}`;
 }

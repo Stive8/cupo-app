@@ -3,7 +3,7 @@
 import { actionClass } from '@/components/kit';
 import { dayKey, daysBetween, plural } from '@/lib/format';
 import type { LapsedCustomer, ManagedBusiness } from '@/lib/types/api';
-import { whatsappUrl } from './booking-look';
+import { whatsappUrl } from '@/lib/booking-text';
 import { PremiumTeaser } from './premium';
 
 const DAYS_IN_MONTH = 30;
@@ -39,7 +39,7 @@ export function Lapsed({
         ? ` Aquí ves qué horas hay libres: ${window.location.origin}/negocios/${business.id}`
         : '';
     const text = `Hola, ${fullName.split(' ')[0]}. Te escribo de ${business.name}. Hace rato no vienes y nos gustaría verte otra vez.${link}`;
-    window.open(`${whatsappUrl(phone)}?text=${encodeURIComponent(text)}`, '_blank', 'noreferrer');
+    window.open(whatsappUrl(phone, text), '_blank', 'noreferrer');
   }
 
   return (

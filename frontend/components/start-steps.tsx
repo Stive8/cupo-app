@@ -2,8 +2,12 @@ const STEPS = [
   ['Cuéntanos de tu negocio', 'Cómo se llama y dónde queda.'],
   ['Agrega lo que ofreces', 'Tus canchas, o tus servicios y quién los hace.'],
   [
-    'Pon tu horario y publica',
-    'Con tu horario armamos la agenda completa. No creas los turnos uno por uno.',
+    'Pon tu horario',
+    'Con él armamos la agenda completa. No creas los turnos uno por uno.',
+  ],
+  [
+    'Lo revisamos y sale publicado',
+    'Comprobamos que tu negocio exista, para que la gente reserve con confianza. Mientras tanto ya usas tu agenda.',
   ],
 ];
 

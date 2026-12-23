@@ -1,7 +1,13 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { createTestApp } from './utils/test-app';
-import { TEST_PASSWORD, uniqueEmail } from './utils/fixtures';
+import {
+  loginByPhone,
+  newCustomer,
+  registerOwner,
+  TEST_PASSWORD,
+  uniqueEmail,
+} from './utils/fixtures';
 
 describe('Auth (e2e)', () => {
   let app: INestApplication;
@@ -125,5 +131,18 @@ describe('Auth (e2e)', () => {
 
   it('allows a public route without a token', async () => {
     await request(app.getHttpServer()).get('/businesses').expect(200);
+  });
+
+  it('keeps a business signed in for 30 days, and a customer for one', async () => {
+    const days = (token: string) => {
+      const { iat, exp } = JSON.parse(
+        Buffer.from(token.split('.')[1], 'base64url').toString(),
+      ) as { iat: number; exp: number };
+      return (exp - iat) / 86_400;
+    };
+    const owner = await registerOwner(app);
+    expect(days(owner.token)).toBe(30);
+    const customer = await loginByPhone(app, newCustomer().customerPhone);
+    expect(days(customer.token)).toBe(1);
   });
 });

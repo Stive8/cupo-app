@@ -45,11 +45,9 @@ export function summarizePrices(draft: Draft): string {
 }
 
 export const describeDeposit = (percentage: number, isDirect: boolean) =>
-  percentage === 0
-    ? 'Sin anticipo'
-    : isDirect
-      ? `${percentage}% al reservar, directo a tu cuenta`
-      : `Sin anticipo por ahora. Para pedir el ${percentage}% falta decir a dónde te lo pagan`;
+  percentage > 0 && isDirect
+    ? `${percentage}% al reservar, directo a tu cuenta. Tú confirmas si llegó`
+    : 'Sin anticipo';
 
 export const summarizeServices = (services: ServiceDraft[]) =>
   services

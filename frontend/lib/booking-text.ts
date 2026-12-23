@@ -5,9 +5,7 @@ import type { BookingView, OwnBooking } from './types/api';
 export function bookingTitle(booking: OwnBooking): string {
   switch (booking.status) {
     case 'pending':
-      return booking.paymentReportedAt
-        ? 'El negocio está revisando tu pago'
-        : 'Falta pagar el anticipo';
+      return booking.isDirect ? 'Falta confirmar tu pago' : 'Falta pagar el anticipo';
     case 'confirmed':
       return 'Tu reserva está lista';
     case 'completed':
@@ -21,12 +19,9 @@ export function bookingTitle(booking: OwnBooking): string {
  * Si todavía viene. Mira la hora además del estado: con el backend dormido, una
  * reserva que ya pasó o venció puede seguir sin cerrarse.
  */
-export function isUpcoming({ status, endTime, expiresAt, paymentReportedAt }: OwnBooking): boolean {
+export function isUpcoming({ status, endTime, expiresAt }: OwnBooking): boolean {
   const now = Date.now();
-  // Si ya avisó que pagó, la hora no se vence.
-  if (status === 'pending' && !paymentReportedAt) {
-    return !!expiresAt && Date.parse(expiresAt) > now;
-  }
+  if (status === 'pending' && expiresAt) return Date.parse(expiresAt) > now;
   return (status === 'pending' || status === 'confirmed') && Date.parse(endTime) > now;
 }
 
@@ -36,12 +31,12 @@ export function isUpcoming({ status, endTime, expiresAt, paymentReportedAt }: Ow
  */
 export const hasAppDeposit = ({
   depositCents,
-  paymentReportedAt,
+  isDirect,
   paidCents,
   refundCents,
   refundedCents,
 }: OwnBooking): boolean =>
-  depositCents > 0 && !paymentReportedAt && paidCents + refundCents + refundedCents > 0;
+  depositCents > 0 && !isDirect && paidCents + refundCents + refundedCents > 0;
 
 /** En pruebas, un anticipo que nadie cobró tampoco se devuelve; lo pagado en el sitio, sí. */
 export const withoutRehearsal = (booking: OwnBooking): OwnBooking => {
@@ -60,7 +55,7 @@ export function cancelledNote(booking: OwnBooking): string {
   const { refundCents, refundedCents, paidCents } = booking;
   const paidSomething = refundCents + refundedCents + paidCents > 0;
   if (booking.awaitsAnswer) {
-    return `Le avisaste al negocio que pagaste, pero la hora ya no estaba libre. Cuando confirme que le llegó, debe devolverte ${formatCents(booking.depositCents)}. Si quieres otra hora, escríbele.`;
+    return `El negocio no confirmó tu pago a tiempo y la hora quedó libre. Si no pagaste, no debes nada. Si pagaste, mándale el comprobante: si la hora sigue libre, la recuperas; si no, debe devolverte ${formatCents(booking.depositCents)}.`;
   }
   const reason = {
     customer: 'La cancelaste.',
@@ -70,7 +65,7 @@ export function cancelledNote(booking: OwnBooking): string {
       : 'Venció porque no recibimos el pago a tiempo. La hora quedó libre.',
     payment_rejected: paidSomething
       ? 'Un pago fue rechazado y, cuando entró el otro, la hora ya no estaba disponible.'
-      : booking.paymentReportedAt
+      : booking.isDirect
         ? 'El negocio dice que no le llegó tu pago, y la reserva quedó cancelada. Si sí pagaste, escríbele y muéstrale el comprobante.'
         : 'El pago fue rechazado y la hora quedó libre. No se te cobró nada.',
   }[booking.cancellationReason ?? 'customer'];
@@ -93,12 +88,29 @@ export function lateNightNote(day: string, startTime: string): string | null {
   return `Es la noche del ${weekday(day)}, pasada la medianoche.`;
 }
 
-/** Chat de WhatsApp con el negocio, diciendo de qué reserva se trata; null si no dejó celular. */
+/** Un chat de WhatsApp con el mensaje ya escrito. */
+export const whatsappUrl = (phone: string, text?: string) =>
+  `https://wa.me/${phone.replace(/\D/g, '')}${text ? `?${new URLSearchParams({ text })}` : ''}`;
+
+const whichOne = (booking: OwnBooking) =>
+  `mi reserva del ${fullDay(booking).toLowerCase()}, ${formatTimeRange(booking)}, a nombre de ${booking.customer.fullName}.`;
+
+/** Para escribirle al negocio, diciendo de qué reserva se trata; null si no dejó celular. */
 export const contactUrl = (booking: OwnBooking) =>
   booking.businessPhone &&
-  `https://wa.me/${booking.businessPhone.replace(/\D/g, '')}?${new URLSearchParams({
-    text: `Hola. Te escribo por mi reserva del ${fullDay(booking).toLowerCase()}, ${formatTimeRange(booking)}, a nombre de ${booking.customer.fullName}.`,
-  })}`;
+  whatsappUrl(booking.businessPhone, `Hola. Te escribo por ${whichOne(booking)}`);
+
+/** Para mandarle el comprobante. La foto la adjunta quien reservó, en el chat. */
+export const receiptUrl = (booking: OwnBooking) =>
+  booking.businessPhone &&
+  whatsappUrl(
+    booking.businessPhone,
+    `Hola. Te mando el comprobante del anticipo de ${formatCents(booking.depositCents)} para ${whichOne(booking)}`,
+  );
+
+/** Lo que le escribe el negocio a quien reservó cuando le llega el anticipo. */
+export const approvedText = (booking: BookingView) =>
+  `Hola, ${booking.customer.fullName}. Me llegó tu anticipo de ${formatCents(booking.depositCents)} y tu reserva del ${fullDay(booking).toLowerCase()}, ${formatTimeRange(booking)}, en ${booking.businessName}, quedó aprobada.`;
 
 export const placeOf = (booking: OwnBooking) =>
   `${booking.businessAddress}, ${booking.businessCity}`;
@@ -122,7 +134,7 @@ export const mapUrl = (booking: OwnBooking) =>
   })}`;
 
 /** Siempre con el mes y sin "hoy": lo que se comparte se puede leer otro día. */
-export const fullDay = (booking: OwnBooking) => formatDay(dayKey(booking.startTime), '');
+export const fullDay = (booking: BookingView) => formatDay(dayKey(booking.startTime), '');
 
 /** Para otras personas va la cita, nunca el enlace privado: con él cualquiera podría cancelar. */
 export const shareText = (booking: OwnBooking) =>

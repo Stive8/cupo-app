@@ -14,28 +14,54 @@ import { Public } from '../common/decorators/public.decorator';
 import { OwnerOnly, Panel } from '../common/decorators/panel.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy';
+import { Roles } from '../common/decorators/roles.decorator';
+import { UserRole } from '../users/entities/user.entity';
+import { BusinessReviewsService } from './business-reviews.service';
 import { BusinessesService } from './businesses.service';
 import { CreateBusinessDto } from './dto/create-business.dto';
 import { UpdateBusinessDto } from './dto/update-business.dto';
+import { ReviewBusinessDto } from './dto/review-business.dto';
+import { BusinessStatus } from './entities/business.entity';
 import { SearchBusinessesQueryDto } from './dto/search-businesses-query.dto';
 
 @ApiTags('businesses')
 @Controller('businesses')
 export class BusinessesController {
-  constructor(private readonly businessesService: BusinessesService) {}
+  constructor(
+    private readonly businessesService: BusinessesService,
+    private readonly reviews: BusinessReviewsService,
+  ) {}
 
   @OwnerOnly()
   @Post()
   @ApiOperation({
     summary:
-      'Crea un negocio para el dueño autenticado con sus canchas, y lo publica',
+      'Crea un negocio para el dueño autenticado con sus canchas, y lo deja en revisión',
   })
   @ApiResponse({ status: 201, description: 'Negocio creado' })
   @ApiResponse({ status: 400, description: 'Body inválido (DTO)' })
   @ApiResponse({ status: 401, description: 'Falta o es inválido el JWT' })
   @ApiResponse({ status: 403, description: 'El usuario no maneja negocios' })
-  create(@CurrentUser() user: JwtPayload, @Body() dto: CreateBusinessDto) {
-    return this.businessesService.create(user.sub, dto);
+  async create(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: CreateBusinessDto,
+  ) {
+    const business = await this.businessesService.create(user.sub, dto);
+    // Sin esperar al correo: quien se registra no tiene por qué.
+    void this.reviews.announce(business);
+    return business;
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Post('admin/:id/review')
+  @ApiOperation({ summary: 'Aprueba, devuelve o suspende un negocio' })
+  @ApiResponse({ status: 400, description: 'Falta la razón' })
+  @ApiResponse({ status: 403, description: 'Solo quien administra Cupo' })
+  review(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ReviewBusinessDto,
+  ) {
+    return this.reviews.review(id, dto);
   }
 
   @Public()
@@ -93,19 +119,23 @@ export class BusinessesController {
 
   @OwnerOnly()
   @Post(':id/publish')
-  @ApiOperation({ summary: 'Publica un negocio propio (pending -> active)' })
-  @ApiResponse({ status: 201, description: 'Negocio publicado' })
+  @ApiOperation({ summary: 'Envía otra vez a revisión un negocio propio' })
+  @ApiResponse({ status: 201, description: 'Negocio en revisión' })
   @ApiResponse({ status: 401, description: 'Falta o es inválido el JWT' })
   @ApiResponse({
     status: 403,
     description: 'El negocio no pertenece al usuario autenticado',
   })
   @ApiResponse({ status: 404, description: 'Negocio no encontrado' })
-  publish(
+  async requestReview(
     @CurrentUser() user: JwtPayload,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.businessesService.publish(id, user.sub);
+    const business = await this.businessesService.requestReview(id, user.sub);
+    if (business.status === BusinessStatus.PENDING) {
+      void this.reviews.announce(business);
+    }
+    return business;
   }
 
   @OwnerOnly()

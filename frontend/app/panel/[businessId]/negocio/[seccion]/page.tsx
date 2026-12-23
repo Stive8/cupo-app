@@ -32,6 +32,7 @@ export default async function EditBusinessPage({
       section={seccion}
       initial={draftFrom(business, hasStaff(business) ? sortServices(courts) : courts, cities)}
       isOwner={business.isOwner}
+      hasAccount={business.hasDirectPayment}
       cities={seccion === 'lugar' ? cities : []}
     />
   );

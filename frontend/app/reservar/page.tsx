@@ -163,9 +163,9 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
         <p>
           {formatRelativeDay(dayKey(held.startTime))}, {formatTimeRange(held)}
         </p>
-        {held.expiresAt ? (
+        {!held.isDirect ? (
           <>
-            <p>Te la guardamos hasta las {formatTime(held.expiresAt)} mientras pagas el anticipo.</p>
+            <p>Te la guardamos hasta las {formatTime(held.expiresAt!)} mientras pagas el anticipo.</p>
             <Link href={`/r/${held.link}/pagar`} className={actionClass('primary')}>
               Pagar {formatCents(held.depositCents)}
             </Link>
@@ -175,7 +175,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           </>
         ) : (
           <>
-            <p>El negocio está revisando tu pago. Mientras responde, la hora está guardada.</p>
+            <p>La hora está guardada mientras le pagas al negocio y él lo confirma.</p>
             <Link href={`/r/${held.link}`} className={actionClass('primary')}>
               Ver mi reserva
             </Link>

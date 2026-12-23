@@ -11,7 +11,7 @@ import type {
   LapsedCustomer,
   ManagedBusiness,
 } from '@/lib/types/api';
-import { whatsappUrl } from './booking-look';
+import { whatsappUrl } from '@/lib/booking-text';
 import { BookingSheet } from './booking-sheet';
 import { Lapsed } from './lapsed';
 

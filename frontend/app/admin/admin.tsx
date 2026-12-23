@@ -7,8 +7,9 @@ import { Sheet } from '@/components/sheet';
 import { notify, useSubmit } from '@/components/panel/use-submit';
 import { formatCents, formatDate, formatPhone, plainText, plural } from '@/lib/format';
 import { PREMIUM_KINDS } from '@/lib/premium';
-import type { PremiumBusiness, PremiumKind } from '@/lib/types/api';
+import type { AdminBusiness, PremiumKind } from '@/lib/types/api';
 import { grantPremium, undoPremium } from './actions';
+import { needsReview, reviewLabel, ReviewSheet } from './reviews';
 
 const REASONS: { kind: PremiumKind; months: number }[] = [
   { kind: 'paid', months: 1 },
@@ -18,30 +19,52 @@ const REASONS: { kind: PremiumKind; months: number }[] = [
 const MONTHS = [1, 3, 6, 12];
 const PRICE_CENTS = 1_990_000;
 
-const planOf = ({ until, kind, usedTrial }: PremiumBusiness) =>
+const planOf = ({ until, kind, usedTrial }: AdminBusiness) =>
   until
     ? `${PREMIUM_KINDS[kind!].label}, hasta el ${formatDate(until)}`
     : usedTrial
       ? 'Gratis, ya usó la prueba'
       : 'Gratis';
 
-/** Quién tiene Premium y hasta cuándo, para activarlo a mano cuando paguen. */
-export function PremiumAdmin({ businesses }: { businesses: PremiumBusiness[] }) {
+const VIEWS = [
+  ['revisar', 'Revisar negocios'],
+  ['premium', 'Cupo Premium'],
+] as const;
+
+/** Lo que hace a mano quien administra Cupo: comprobar negocios y activar Premium. */
+export function Admin({ businesses }: { businesses: AdminBusiness[] }) {
+  const [view, setView] = useState<(typeof VIEWS)[number][0]>('revisar');
   const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const open = businesses.find(({ id }) => id === openId);
   const text = plainText(search);
-  const found = businesses.filter(({ name, ownerName, ownerEmail, city }) =>
-    [name, ownerName, ownerEmail ?? '', city].some((value) => plainText(value).includes(text)),
-  );
+  const isReview = view === 'revisar';
+  const waiting = businesses.filter(needsReview).length;
   const active = businesses.filter(({ until }) => until).length;
+  const found = businesses
+    .filter(({ name, ownerName, ownerEmail, city }) =>
+      [name, ownerName, ownerEmail ?? '', city].some((value) => plainText(value).includes(text)),
+    )
+    // Primero los que nadie puede reservar todavía, y después los que faltan por mirar.
+    .sort((a, b) => (isReview ? rank(a) - rank(b) : 0));
 
   return (
     <>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Qué quieres hacer">
+        {VIEWS.map(([id, label]) => (
+          <Chip key={id} selected={id === view} onClick={() => setView(id)}>
+            {label}
+          </Chip>
+        ))}
+      </div>
       <div>
-        <h1 className="letrero-1">Cupo Premium</h1>
+        <h1 className="letrero-1">{isReview ? 'Revisar negocios' : 'Cupo Premium'}</h1>
         <p className="text-muted-foreground">
-          {active} de {plural(businesses.length, 'negocio lo tiene', 'negocios lo tienen')} activo.
+          {!isReview
+            ? `${active} de ${plural(businesses.length, 'negocio lo tiene', 'negocios lo tienen')} activo.`
+            : waiting > 0
+              ? `${plural(waiting, 'negocio está', 'negocios están')} por revisar.`
+              : 'No hay negocios por revisar.'}
         </p>
       </div>
       <TextField
@@ -53,33 +76,47 @@ export function PremiumAdmin({ businesses }: { businesses: PremiumBusiness[] }) 
         placeholder="Busca por negocio, dueño, correo o ciudad"
       />
       <div>
-        {found.map((business) => (
-          <button
-            key={business.id}
-            type="button"
-            onClick={() => setOpenId(business.id)}
-            className="flex min-h-16 w-full cursor-pointer items-center gap-4 border-b py-3.5 text-left outline-none hover:bg-muted/60 focus-visible:bg-accent"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-bold">{business.name}</span>
-              <span className="block text-[15px] text-muted-foreground">
-                {business.ownerName}, {business.city}
+        {found.map((business) => {
+          const stands = isReview ? needsReview(business) : business.until;
+          return (
+            <button
+              key={business.id}
+              type="button"
+              onClick={() => setOpenId(business.id)}
+              className="flex min-h-16 w-full cursor-pointer items-center gap-4 border-b py-3.5 text-left outline-none hover:bg-muted/60 focus-visible:bg-accent"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-bold">{business.name}</span>
+                <span className="block text-[15px] text-muted-foreground">
+                  {business.ownerName}, {business.city}
+                </span>
+                <span className={stands ? 'block font-semibold text-primary' : 'block'}>
+                  {isReview ? reviewLabel(business) : planOf(business)}
+                </span>
               </span>
-              <span className={business.until ? 'block font-semibold text-primary' : 'block'}>
-                {planOf(business)}
-              </span>
-            </span>
-            <ChevronRightIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </button>
-        ))}
+              <ChevronRightIcon
+                className="size-5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+            </button>
+          );
+        })}
         {found.length === 0 && <p className="text-lg text-muted-foreground">Ningún negocio así.</p>}
       </div>
-      {open && <GrantSheet business={open} onClose={() => setOpenId(null)} />}
+      {open &&
+        (isReview ? (
+          <ReviewSheet business={open} onClose={() => setOpenId(null)} />
+        ) : (
+          <GrantSheet business={open} onClose={() => setOpenId(null)} />
+        ))}
     </>
   );
 }
 
-function GrantSheet({ business, onClose }: { business: PremiumBusiness; onClose: () => void }) {
+const rank = (business: AdminBusiness) =>
+  needsReview(business) ? (business.status === 'pending' ? 0 : 1) : 2;
+
+function GrantSheet({ business, onClose }: { business: AdminBusiness; onClose: () => void }) {
   const { pending, error, submit } = useSubmit();
   const [kind, setKind] = useState<PremiumKind>('paid');
   const [months, setMonths] = useState(1);

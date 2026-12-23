@@ -67,7 +67,7 @@ export default async function AgendaPage({
               title: 'Manda el enlace de tu negocio',
               text: isPublished
                 ? 'Tus clientes ven qué hay libre y apartan solos.'
-                : 'Cuando lo publiques, tus clientes apartan solos desde ahí.',
+                : 'Cuando aprobemos tu negocio, tus clientes apartan solos desde ahí.',
               action: isPublished && <ShareBusiness business={business} />,
             },
             {

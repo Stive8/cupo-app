@@ -103,7 +103,7 @@ const BARBERSHOP_HOURS: DayHours[] = DAY_NAMES.map((_, day) =>
 
 /** Con lo que empieza cada tipo de negocio. */
 const DEFAULTS: Record<OpenVertical, Pick<Draft, 'hours' | 'depositPercentage'>> = {
-  sports_field: { hours: DEFAULT_HOURS, depositPercentage: 30 },
+  sports_field: { hours: DEFAULT_HOURS, depositPercentage: 0 },
   barbershop: { hours: BARBERSHOP_HOURS, depositPercentage: 0 },
 };
 
@@ -171,7 +171,8 @@ export function draftFrom(business: ManagedBusiness, courts: Service[], cities: 
     hasWeekendPrice: courts.some((court) => court.weekendPriceCents !== null),
     hasNightPrice: business.nightStartsAt !== null,
     nightStartsAt: business.nightStartsAt ?? EMPTY_DRAFT.nightStartsAt,
-    depositPercentage: business.depositPercentage,
+    // Sin a dónde pagarlo no se le pide a nadie, aunque haya quedado un porcentaje.
+    depositPercentage: business.hasDirectPayment ? business.depositPercentage : 0,
     payHolder: business.directPayment?.holder ?? '',
     payNequi: formatPhone(business.directPayment?.nequi ?? ''),
     payBreb: business.directPayment?.breb ?? '',
@@ -253,8 +254,7 @@ export function problemIn(step: StepName, draft: Draft): string {
 function directPaymentProblem({ payHolder, payNequi, payBreb }: Draft): string {
   const holder = payHolder.trim();
   const breb = payBreb.trim();
-  if (!holder && !payNequi && !breb) return '';
-  if (!payNequi && !breb) return 'Escribe tu Nequi o tu llave Bre-B, o deja todo en blanco.';
+  if (!payNequi && !breb) return 'Escribe tu Nequi o tu llave Bre-B, para que sepan a dónde pagarte.';
   if (payNequi && !isPhone(payNequi)) return 'El Nequi es un celular de 10 dígitos que empieza por 3.';
   if (breb && !/^\S{4,92}$/.test(breb)) return 'Escribe la llave Bre-B completa y sin espacios.';
   return holder ? '' : 'Escribe a nombre de quién está la cuenta, para que tus clientes la reconozcan.';

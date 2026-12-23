@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -23,6 +24,8 @@ import {
 /** Entrada de quien reserva: celular y un código, sin contraseña. */
 @Injectable()
 export class PhoneAuthService {
+  private readonly logger = new Logger(PhoneAuthService.name);
+
   constructor(
     private readonly config: ConfigService,
     @InjectDataSource() private readonly dataSource: DataSource,
@@ -33,7 +36,7 @@ export class PhoneAuthService {
 
   /** En modo de pruebas, y sin WhatsApp configurado, el código vuelve en la respuesta. */
   async sendCode(phone: string): Promise<{ testCode: string | null }> {
-    const canSend = this.notificationsService.canSendWhatsApp();
+    const canSend = this.notificationsService.canSendWhatsApp(phone);
     if (!canSend && !isTestMode(this.config)) {
       throw new ServiceUnavailableException(
         'Por ahora no podemos enviar códigos. Abre tu reserva con el enlace que te enviamos',
@@ -46,10 +49,17 @@ export class PhoneAuthService {
     });
     if (!canSend) return { testCode: code };
 
-    await this.notificationsService.sendWhatsApp(
-      phone,
-      `Tu código de Cupo es ${code}. Vence en ${CODE_MINUTES} minutos. No lo compartas con nadie.`,
-    );
+    try {
+      await this.notificationsService.sendWhatsApp(
+        phone,
+        `Tu código de Cupo es ${code}. Vence en ${CODE_MINUTES} minutos. No lo compartas con nadie.`,
+      );
+    } catch (error) {
+      // En las pruebas nadie se queda sin poder reservar porque Twilio lo rechace.
+      if (!isTestMode(this.config)) throw error;
+      this.logger.error(`No salió el código: ${(error as Error).message}`);
+      return { testCode: code };
+    }
     return { testCode: null };
   }
 

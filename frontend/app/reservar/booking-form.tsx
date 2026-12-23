@@ -142,8 +142,11 @@ export function BookingForm({
         </div>
         {isDirect && depositCents > 0 && (
           <Note>
-            El anticipo se lo pagas directo al negocio, por Nequi o Bre-B. En el siguiente paso te
-            decimos a dónde, y tienes 15 minutos.
+            El anticipo se lo pagas directo al negocio, por Nequi o Bre-B, y le mandas el
+            comprobante. En cuanto confirme tu pago,{' '}
+            {sendsWhatsApp
+              ? 'te avisamos por WhatsApp que tu reserva quedó aprobada.'
+              : 'tu reserva queda aprobada.'}
           </Note>
         )}
         {isTrial && !isDirect && depositCents > 0 && (

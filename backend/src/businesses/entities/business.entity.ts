@@ -17,6 +17,7 @@ export enum BusinessVertical {
 }
 
 export enum BusinessStatus {
+  /** Cupo lo está revisando: usa su agenda, pero nadie más lo ve. */
   PENDING = 'pending',
   ACTIVE = 'active',
   SUSPENDED = 'suspended',
@@ -103,6 +104,20 @@ export class Business {
     default: BusinessStatus.PENDING,
   })
   status: BusinessStatus;
+
+  /** Cuándo comprobó Cupo que existe; null si nadie lo ha revisado. */
+  @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true })
+  reviewedAt: Date | null;
+
+  /** Qué le falta para aprobarlo, o por qué se suspendió. Solo lo ve su equipo. */
+  @Column({
+    name: 'review_note',
+    type: 'varchar',
+    length: 300,
+    nullable: true,
+    select: false,
+  })
+  reviewNote?: string | null;
 
   @Column({ name: 'deposit_percentage', type: 'int', default: 30 })
   depositPercentage: number;

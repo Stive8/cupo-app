@@ -14,9 +14,10 @@ const CASES = [
   ['Cancela el negocio, por lluvia u otra razón', 'Te devuelven todo el anticipo'],
   ['No llegas', 'El negocio se queda con el anticipo'],
   ['La reserva no tenía anticipo', 'Cancelas hasta que empiece, sin costo'],
-  ['No pagas en 15 minutos', 'La hora queda libre y no debes nada'],
+  ['No pagas a tiempo', 'La hora queda libre y no debes nada'],
   ['Tu pago es rechazado', 'La hora queda libre y no debes nada'],
   ['El negocio dice que no le llegó tu pago', 'La hora queda libre; muéstrale el comprobante'],
+  ['Pagaste y el negocio no lo confirmó a tiempo', 'Recuperas la hora si sigue libre, o te devuelven'],
   ['Tu pago entra tarde y la hora ya se ocupó', 'Te devuelven todo el anticipo'],
 ];
 
@@ -48,7 +49,7 @@ export default function CancellationsPage() {
         <p>
           Abre tu reserva desde su enlace o entra a <TextLink href="/entrar">Mis reservas</TextLink>{' '}
           con tu celular, y toca “Cancelar la reserva”. Antes de confirmar, la página te dice cuánto
-          te devuelven. Si el negocio todavía está revisando tu pago, escríbele a él.
+          te devuelven. Si ya pagaste y el negocio no lo ha confirmado, escríbele a él primero.
         </p>
       </InfoSection>
       <InfoSection title="Cómo te llega la devolución">

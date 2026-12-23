@@ -57,8 +57,6 @@ describe('Deposits paid straight to the business (e2e)', () => {
 
   const book = (hours = 72) =>
     createBooking(app, newCustomer(), serviceId, turnIn(hours));
-  const report = ({ link }: TestBooking) =>
-    http('post', `/payments/link/${link}/report`);
   const answer = (
     { id }: TestBooking,
     received: boolean,
@@ -74,18 +72,32 @@ describe('Deposits paid straight to the business (e2e)', () => {
         owner.token,
       ).expect(200)
     ).body.data;
-  /** Como si la hubiera hecho hace rato. */
-  const age = async ({ id }: TestBooking) => {
-    await app
-      .get<DataSource>(getDataSourceToken())
-      .query(
-        `UPDATE bookings SET created_at = now() - interval '1 hour' WHERE id = $1`,
+  const cancel = ({ link }: TestBooking) =>
+    http('post', `/bookings/link/${link}/cancel`).send({
+      refundCents: 0,
+      keptCents: 0,
+    });
+  /** Los avisos de una reserva, sin repetir por WhatsApp y correo. */
+  const notices = async ({ id }: TestBooking): Promise<string[]> =>
+    (
+      await db().query<{ type: string }[]>(
+        `SELECT DISTINCT type, user_id FROM notifications WHERE booking_id = $1`,
         [id],
-      );
+      )
+    ).map(({ type }) => type);
+  const db = () => app.get<DataSource>(getDataSourceToken());
+  /** Pasa el plazo sin que el negocio responda. */
+  const expire = async ({ id }: TestBooking) => {
+    await db().query(
+      `UPDATE bookings SET expires_at = now() - interval '1 minute' WHERE id = $1`,
+      [id],
+    );
     await app.get(BookingsService).runMaintenance();
   };
+  const hoursLeft = async (booking: TestBooking) =>
+    (Date.parse((await see(booking)).expiresAt) - Date.now()) / 3_600_000;
 
-  it('holds the hour from the moment they say they paid until the business confirms', async () => {
+  it('holds the hour until the business says the deposit arrived', async () => {
     const booking = await book();
     const pay = await http('post', `/payments/link/${booking.link}`).expect(
       201,
@@ -95,29 +107,28 @@ describe('Deposits paid straight to the business (e2e)', () => {
       amountCents: booking.depositCents,
       reference: null,
     });
-
-    await report(booking).expect(201);
-    // Tocar dos veces no anota dos pagos.
-    await report(booking).expect(201);
-    await age(booking);
+    // Nadie tiene que avisar: el negocio lo ve por confirmar desde ya.
     expect(await see(booking)).toMatchObject({
       status: 'pending',
-      expiresAt: null,
+      isDirect: true,
+      awaitsAnswer: true,
       paidCents: 0,
-      canCancel: false,
-      canReportPayment: false,
+      canCancel: true,
     });
     expect((await tasks()).confirm).toMatchObject([{ id: booking.id }]);
-    await http('post', `/payments/link/${booking.link}`).expect(409);
+    expect(await notices(booking)).toEqual(['payment_reported']);
 
     await answer(booking, true).expect(201);
     expect(await see(booking)).toMatchObject({
       status: 'confirmed',
+      expiresAt: null,
       paidCents: booking.depositCents,
       cancelRefundCents: booking.depositCents,
     });
+    expect(await notices(booking)).toContain('confirmation');
     expect((await tasks()).confirm).toEqual([]);
     await answer(booking, false).expect(409);
+    await http('post', `/payments/link/${booking.link}`).expect(409);
 
     const history = await http(
       'get',
@@ -126,7 +137,6 @@ describe('Deposits paid straight to the business (e2e)', () => {
     );
     expect(history.body.data).toMatchObject([
       { type: 'created' },
-      { type: 'payment_reported', actor: 'customer' },
       { type: 'paid', actor: 'business', details: { provider: 'direct' } },
     ]);
     const accounts = await http(
@@ -140,26 +150,37 @@ describe('Deposits paid straight to the business (e2e)', () => {
     });
   });
 
+  it('gives the business up to 12 hours, and never past the start', async () => {
+    expect(await hoursLeft(await book(72))).toBeCloseTo(12, 1);
+    const soon = await book(3);
+    const { expiresAt, startTime } = await see(soon);
+    expect(expiresAt).toBe(startTime);
+  });
+
   it('frees the hour if the money never arrived', async () => {
     const booking = await book();
-    await report(booking).expect(201);
     await answer(booking, false).expect(201);
     expect(await see(booking)).toMatchObject({
       status: 'cancelled',
       cancellationReason: 'payment_rejected',
       refundCents: 0,
-      canReportPayment: false,
     });
-    await report(booking).expect(409);
     await createBooking(app, newCustomer(), serviceId, turnIn(72));
   });
 
-  it('cannot be cancelled by either side while the money is in doubt', async () => {
+  it('lets the customer let go of it before paying, and asks the business nothing', async () => {
     const booking = await book();
-    await report(booking).expect(201);
-    await http('post', `/bookings/link/${booking.link}/cancel`)
-      .send({ refundCents: 0, keptCents: 0 })
-      .expect(409);
+    await cancel(booking).expect(201);
+    expect(await see(booking)).toMatchObject({
+      status: 'cancelled',
+      awaitsAnswer: false,
+    });
+    expect((await tasks()).confirm).toEqual([]);
+    await answer(booking, true).expect(409);
+  });
+
+  it('makes the business say if the money arrived before cancelling', async () => {
+    const booking = await book();
     await http(
       'post',
       `/bookings/${booking.id}/cancel-by-business`,
@@ -167,29 +188,28 @@ describe('Deposits paid straight to the business (e2e)', () => {
     ).expect(409);
   });
 
-  it('recovers an expired booking if they had paid and the hour is still free', async () => {
+  it('recovers an expired booking if the money had arrived and the hour is free', async () => {
     const late = await book();
-    await age(late);
+    await expire(late);
     expect(await see(late)).toMatchObject({
       status: 'cancelled',
-      canReportPayment: true,
+      cancellationReason: 'expired',
+      awaitsAnswer: true,
     });
-    await report(late).expect(201);
-    expect((await see(late)).status).toBe('pending');
+    // Los dos se enteran: ella pudo pagar, y al negocio le falta responder.
+    const cancellations = (await notices(late)).filter(
+      (type) => type === 'cancellation',
+    );
+    expect(cancellations).toHaveLength(2);
+    expect((await tasks()).confirm).toMatchObject([{ id: late.id }]);
+    await answer(late, true).expect(201);
+    expect((await see(late)).status).toBe('confirmed');
   });
 
-  it('leaves a late notice for the business to refund if the hour was taken', async () => {
+  it('has the business refund it if someone else took the hour', async () => {
     const lost = await book(80);
-    await age(lost);
+    await expire(lost);
     const other = await book(80);
-    await report(lost).expect(201);
-    await report(lost).expect(201);
-    expect(await see(lost)).toMatchObject({
-      status: 'cancelled',
-      awaitsAnswer: true,
-      canReportPayment: false,
-    });
-    expect((await tasks()).confirm).toMatchObject([{ id: lost.id }]);
     await http('delete', `/businesses/${businessId}`, owner.token).expect(409);
 
     await answer(lost, true).expect(201);
@@ -199,16 +219,14 @@ describe('Deposits paid straight to the business (e2e)', () => {
       refundCents: lost.depositCents,
     });
     const after = await tasks();
-    expect(after.confirm).toEqual([]);
+    expect(after.confirm).toMatchObject([{ id: other.id }]);
     expect(after.refund).toMatchObject([{ id: lost.id }]);
     expect((await see(other)).status).toBe('pending');
   });
 
-  it('closes a late notice if the money never arrived', async () => {
+  it('closes an expired one if the money never arrived', async () => {
     const lost = await book(80);
-    await age(lost);
-    await book(80);
-    await report(lost).expect(201);
+    await expire(lost);
     await answer(lost, false).expect(201);
     expect(await see(lost)).toMatchObject({
       status: 'cancelled',
@@ -228,20 +246,8 @@ describe('Deposits paid straight to the business (e2e)', () => {
     });
   });
 
-  it('lets the business confirm a payment nobody reported', async () => {
-    const booking = await book();
-    await answer(booking, false).expect(409);
-    await answer(booking, true).expect(201);
-    expect(await see(booking)).toMatchObject({
-      status: 'confirmed',
-      paidCents: booking.depositCents,
-    });
-    await report(booking).expect(409);
-  });
-
   it('keeps the deposit on a late cancellation and never lets it be undone as a collection', async () => {
     const booking = await book(3);
-    await report(booking).expect(201);
     await answer(booking, true).expect(201);
     const payment = await http(
       'get',
@@ -299,7 +305,6 @@ describe('Deposits paid straight to the business (e2e)', () => {
       .send({ name: 'Otro nombre' })
       .expect(200);
     const booking = await book();
-    await report(booking).expect(201);
     await answer(booking, true, staff).expect(201);
 
     await http('patch', `/businesses/${businessId}`, owner.token)
@@ -312,7 +317,6 @@ describe('Deposits paid straight to the business (e2e)', () => {
   it('is only for businesses that take it, and only their team answers', async () => {
     const booking = await book();
     const stranger = await registerOwner(app);
-    await report(booking).expect(201);
     await answer(booking, true, stranger.token).expect(403);
 
     const other = await http('post', '/businesses', stranger.token)
@@ -324,7 +328,7 @@ describe('Deposits paid straight to the business (e2e)', () => {
       other.body.data.services[0].id,
       turnIn(72),
     );
-    await report(plain).expect(409);
+    await answer(plain, true, stranger.token).expect(409);
   });
 
   it.each([

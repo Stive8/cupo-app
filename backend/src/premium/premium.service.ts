@@ -11,7 +11,7 @@ import { PREMIUM_PRICE_CENTS, PREMIUM_TRIAL_DAYS } from '../common/constants';
 import { addMonths, DAY_MINUTES, MINUTE_MS } from '../common/time';
 import {
   GrantPremiumDto,
-  PremiumBusiness,
+  AdminBusiness,
   PremiumStatus,
 } from './dto/premium.dto';
 import { PremiumGrant, PremiumKind } from './entities/premium-grant.entity';
@@ -54,7 +54,7 @@ export class PremiumService {
   }
 
   /** Todos los negocios, para quien administra Cupo. */
-  async findAll(): Promise<PremiumBusiness[]> {
+  async findAll(): Promise<AdminBusiness[]> {
     const { manager } = this.dataSource;
     const businesses = await manager.find(Business, {
       relations: { owner: true },
@@ -64,13 +64,23 @@ export class PremiumService {
       order: { endsAt: 'ASC' },
     });
     const now = new Date();
-    return businesses.map(({ id, name, city, phone, owner }) => {
+    const notes = await this.businessesService.findReviewNotes(
+      businesses.map(({ id }) => id),
+    );
+    return businesses.map((business) => {
+      const { id, name, vertical, address, city, phone, owner } = business;
       const own = grants.filter(({ businessId }) => businessId === id);
       const last = own.at(-1);
       return {
         id,
         name,
+        vertical,
+        address,
         city,
+        status: business.status,
+        reviewedAt: business.reviewedAt,
+        reviewNote: notes.get(id) ?? null,
+        createdAt: business.createdAt,
         phone,
         // La cuenta del dueño pudo borrarse y el negocio seguir.
         ownerName: owner?.fullName ?? 'Cuenta borrada',

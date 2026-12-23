@@ -59,17 +59,6 @@ export class PaymentsController {
     return this.paymentsService.simulate(link, dto);
   }
 
-  @Public()
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  @Post('link/:link/report')
-  @ApiOperation({
-    summary: 'Quien reservó dice que ya le pagó el anticipo al negocio',
-  })
-  @ApiResponse({ status: 409, description: 'La hora ya no se puede guardar' })
-  report(@Param('link') link: string) {
-    return this.paymentsService.reportDirect(link);
-  }
-
   @Panel()
   @Post('booking/:bookingId/answer')
   @ApiOperation({ summary: 'El negocio dice si le llegó el anticipo' })

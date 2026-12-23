@@ -16,7 +16,7 @@ import {
 import { Action, actionClass, Chip, Detail, ErrorText, Note, Option } from '@/components/kit';
 import { Sheet } from '@/components/sheet';
 import { useSendsWhatsApp } from '@/components/whatsapp-provider';
-import { bookedName } from '@/lib/booking-text';
+import { approvedText, bookedName, whatsappUrl } from '@/lib/booking-text';
 import {
   dayKey,
   formatCents,
@@ -31,13 +31,13 @@ import {
 import { groupBy } from '@/lib/utils';
 import { SOURCES } from '@/lib/booking-history';
 import type { BookingEvent, BookingView, MoveOption, RepeatResult } from '@/lib/types/api';
-import { bookingLook, describeBooking, whatsappUrl } from './booking-look';
+import { bookingLook, describeBooking } from './booking-look';
 import { EventList } from './event-list';
 import { PremiumTag, PremiumTeaser, usePremium } from './premium';
 import { notify, useSubmit } from './use-submit';
 import { WeekStrip } from '@/components/week-strip';
 
-export type BookingMode = 'detail' | 'collect' | 'move' | 'repeat' | 'cancel';
+export type BookingMode = 'detail' | 'collect' | 'move' | 'repeat' | 'cancel' | 'approved';
 
 interface BookingSheetProps {
   booking: BookingView;
@@ -58,6 +58,7 @@ export function BookingSheet({ mode: initial = 'detail', ...props }: BookingShee
   if (mode === 'collect') return <CollectSheet {...props} />;
   if (mode === 'move') return <MoveSheet {...props} />;
   if (mode === 'repeat') return <RepeatSheet {...props} />;
+  if (mode === 'approved') return <ApprovedSheet {...props} />;
   return <DetailSheet {...props} mode={mode} onMode={setMode} />;
 }
 
@@ -158,8 +159,12 @@ function DetailSheet({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {(booking.awaitsAnswer || (booking.status === 'pending' && booking.hasDirectPayment)) && (
-            <AnswerPayment booking={booking} onClose={onClose} />
+          {booking.awaitsAnswer && (
+            <AnswerPayment
+              booking={booking}
+              onClose={onClose}
+              onApproved={() => onMode('approved')}
+            />
           )}
           {owes && (
             <Action onClick={() => onMode('collect')}>
@@ -221,11 +226,36 @@ function DetailSheet({
   );
 }
 
-/**
- * Si llegó, la reserva queda en firme; si no, se cancela y la hora queda libre. Mientras
- * no haya avisado, solo se puede decir que sí: si no paga, se vence sola.
- */
-function AnswerPayment({ booking, onClose }: Pick<BookingSheetProps, 'booking' | 'onClose'>) {
+/** Quedó en firme. Si Cupo no le escribe, el negocio le avisa con un toque. */
+function ApprovedSheet({ booking, onClose }: BookingSheetProps) {
+  return (
+    <Sheet
+      title="Reserva aprobada"
+      description={`Avísale a ${nameOf(booking)}: todavía no le llega ningún mensaje.`}
+      onClose={onClose}
+    >
+      <a
+        href={whatsappUrl(booking.customer.phone!, approvedText(booking))}
+        target="_blank"
+        rel="noreferrer"
+        className={actionClass('primary')}
+        onClick={onClose}
+      >
+        Avisarle por WhatsApp
+      </a>
+      <Action variant="secondary" onClick={onClose}>
+        Ahora no
+      </Action>
+    </Sheet>
+  );
+}
+
+/** Si llegó, la reserva queda en firme; si no, se cancela y la hora queda libre. */
+function AnswerPayment({
+  booking,
+  onClose,
+  onApproved,
+}: Pick<BookingSheetProps, 'booking' | 'onClose'> & { onApproved: () => void }) {
   const { pending, error, submit } = useSubmit();
   const tellsCustomer = useTellsCustomer(booking);
   const [denying, setDenying] = useState(false);
@@ -235,6 +265,7 @@ function AnswerPayment({ booking, onClose }: Pick<BookingSheetProps, 'booking' |
     submit(
       () => answerPayment(booking.id, received),
       () => {
+        if (received && !isLost && !tellsCustomer && booking.customer.phone) return onApproved();
         onClose();
         if (isLost) notify(received ? 'Anotado. Mira en “Te falta” si debes devolverlo' : 'Anotado');
         else notify(received ? 'Reserva confirmada' : 'Reserva cancelada. La hora quedó libre');
@@ -262,13 +293,11 @@ function AnswerPayment({ booking, onClose }: Pick<BookingSheetProps, 'booking' |
       ) : (
         <>
           <Action disabled={pending} onClick={() => answer(true)}>
-            {booking.awaitsAnswer ? 'Sí me llegó' : 'Ya me llegó el pago'}
+            Sí me llegó
           </Action>
-          {booking.awaitsAnswer && (
-            <Action variant="secondary" disabled={pending} onClick={() => setDenying(true)}>
-              No me llegó
-            </Action>
-          )}
+          <Action variant="secondary" disabled={pending} onClick={() => setDenying(true)}>
+            No me llegó
+          </Action>
         </>
       )}
       <ErrorText>{error}</ErrorText>

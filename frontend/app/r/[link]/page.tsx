@@ -8,6 +8,7 @@ import {
   hasAppDeposit,
   mapUrl,
   placeOf,
+  receiptUrl,
   shareText,
   whatOf,
   withoutRehearsal,
@@ -29,16 +30,17 @@ import type { OwnBooking } from '@/lib/types/api';
 import { CancelBooking } from './cancel-booking';
 import { CorrectPhone } from './correct-phone';
 import { KeepFresh } from './keep-fresh';
-import { ReportPayment } from './report-payment';
+import { SendReceipt } from './send-receipt';
 import { ShareBooking } from './share-booking';
 
 export default async function BookingPage({ params }: { params: Promise<{ link: string }> }) {
   const booking = await getBookingByLink((await params).link);
-  const { status, link, canReportPayment } = booking;
+  const { status, link, isDirect } = booking;
   const isReady = status === 'confirmed';
-  const inReview = status === 'pending' && booking.awaitsAnswer;
+  const inReview = status === 'pending' && isDirect;
   // Con un pago directo de por medio, lo que falte se arregla con el negocio.
-  const isDisputed = status === 'cancelled' && (canReportPayment || !!booking.paymentReportedAt);
+  const isDisputed =
+    status === 'cancelled' && isDirect && booking.cancellationReason === 'payment_rejected';
 
   const lateNight = lateNightNote(booking.day, booking.startTime);
 
@@ -87,17 +89,17 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
             : 'El anticipo fue un ensayo: no se te cobró.'}
         </Note>
       )}
-      {status === 'cancelled' && canReportPayment && (
-        <div className="flex flex-col gap-3">
-          <p>
-            ¿Le pagaste al negocio y no alcanzaste a avisar? Si la hora sigue libre, la recuperas. Si
-            no, el negocio sabrá que debe devolverte.
-          </p>
-          <ReportPayment link={link} variant="secondary" />
-        </div>
+      {status === 'cancelled' && booking.awaitsAnswer && booking.businessPhone && (
+        <a
+          href={receiptUrl(booking)!}
+          target="_blank"
+          rel="noreferrer"
+          className={actionClass('secondary')}
+        >
+          Enviar el comprobante por WhatsApp
+        </a>
       )}
       {(isReady ||
-        inReview ||
         isDisputed ||
         status === 'completed' ||
         booking.refundCents > 0) && (
@@ -127,6 +129,7 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
               <CancelBooking
                 link={link}
                 isPaid={booking.paidCents > 0}
+                mayHavePaid={inReview}
                 keptCents={booking.cancelKeptCents}
                 refundCents={booking.cancelRefundCents}
               />
@@ -138,38 +141,24 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
   );
 }
 
-/** Dijo que ya pagó. Mientras el negocio responde no hay nada más que hacer. */
-function InReview({ booking }: { booking: OwnBooking }) {
+/** Le paga al negocio, y es él quien dice si le llegó. */
+async function InReview({ booking }: { booking: OwnBooking }) {
   return (
     <>
       <KeepFresh />
       <p>
-        Le avisamos a {booking.businessName} que ya pagaste {formatCents(booking.depositCents)}. Tu
-        hora está guardada: cuando confirme que le llegó, la reserva queda lista y lo ves aquí.
+        Págale el anticipo de {formatCents(booking.depositCents)} a {booking.businessName} y mándale
+        el comprobante. ¿Ya lo hiciste? Solo espera a que lo confirme.
       </p>
-      <Note>
-        Guarda el comprobante del pago. También puedes volver a esta página en “Mis reservas”, con
-        tu celular.
-      </Note>
+      <SendReceipt booking={booking} sendsWhatsApp={await sendsWhatsApp()} />
+      <Link href={`/r/${booking.link}/pagar`} className={actionClass('secondary')}>
+        Ver a dónde pagar
+      </Link>
     </>
   );
 }
 
 function Unpaid({ booking }: { booking: OwnBooking }) {
-  if (booking.hasDirectPayment) {
-    return (
-      <>
-        <p>
-          Paga antes de las {formatTime(booking.expiresAt!)} para no perder la hora. Si ya le pagaste
-          al negocio, solo falta que le avises.
-        </p>
-        <ReportPayment link={booking.link} />
-        <Link href={`/r/${booking.link}/pagar`} className={actionClass('secondary')}>
-          Ver a dónde pagar
-        </Link>
-      </>
-    );
-  }
   return (
     <>
       {/* El pago puede confirmarse unos segundos después de volver de Wompi. */}

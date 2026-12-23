@@ -33,6 +33,31 @@ describe('Services (e2e)', () => {
     expect(res.body.data.currency).toBe('COP');
   });
 
+  it.each([
+    ['football_7', 201],
+    ['football_10', 201],
+    ['custom:Vóley playa', 201],
+    ['football_40', 400],
+    ['custom:', 400],
+    ['custom:<b>hola</b>', 400],
+    ['custom:Un nombre larguísimo que no cabe', 400],
+    ['cualquiera', 400],
+  ])('takes a court of type %s: %i', async (kind, status) => {
+    const owner = await registerOwner(app);
+    const businessId = await createActiveBusiness(app, owner.token);
+    await request(app.getHttpServer())
+      .post('/services')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({
+        businessId,
+        name: 'Otra',
+        kind,
+        durationMinutes: 60,
+        priceCents: 5_000_000,
+      })
+      .expect(status);
+  });
+
   it('forbids creating a service for a business owned by someone else', async () => {
     const ownerA = await registerOwner(app);
     const businessId = await createActiveBusiness(app, ownerA.token);

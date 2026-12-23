@@ -6,7 +6,7 @@ import { createCourt, removeCourt, updateCourt } from '@/app/panel/actions';
 import { CourtImage, photoUrl } from '@/components/court-image';
 import { Action, Chip, ErrorText, Option, TextField } from '@/components/kit';
 import { Sheet } from '@/components/sheet';
-import { DURATIONS, PhotoInput, PriceFields } from '@/components/wizard/steps';
+import { DURATIONS, OtherKind, PhotoInput, PriceFields } from '@/components/wizard/steps';
 import { priceProblem, toPriceInput, type Prices } from '@/components/wizard/draft';
 import { COURT_KINDS, courtKind, nextCourtName } from '@/lib/courts';
 import { formatDuration } from '@/lib/format';
@@ -57,6 +57,13 @@ export function CourtSheet({
     hasWeekendPrice: courts.some((other) => other.weekendPriceCents !== null),
   };
   const durations = [...new Set([...DURATIONS, duration])].sort((a, b) => a - b);
+
+  const kinds = [
+    ...new Set([
+      ...Object.keys(COURT_KINDS),
+      ...[...courts.map((other) => other.kind), kind].flatMap((id) => (id ? [id] : [])),
+    ]),
+  ];
 
   function chooseKind(next: string) {
     setKind(next);
@@ -152,11 +159,14 @@ export function CourtSheet({
           <div>
             <p className="mb-1.5 font-semibold">¿De qué tipo?</p>
             <div className="flex flex-wrap gap-2">
-              {Object.entries(COURT_KINDS).map(([id, { label }]) => (
+              {kinds.map((id) => (
                 <Chip key={id} selected={id === kind} onClick={() => chooseKind(id)}>
-                  {label}
+                  {courtKind(id).label}
                 </Chip>
               ))}
+            </div>
+            <div className="mt-3">
+              <OtherKind onAdd={chooseKind} />
             </div>
           </div>
         )}

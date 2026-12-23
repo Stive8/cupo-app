@@ -37,14 +37,13 @@ export default function TermsPage() {
           <li>Usa tu nombre y tu propio celular.</li>
           <li>Ves el precio total y el anticipo antes de confirmar.</li>
           <li>
-            Si el negocio pide anticipo, tu hora queda en firme cuando se aprueba. Tienes 15 minutos
-            para pagarlo; si no, la reserva vence. Si no lo pide, queda en firme al confirmar tu
-            celular con un código.
+            Si el negocio pide anticipo, tu hora queda en firme cuando se aprueba el pago. Si no lo
+            pide, queda en firme al confirmar tu celular con un código.
           </li>
           <li>
             Algunos negocios reciben el anticipo directo en su cuenta. Ese dinero no pasa por Cupo:
-            el negocio confirma si le llegó, y mientras responde tu hora sigue guardada. Avisa que
-            pagaste solo si ya lo hiciste.
+            le mandas el comprobante y él confirma si le llegó. Mientras tanto la hora se guarda
+            máximo 12 horas, y nunca después de la hora de la reserva. Si no confirma, queda libre.
           </li>
           <li>Lo que falta se paga en el sitio, directamente al negocio.</li>
           <li>
@@ -64,6 +63,11 @@ export default function TermsPage() {
         <InfoList>
           <li>Publica solo canchas o servicios que sean tuyos o que tengas permiso de ofrecer. Si
             pones el nombre de quienes atienden, pídeles permiso antes.</li>
+          <li>
+            Revisamos cada negocio nuevo antes de publicarlo, y otra vez si cambia de nombre, celular
+            o dirección. Podemos pedirte datos para comprobar que existe, y suspenderlo si no es
+            así. Las reservas que ya tenías siguen en pie.
+          </li>
           <li>Mantén al día la dirección, el horario y los precios.</li>
           <li>Respeta las reservas confirmadas y el precio con el que se hicieron.</li>
           <li>Si cancelas una reserva pagada, devuelve el anticipo completo.</li>

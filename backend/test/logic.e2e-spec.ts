@@ -92,7 +92,7 @@ describe('Booking logic (e2e)', () => {
     db.manager.update(
       Booking,
       { id },
-      { createdAt: new Date(Date.now() - minutes * 60_000) },
+      { expiresAt: new Date(Date.now() + (15 - minutes) * 60_000) },
     );
 
   const startPayment = async ({ link }: TestBooking) => {

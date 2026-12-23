@@ -65,6 +65,8 @@ export interface Business {
   /** Minuto del día desde el que se cobra precio de noche; null si no aplica. */
   nightStartsAt: number | null;
   status: BusinessStatus;
+  /** Cuándo comprobó Cupo que existe; null si nadie lo ha revisado. */
+  reviewedAt: string | null;
   depositPercentage: number;
   /** El anticipo le llega directo a su cuenta, sin pasar por la app. */
   hasDirectPayment: boolean;
@@ -87,6 +89,8 @@ export interface ManagedBusiness extends Business {
   directPayment: DirectPayment | null;
   /** Hasta cuándo tiene Cupo Premium; null en el plan gratis. */
   premiumUntil: string | null;
+  /** Lo que le falta para aprobarlo, o por qué se suspendió. */
+  reviewNote: string | null;
 }
 
 export type PremiumKind = 'trial' | 'paid' | 'founder' | 'courtesy';
@@ -102,10 +106,18 @@ export interface PremiumStatus {
 }
 
 /** Un negocio en la lista de quien administra Cupo. */
-export interface PremiumBusiness {
+export interface AdminBusiness {
   id: string;
   name: string;
+  vertical: BusinessVertical;
+  address: string;
   city: string;
+  status: BusinessStatus;
+  /** Cuándo se comprobó que existe; null si falta. */
+  reviewedAt: string | null;
+  /** Lo que se le dijo al dueño si no está aprobado. */
+  reviewNote: string | null;
+  createdAt: string;
   ownerName: string;
   ownerEmail: string | null;
   phone: string | null;
@@ -210,12 +222,10 @@ export interface BookingView {
   notes: string | null;
   /** Hasta cuándo se guarda la hora sin pago; null si ya no aplica. */
   expiresAt: string | null;
-  /** Cuándo dijo que le pagó directo al negocio; null si no fue así. */
-  paymentReportedAt: string | null;
   /** El negocio debe responder si le llegó, aunque la hora ya se haya perdido. */
   awaitsAnswer: boolean;
   /** El anticipo se le paga al negocio, sin pasar por la app. */
-  hasDirectPayment: boolean;
+  isDirect: boolean;
   startTime: string;
   endTime: string;
   /** Jornada del negocio: la 1 a. m. puede ser del día anterior. */
@@ -300,8 +310,6 @@ export interface OwnBooking extends BookingView {
   changeUntil: string;
   canChange: boolean;
   canCancel: boolean;
-  /** Puede avisar que ya le pagó al negocio, aunque se le pasara el plazo. */
-  canReportPayment: boolean;
   /** Si lo comprobó con un código, el celular no se cambia. */
   canCorrectPhone: boolean;
   /** Lo que le devuelven si cancela ahora. */

@@ -12,6 +12,9 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 
 const PASSWORD_SALT_ROUNDS = 10;
+/** Quien maneja un negocio. Los demás duran lo que diga JWT_EXPIRES_IN. */
+const PANEL_ROLES = [UserRole.BUSINESS_OWNER, UserRole.BUSINESS_STAFF];
+const PANEL_SESSION = '30d';
 const WRONG_LOGIN =
   'El correo o la contraseña no son correctos. Revísalos y prueba otra vez';
 
@@ -86,7 +89,11 @@ export class AuthService {
   }
 
   buildAuthResponse({ id, role, email, fullName }: User) {
-    const accessToken = this.jwtService.sign({ sub: id, role });
+    // El panel se abre a diario en el mismo celular: volver a entrar cada día estorba.
+    const accessToken = this.jwtService.sign(
+      { sub: id, role },
+      PANEL_ROLES.includes(role) ? { expiresIn: PANEL_SESSION } : {},
+    );
     return {
       accessToken,
       user: { id, email, fullName, role },

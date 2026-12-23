@@ -13,7 +13,6 @@ import {
   createBooking,
   newCustomer,
   registerOwner,
-  TestBooking,
   TestCustomer,
   TestUser,
   turnIn,
@@ -49,9 +48,6 @@ describe('Rules that meet each other (e2e)', () => {
       serviceId: res.body.data.services[0].id as string,
     };
   };
-
-  const report = ({ link }: TestBooking) =>
-    http('post', `/payments/link/${link}/report`);
 
   /** Pasa una reserva a otra hora, sin las reglas de la app. */
   const setStart = (id: string, start: Date) =>
@@ -105,7 +101,6 @@ describe('Rules that meet each other (e2e)', () => {
         serviceId,
         turnIn(hours),
       );
-      await report(booking).expect(201);
       await setStart(booking.id, new Date(Date.now() - hours * HOUR));
     }
     await createBooking(app, customer, serviceId, turnIn(50));
@@ -115,9 +110,7 @@ describe('Rules that meet each other (e2e)', () => {
     const { serviceId } = await open({ directPayment: ACCOUNT });
     const customer = newCustomer();
     for (const hours of [30, 31, 32]) {
-      await report(
-        await createBooking(app, customer, serviceId, turnIn(hours)),
-      ).expect(201);
+      await createBooking(app, customer, serviceId, turnIn(hours));
     }
     const res = await http('post', '/bookings')
       .send({ ...customer, serviceIds: [serviceId], startTime: turnIn(50) })
@@ -148,7 +141,6 @@ describe('Rules that meet each other (e2e)', () => {
         serviceId,
         turnIn(days),
       );
-      await report(booking).expect(201);
       await setStart(booking.id, new Date(Date.now() - days * DAY));
     }
     const get = async (path: string) =>
@@ -336,12 +328,12 @@ describe('Rules that meet each other (e2e)', () => {
     const [mine] = (
       await http('get', '/bookings/me', login.body.data.accessToken).expect(200)
     ).body.data;
-    expect(mine).toMatchObject({ id: booking.id, canReportPayment: true });
-    await report(mine).expect(201);
-    const [after] = (
-      await http('get', '/bookings/me', login.body.data.accessToken).expect(200)
-    ).body.data;
-    expect(after).toMatchObject({ canReportPayment: false, canCancel: false });
+    expect(mine).toMatchObject({
+      id: booking.id,
+      isDirect: true,
+      awaitsAnswer: true,
+      canCancel: true,
+    });
   });
 
   it('does not remove the account while someone is about to pay there', async () => {
@@ -356,13 +348,11 @@ describe('Rules that meet each other (e2e)', () => {
     await http('patch', `/businesses/${id}`, owner.token)
       .send({ directPayment: null })
       .expect(409);
-    await report(booking).expect(201);
-    // Lo que queda es responder si llegó, y para eso no hace falta la cuenta.
-    await http('patch', `/businesses/${id}`, owner.token)
-      .send({ directPayment: null })
-      .expect(200);
     await http('post', `/payments/booking/${booking.id}/answer`, owner.token)
       .send({ received: true })
       .expect(201);
+    await http('patch', `/businesses/${id}`, owner.token)
+      .send({ directPayment: null })
+      .expect(200);
   });
 });

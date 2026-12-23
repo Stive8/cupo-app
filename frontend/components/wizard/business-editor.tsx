@@ -25,6 +25,7 @@ export function BusinessEditor({
   initial,
   cities,
   isOwner,
+  hasAccount,
 }: {
   businessId: string;
   section: EditableStep;
@@ -32,6 +33,8 @@ export function BusinessEditor({
   cities: City[];
   /** El encargado no ve ni cambia a dónde llega la plata. */
   isOwner: boolean;
+  /** Si el dueño ya puso a dónde le pagan el anticipo. */
+  hasAccount: boolean;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
@@ -70,7 +73,8 @@ export function BusinessEditor({
 
   function save(event: FormEvent) {
     event.preventDefault();
-    const problem = problemIn(section, draft);
+    // El encargado no ve la cuenta, así que tampoco se le pide.
+    const problem = section === 'anticipo' && !isOwner ? '' : problemIn(section, draft);
     if (problem) return setError(problem);
     submit(saveAll, () => {
       router.push(back);
@@ -85,7 +89,7 @@ export function BusinessEditor({
       {section === 'lugar' && <PlaceStep {...props} cities={cities} />}
       {section === 'horario' && <HoursStep {...props} />}
       {section === 'precio' && <PriceStep {...props} />}
-      {section === 'anticipo' && <DepositStep {...props} hidesAccount={!isOwner} />}
+      {section === 'anticipo' && <DepositStep {...props} forStaff={isOwner ? null : { hasAccount }} />}
       <p className="text-muted-foreground">
         Los cambios aplican a los turnos libres. Las reservas hechas no se mueven.
       </p>

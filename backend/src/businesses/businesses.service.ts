@@ -12,7 +12,6 @@ import {
   EntityManager,
   In,
   IsNull,
-  MoreThan,
   Not,
   Repository,
 } from 'typeorm';
@@ -34,8 +33,6 @@ import {
 import { StaffMember } from './entities/staff-member.entity';
 import { hasOverlappingDays } from './schedule';
 import { rulesOf } from './verticals';
-import { PENDING_HOLD_MINUTES } from '../common/constants';
-import { MINUTE_MS } from '../common/time';
 import { findPremiumUntil } from '../premium/premium-until';
 import { CreateBusinessDto } from './dto/create-business.dto';
 import { UpdateBusinessDto } from './dto/update-business.dto';
@@ -51,7 +48,12 @@ export type ManagedBusiness = Business & {
   directPayment: DirectPayment | null;
   /** Hasta cuándo tiene Cupo Premium; null en el plan gratis. */
   premiumUntil: Date | null;
+  /** Lo que le falta para aprobarlo, o por qué se suspendió. */
+  reviewNote: string | null;
 };
+
+/** Lo que se comprueba al revisar un negocio. */
+const IDENTITY = ['name', 'phone', 'address', 'cityCode'] as const;
 
 @Injectable()
 export class BusinessesService {
@@ -62,7 +64,7 @@ export class BusinessesService {
     private readonly config: ConfigService,
   ) {}
 
-  /** Crea el negocio con sus canchas, o servicios y equipo, y lo publica. */
+  /** Crea el negocio con sus canchas, o servicios y equipo. Sale cuando Cupo lo revise. */
   async create(
     ownerId: string,
     { services, staff = [], ...dto }: CreateBusinessDto,
@@ -91,7 +93,7 @@ export class BusinessesService {
       ownerId,
       vertical,
       depositPercentage,
-      status: BusinessStatus.ACTIVE,
+      status: BusinessStatus.PENDING,
     });
     this.assertSchedule(draft);
 
@@ -133,6 +135,7 @@ export class BusinessesService {
     const ids = businesses.map(({ id }) => id);
     const payments = await this.findDirectPayments(ids);
     const premium = await findPremiumUntil(this.dataSource.manager, ids);
+    const notes = await this.findReviewNotes(ids);
     return businesses.map((business) => {
       const isOwner = business.ownerId === userId;
       const directPayment = payments.get(business.id) ?? null;
@@ -142,6 +145,7 @@ export class BusinessesService {
         hasDirectPayment: directPayment !== null,
         directPayment: isOwner ? directPayment : null,
         premiumUntil: premium.get(business.id) ?? null,
+        reviewNote: notes.get(business.id) ?? null,
       };
     });
   }
@@ -252,6 +256,15 @@ export class BusinessesService {
     return new Map(businesses.map((each) => [each.id, each.directPayment!]));
   }
 
+  /** Lo que les dijo Cupo al revisarlos. */
+  async findReviewNotes(ids: string[]): Promise<Map<string, string>> {
+    const businesses = await this.businessesRepository.find({
+      where: { id: In(ids), reviewNote: Not(IsNull()) },
+      select: { id: true, reviewNote: true },
+    });
+    return new Map(businesses.map((each) => [each.id, each.reviewNote!]));
+  }
+
   async findById(
     id: string,
     manager: EntityManager = this.dataSource.manager,
@@ -314,27 +327,28 @@ export class BusinessesService {
       );
     }
     if (dto.directPayment === null) await this.assertNobodyPaying(id);
+    // Lo que se comprobó fue ese nombre en ese lugar: si cambia, se mira otra vez.
+    const isAnother = IDENTITY.some(
+      (field) => dto[field] !== undefined && dto[field] !== business[field],
+    );
+    if (isAnother) business.reviewedAt = null;
     Object.assign(business, dto);
     this.assertSchedule(business);
     if (dto.cityCode) business.city = findCity(dto.cityCode)!.name;
     return this.businessesRepository.save(business);
   }
 
-  /** A quien ya le dijimos a dónde pagar no se le puede quitar el "Ya pagué". */
+  /** A quien ya le dijimos a dónde pagar no se le puede quitar la cuenta. */
   private async assertNobodyPaying(id: string): Promise<void> {
     const isPaying = await this.dataSource.manager.exists(Booking, {
       where: {
         businessId: id,
         status: BookingStatus.PENDING,
-        paymentReportedAt: IsNull(),
-        createdAt: MoreThan(
-          new Date(Date.now() - PENDING_HOLD_MINUTES * MINUTE_MS),
-        ),
       },
     });
     if (isPaying) {
       throw new ConflictException(
-        `Alguien acaba de reservar y puede estar pagándote. Espera ${PENDING_HOLD_MINUTES} minutos y vuelve a intentar`,
+        'Alguien reservó y puede estar pagándote. Responde primero en tu agenda si te llegó su anticipo',
       );
     }
   }
@@ -348,7 +362,8 @@ export class BusinessesService {
     }
   }
 
-  async publish(id: string, ownerId: string): Promise<Business> {
+  /** El dueño ya corrigió lo que le faltaba: vuelve a la lista de quien revisa. */
+  async requestReview(id: string, ownerId: string): Promise<Business> {
     const business = await this.findOneOwned(id, ownerId);
     if (business.status === BusinessStatus.SUSPENDED) {
       throw new ForbiddenException('Este negocio está suspendido');
@@ -371,7 +386,7 @@ export class BusinessesService {
         );
       }
     }
-    business.status = BusinessStatus.ACTIVE;
+    if (business.status === BusinessStatus.PENDING) business.reviewNote = null;
     return this.businessesRepository.save(business);
   }
 
