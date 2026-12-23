@@ -1,15 +1,12 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
+import { goAfterAuth } from '@/lib/safe-redirect';
 
 export function LogoutButton() {
-  const router = useRouter();
-
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' });
-    router.push('/');
-    router.refresh();
+    goAfterAuth('/');
   }
 
   return (

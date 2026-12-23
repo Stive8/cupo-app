@@ -20,7 +20,7 @@ export default async function MyBookingsPage({
         Mis reservas
       </h1>
       <p className="mb-6 mt-1.5 text-[15px] text-muted-foreground">
-        Gestiona tus próximas citas y revisa tu historial.
+        Tus próximos partidos y los que ya jugaste.
       </p>
       <FormError message={error} />
       <TripsTabs bookings={bookings} cancelBookingAction={cancelBookingAction} />

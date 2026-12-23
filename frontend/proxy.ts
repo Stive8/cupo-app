@@ -3,10 +3,10 @@ import { jwtVerify } from 'jose';
 
 const SESSION_COOKIE = 'cupo_session';
 
-const ROLE_PREFIXES: { prefix: string; role: 'business_owner' | 'customer' }[] = [
-  { prefix: '/panel', role: 'business_owner' },
-  { prefix: '/reservas', role: 'customer' },
-  { prefix: '/reservar', role: 'customer' },
+const ROLE_PREFIXES: { prefix: string; roles: string[] }[] = [
+  { prefix: '/panel', roles: ['business_owner', 'business_staff'] },
+  { prefix: '/reservas', roles: ['customer'] },
+  { prefix: '/reservar', roles: ['customer'] },
 ];
 
 function getSecret() {
@@ -28,7 +28,7 @@ export async function proxy(request: NextRequest) {
 
   try {
     const { payload } = await jwtVerify(token, getSecret());
-    if (payload.role !== match.role) {
+    if (!match.roles.includes(String(payload.role))) {
       return NextResponse.redirect(new URL('/', request.url));
     }
   } catch {

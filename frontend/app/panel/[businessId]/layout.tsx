@@ -1,14 +1,10 @@
 import type { ReactNode } from 'react';
-import { requireRole } from '@/lib/server/session';
-import { getOwnedBusinessOrNotFound } from '@/lib/server/businesses';
-import { Badge } from '@/components/ui/badge';
-import { PanelSidebarNav } from '@/components/nav/panel-sidebar-nav';
-
-const STATUS_LABEL: Record<string, string> = {
-  pending: 'Pendiente',
-  active: 'Publicado',
-  suspended: 'Suspendido',
-};
+import Link from 'next/link';
+import { BusinessSwitcher } from '@/components/panel/business-switcher';
+import { PanelNav } from '@/components/panel/panel-nav';
+import { PublishNotice } from '@/components/panel/publish-notice';
+import { getManagedBusiness, listManagedBusinesses } from '@/lib/server/businesses';
+import { requirePanel } from '@/lib/server/session';
 
 export default async function BusinessPanelLayout({
   children,
@@ -18,23 +14,31 @@ export default async function BusinessPanelLayout({
   params: Promise<{ businessId: string }>;
 }) {
   const { businessId } = await params;
-  const session = await requireRole('business_owner');
-  const business = await getOwnedBusinessOrNotFound(session.token, businessId);
+  const { token } = await requirePanel();
+  const business = await getManagedBusiness(token, businessId);
+  const businesses = await listManagedBusinesses(token);
 
   return (
-    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-      <aside className="shrink-0 rounded-2xl border border-sidebar-border bg-sidebar p-4 lg:w-56">
-        <div className="mb-4 space-y-1">
-          <p className="truncate font-heading text-base font-semibold text-sidebar-foreground">
-            {business.name}
-          </p>
-          <Badge variant={business.status === 'active' ? 'default' : 'secondary'}>
-            {STATUS_LABEL[business.status]}
-          </Badge>
-        </div>
-        <PanelSidebarNav businessId={businessId} />
-      </aside>
-      <div className="min-w-0 flex-1">{children}</div>
+    <div className="flex min-h-dvh flex-col">
+      <header className="flex min-h-16 items-center gap-6 border-b px-6">
+        <Link href="/panel" className="font-heading text-[22px] font-bold text-primary">
+          Cupo
+        </Link>
+        <PanelNav businessId={business.id} isOwner={business.isOwner} />
+        {businesses.length > 1 ? (
+          <BusinessSwitcher
+            current={business.id}
+            businesses={businesses.map(({ id, name }) => ({ id, name }))}
+          />
+        ) : (
+          <span className="ml-auto min-w-0 truncate font-semibold">{business.name}</span>
+        )}
+      </header>
+      <div className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-5 px-5 pt-6 pb-10">
+        {business.status !== 'active' && <PublishNotice business={business} />}
+        {children}
+      </div>
+      <PanelNav businessId={business.id} isOwner={business.isOwner} bottom />
     </div>
   );
 }

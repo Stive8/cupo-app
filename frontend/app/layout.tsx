@@ -37,7 +37,13 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <SessionNav />
         <main className="flex-1">{children}</main>
-        <Toaster />
+        {/* Por debajo de los paneles (z-50): si no, el aviso tapa sus botones. */}
+        <Toaster
+          position="bottom-center"
+          visibleToasts={1}
+          mobileOffset={{ bottom: 84 }}
+          style={{ zIndex: 45 }}
+        />
       </body>
     </html>
   );

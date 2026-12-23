@@ -1,26 +1,23 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { toast } from 'sonner';
-import { safeRedirect } from '@/lib/safe-redirect';
-import { FormError } from '@/components/form-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Action, ErrorText, TextField } from '@/components/kit';
+import { goAfterAuth, homeFor, safeRedirect } from '@/lib/safe-redirect';
 
 export function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = safeRedirect(searchParams.get('redirect'));
-  const expired = searchParams.has('expired');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(
+    searchParams.has('expired') ? 'Tu sesión terminó. Inicia sesión de nuevo.' : '',
+  );
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
+    setError('');
 
     const formData = new FormData(event.currentTarget);
     const res = await fetch('/api/auth/login', {
@@ -35,42 +32,39 @@ export function LoginForm() {
 
     if (!res?.ok || !json?.success) {
       setLoading(false);
-      toast.error(json?.message ?? 'No se pudo iniciar sesión');
+      setError(json?.message ?? 'No se pudo iniciar sesión. Intenta de nuevo');
       return;
     }
 
-    router.push(redirectTo ?? (json.user.role === 'business_owner' ? '/panel' : '/reservas'));
-    router.refresh();
+    goAfterAuth(redirectTo ?? homeFor(json.user.role));
   }
 
   return (
-    <Card className="w-full max-w-sm">
-      <CardHeader>
-        <CardTitle>Iniciar sesión</CardTitle>
-        <CardDescription>Entra a tu cuenta de Cupo</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <FormError message={expired ? 'Tu sesión terminó. Inicia sesión de nuevo.' : undefined} />
-          <div className="space-y-2">
-            <Label htmlFor="email">Correo</Label>
-            <Input id="email" name="email" type="email" required />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="password">Contraseña</Label>
-            <Input id="password" name="password" type="password" required />
-          </div>
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? 'Entrando...' : 'Entrar'}
-          </Button>
-        </form>
-        <p className="mt-4 text-sm text-muted-foreground">
-          ¿No tienes cuenta?{' '}
-          <Link href="/register" className="underline">
-            Regístrate
-          </Link>
-        </p>
-      </CardContent>
-    </Card>
+    <div className="w-full max-w-md">
+      <h1 className="mb-6 font-heading text-3xl font-semibold tracking-tight">Inicia sesión</h1>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4.5">
+        <TextField label="Correo" name="email" type="email" autoComplete="email" required />
+        <TextField
+          label="Contraseña"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+        />
+        <ErrorText>{error}</ErrorText>
+        <Action type="submit" disabled={loading}>
+          {loading ? 'Entrando…' : 'Entrar'}
+        </Action>
+      </form>
+      <p className="mt-4 text-muted-foreground">
+        ¿No tienes cuenta?{' '}
+        <Link
+          href={redirectTo ? `/register?redirect=${encodeURIComponent(redirectTo)}` : '/register'}
+          className="font-semibold text-foreground underline"
+        >
+          Regístrate
+        </Link>
+      </p>
+    </div>
   );
 }

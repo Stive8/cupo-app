@@ -2,68 +2,132 @@
 // ni en qué país esté el celular del cliente.
 const TIME_ZONE = 'America/Bogota';
 const UTC_OFFSET = '-05:00';
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function formatCents(cents: number, currency = 'COP'): string {
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(cents / 100);
+const date = (iso: string | Date, options: Intl.DateTimeFormatOptions) =>
+  new Date(iso).toLocaleDateString('es-CO', { timeZone: TIME_ZONE, ...options });
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+export function formatCents(cents: number): string {
+  const pesos = Math.abs(cents / 100).toLocaleString('es-CO', { maximumFractionDigits: 0 });
+  return `${cents < 0 ? '−' : ''}$${pesos}`;
 }
 
-export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('es-CO', {
-    timeZone: TIME_ZONE,
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+/** Lo que se escribe en un campo de precio, en pesos. */
+export function parsePesos(text: string): number {
+  return Number(text.replace(/\D/g, '').slice(0, 9));
+}
+
+export function formatPesosInput(pesos: number): string {
+  return pesos ? pesos.toLocaleString('es-CO') : '';
+}
+
+/** Minuto del día como "6 p. m." o "6:30 p. m.". */
+export function formatMinute(minute: number): string {
+  const hour = Math.floor(minute / 60) % 24;
+  const rest = minute % 60;
+  const clock = `${hour % 12 || 12}${rest ? `:${String(rest).padStart(2, '0')}` : ''}`;
+  return `${clock}\u00a0${hour < 12 ? 'a' : 'p'}.\u00a0m.`;
+}
+
+/** Minutos desde la medianoche de `day` en Colombia. */
+export function minuteOf(iso: string, day: string): number {
+  return (Date.parse(iso) - Date.parse(startOfDay(day))) / 60_000;
 }
 
 export function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('es-CO', {
-    timeZone: TIME_ZONE,
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return formatMinute(minuteOf(iso, dayKey(iso)));
 }
 
-export function formatDayHeading(iso: string): string {
-  return new Date(iso).toLocaleDateString('es-CO', {
-    timeZone: TIME_ZONE,
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
+export function formatTimeRange({ startTime, endTime }: { startTime: string; endTime: string }) {
+  return `${formatTime(startTime)} a ${formatTime(endTime)}`;
 }
 
-export function formatDayParts(iso: string): { weekday: string; day: string } {
-  const date = new Date(iso);
+export function formatDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours && `${hours} h`, rest && `${rest}${hours ? '' : ' min'}`].filter(Boolean).join(' ');
+}
+
+export function minutesBetween({ startTime, endTime }: { startTime: string; endTime: string }) {
+  return (Date.parse(endTime) - Date.parse(startTime)) / 60_000;
+}
+
+/** Día en Colombia como YYYY-MM-DD. */
+export function dayKey(iso: string | Date): string {
+  return new Date(iso).toLocaleDateString('en-CA', { timeZone: TIME_ZONE });
+}
+
+export function startOfDay(day: string): string {
+  return new Date(`${day}T00:00:00${UTC_OFFSET}`).toISOString();
+}
+
+export function addDays(day: string, days: number): string {
+  return dayKey(new Date(Date.parse(startOfDay(day)) + days * DAY_MS));
+}
+
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(startOfDay(to)) - Date.parse(startOfDay(from))) / DAY_MS);
+}
+
+export function isDay(value: string | undefined): value is string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value ?? '') && !Number.isNaN(Date.parse(value!));
+}
+
+/** "Martes 22"; con el mes si no es el actual. */
+export function formatDay(day: string, today = dayKey(new Date())): string {
+  const at = startOfDay(day);
+  const name = `${date(at, { weekday: 'long' })} ${date(at, { day: 'numeric' })}`;
+  const month = day.slice(0, 7) === today.slice(0, 7) ? '' : ` de ${date(at, { month: 'long' })}`;
+  return capitalize(name + month);
+}
+
+/** "Hoy, martes 22", "Mañana, miércoles 23" o "Jueves 24". */
+export function formatRelativeDay(day: string, today = dayKey(new Date())): string {
+  const label = formatDay(day, today);
+  const prefix = { 0: 'Hoy', 1: 'Mañana', [-1]: 'Ayer' }[daysBetween(today, day)];
+  return prefix ? `${prefix}, ${label.toLowerCase()}` : label;
+}
+
+export function formatDayParts(day: string): { weekday: string; number: string } {
+  const at = startOfDay(day);
   return {
-    weekday: date
-      .toLocaleDateString('es-CO', { timeZone: TIME_ZONE, weekday: 'short' })
-      .replace('.', ''),
-    day: date.toLocaleDateString('es-CO', { timeZone: TIME_ZONE, day: 'numeric' }),
+    weekday: capitalize(date(at, { weekday: 'short' }).replace('.', '')),
+    number: date(at, { day: 'numeric' }),
   };
 }
 
-/** Día en Colombia como YYYY-MM-DD; sirve para agrupar y para <input type="date">. */
-export function dayKey(date: string | Date): string {
-  return new Date(date).toLocaleDateString('en-CA', { timeZone: TIME_ZONE });
+export function formatMonth(day: string): string {
+  return date(startOfDay(day), { month: 'long' });
 }
 
-export function groupByDay<T extends { startTime: string }>(items: T[]): [string, T[]][] {
-  const groups = new Map<string, T[]>();
-  for (const item of [...items].sort((a, b) => a.startTime.localeCompare(b.startTime))) {
-    const key = dayKey(item.startTime);
-    groups.set(key, [...(groups.get(key) ?? []), item]);
-  }
-  return Array.from(groups.entries());
+export function formatDateTime(iso: string): string {
+  return `${formatDay(dayKey(iso))}, ${formatTime(iso)}`;
 }
 
-/** Interpreta el valor de <input type="datetime-local"> como hora de Colombia. */
-export function parseLocalDateTime(value: string): Date {
-  return new Date(`${value}:00${UTC_OFFSET}`);
+/** Celular colombiano mientras se escribe: "300 123 4567". */
+export function formatPhone(text: string): string {
+  const digits = text
+    .replace(/\D/g, '')
+    .replace(/^57(?=3\d{9})/, '')
+    .slice(0, 10);
+  return [digits.slice(0, 3), digits.slice(3, 6), digits.slice(6)].filter(Boolean).join(' ');
+}
+
+export function isPhone(text: string): boolean {
+  return /^3\d{9}$/.test(text.replace(/\D/g, ''));
+}
+
+export function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** Sin tildes ni mayúsculas, para buscar. */
+export function plainText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
 }

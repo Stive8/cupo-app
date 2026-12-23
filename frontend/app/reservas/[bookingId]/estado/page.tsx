@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireRole } from '@/lib/server/session';
 import { notFound } from 'next/navigation';
 import { apiFetch } from '@/lib/server/api';
-import { formatCents, formatDateTime } from '@/lib/format';
+import { formatCents, formatDateTime, formatTime } from '@/lib/format';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import type { BookingView } from '@/lib/types/api';
@@ -10,9 +10,9 @@ import type { BookingView } from '@/lib/types/api';
 function statusTitle(booking: BookingView): string {
   if (booking.status === 'pending') return 'Esperando confirmación del pago...';
   if (booking.paymentStatus === 'refund_pending') {
-    return 'Tu reserva fue cancelada. El negocio debe devolverte el depósito.';
+    return 'Tu reserva fue cancelada. El negocio debe devolverte el anticipo.';
   }
-  if (booking.paymentStatus === 'refunded') return 'Tu depósito fue devuelto.';
+  if (booking.paymentStatus === 'refunded') return 'Tu anticipo fue devuelto.';
   if (booking.cancellationReason === 'payment_rejected') {
     return 'El pago fue rechazado y la hora quedó libre.';
   }
@@ -60,8 +60,13 @@ export default async function BookingStatusPage({
             <p className="font-medium text-foreground">
               {booking.serviceName} en {booking.businessName}
             </p>
-            <p>{formatDateTime(booking.startTime)}</p>
-            <p>Depósito pagado: {formatCents(booking.depositCents)}</p>
+            <p>
+              {formatDateTime(booking.startTime)} a {formatTime(booking.endTime)}
+            </p>
+            <p>
+              Pagaste {formatCents(booking.paidCents)}.
+              {booking.balanceCents > 0 && ` Al llegar pagas ${formatCents(booking.balanceCents)}.`}
+            </p>
           </CardContent>
         </Card>
         <div className="flex gap-3">
@@ -86,7 +91,7 @@ export default async function BookingStatusPage({
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            {booking.serviceName}, {formatDateTime(booking.startTime)}. Depósito:{' '}
+            {booking.serviceName}, {formatDateTime(booking.startTime)}. Anticipo:{' '}
             {formatCents(booking.depositCents)}
           </p>
           {booking.status === 'cancelled' && (

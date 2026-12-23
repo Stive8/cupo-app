@@ -52,12 +52,13 @@ export default async function PayBookingPage({
     <div className="mx-auto max-w-lg px-4 py-10">
       <Card>
         <CardHeader>
-          <CardTitle>Pagar depósito</CardTitle>
+          <CardTitle>Pagar anticipo</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm">
-            Depósito a pagar:{' '}
-            <span className="font-medium">{formatCents(payment.amountCents, payment.currency)}</span>
+            Anticipo a pagar:{' '}
+            <span className="font-medium">{formatCents(payment.amountCents)}</span>. El resto lo
+            pagas al llegar.
           </p>
           {payment.simulated ? (
             <div className="space-y-3 rounded-xl border border-dashed p-4">
