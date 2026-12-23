@@ -15,7 +15,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { DayQueryDto } from '../agenda/dto/agenda.dto';
-import { Panel } from '../common/decorators/panel.decorator';
+import { OwnerOnly, Panel } from '../common/decorators/panel.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -161,6 +161,28 @@ export class BookingsController {
     @Param('businessId', ParseUUIDPipe) businessId: string,
   ) {
     return this.bookingsService.getCustomers(businessId, user.sub);
+  }
+
+  @OwnerOnly()
+  @Get('business/:businessId/history')
+  @ApiOperation({
+    summary: 'Lo último que pasó en las reservas y por dónde llegan',
+  })
+  getBusinessHistory(
+    @CurrentUser() user: JwtPayload,
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+  ) {
+    return this.bookingsService.getBusinessHistory(businessId, user.sub);
+  }
+
+  @Panel()
+  @Get(':id/history')
+  @ApiOperation({ summary: 'Quién hizo qué con una reserva, y cuándo' })
+  getHistory(
+    @CurrentUser() user: JwtPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.bookingsService.getHistory(id, user.sub);
   }
 
   @Panel()

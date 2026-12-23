@@ -203,6 +203,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           ]}
         />
         <BookingForm
+          businessId={negocio}
           choice={{
             serviceIds: selection.serviceIds,
             staffMemberId: selection.staffMemberId,

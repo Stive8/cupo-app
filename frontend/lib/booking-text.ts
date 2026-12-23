@@ -61,7 +61,10 @@ export const placeOf = (booking: OwnBooking) =>
   `${booking.businessAddress}, ${booking.businessCity}`;
 
 /** "Corte con Andrés", o el nombre de la cancha. */
-export const bookedName = ({ serviceName, staffName }: BookingView) =>
+export const bookedName = ({
+  serviceName,
+  staffName,
+}: Pick<BookingView, 'serviceName' | 'staffName'>) =>
   staffName ? `${serviceName} con ${staffName}` : serviceName;
 
 export const whatOf = (booking: OwnBooking) =>

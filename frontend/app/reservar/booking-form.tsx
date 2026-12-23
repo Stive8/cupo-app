@@ -8,10 +8,12 @@ import { Action, ErrorText, Note, TextField } from '@/components/kit';
 import { AcceptTerms } from '@/components/nav/accept-terms';
 import { useSubmit } from '@/components/panel/use-submit';
 import { formatCents, formatPhone, isPhone } from '@/lib/format';
+import { visitSource } from '@/lib/visit';
 import { createBooking, type NewBooking } from './actions';
 
 /** Nombre y celular. Con anticipo sigue al pago; sin él, comprueba el celular con un código. */
 export function BookingForm({
+  businessId,
   choice,
   depositCents,
   totalCents,
@@ -21,6 +23,7 @@ export function BookingForm({
   isTrial,
   children,
 }: {
+  businessId: string;
   choice: Pick<NewBooking, 'serviceIds' | 'staffMemberId' | 'startTime' | 'turns'>;
   /** Cero si el negocio no pide anticipo. */
   depositCents: number;
@@ -67,7 +70,14 @@ export function BookingForm({
   const create = (code?: string) =>
     submit(
       () =>
-        createBooking({ ...choice, totalCents, customerName: name, customerPhone: phone, code }),
+        createBooking({
+          ...choice,
+          totalCents,
+          customerName: name,
+          customerPhone: phone,
+          code,
+          source: visitSource(businessId),
+        }),
       () => {},
     );
 

@@ -27,6 +27,16 @@ export enum CancellationReason {
   PAYMENT_REJECTED = 'payment_rejected',
 }
 
+/** Por dónde llegó la reserva. */
+export enum BookingSource {
+  /** Encontró el negocio en la portada de Cupo. */
+  MARKETPLACE = 'marketplace',
+  /** Entró directo a la página del negocio, por su enlace. */
+  LINK = 'link',
+  /** La anotó el negocio. */
+  BUSINESS = 'business',
+}
+
 /**
  * La base de datos impide que dos reservas activas del mismo recurso se crucen
  * (restricción "EX_bookings_no_overlap"). El recurso es la cancha o, en los
@@ -54,6 +64,10 @@ export class Booking {
   /** La apartó el negocio a mano para alguien que llamó o llegó. */
   @Column({ name: 'by_business', default: false })
   byBusiness: boolean;
+
+  /** Null en las reservas de antes de anotarlo. */
+  @Column({ type: 'enum', enum: BookingSource, nullable: true })
+  source: BookingSource | null;
 
   @Column({ name: 'customer_name', type: 'varchar', nullable: true })
   customerName: string | null;

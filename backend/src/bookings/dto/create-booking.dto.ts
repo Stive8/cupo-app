@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -21,6 +22,7 @@ import { IsDay } from '../../common/decorators/is-day.decorator';
 import { IsMobile } from '../../common/decorators/is-mobile.decorator';
 import { OptionalNotNull } from '../../common/decorators/optional-not-null.decorator';
 import { Trim } from '../../common/transforms';
+import { BookingSource } from '../entities/booking.entity';
 
 class StartDto {
   @IsDateString({ strict: true }, { message: 'La hora no es válida' })
@@ -86,6 +88,11 @@ export class CreateBookingDto extends NewBookingDto {
   @IsInt()
   @Min(0)
   totalCents?: number;
+
+  /** Si encontró el negocio en la portada; sin enviar, llegó directo a su página. */
+  @OptionalNotNull()
+  @IsIn([BookingSource.MARKETPLACE, BookingSource.LINK])
+  source?: BookingSource;
 }
 
 /** Reserva que el negocio aparta para alguien que llamó o llegó. */

@@ -13,6 +13,7 @@ const TABLES_TO_TRUNCATE = [
   'password_codes',
   'notifications',
   'payments',
+  'booking_events',
   'bookings',
   'expenses',
   'closures',

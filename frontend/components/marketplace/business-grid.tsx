@@ -1,6 +1,7 @@
 import { TextLink } from '@/components/info';
 import { GoLink } from '@/components/nav/going';
 import { Storefront } from '@/components/storefront';
+import { MarketplaceVisit } from './marketplace-visit';
 import { byName, courtKind } from '@/lib/courts';
 import { dayKey, formatCents, formatTime } from '@/lib/format';
 import { hasStaff, VERTICALS } from '@/lib/verticals';
@@ -44,7 +45,7 @@ function BusinessCard({ business, next }: { business: BusinessWithServices; next
   // Vienen de la más barata a la más cara.
   const cheapest = services[0];
   return (
-    <article>
+    <MarketplaceVisit businessId={business.id}>
       <GoLink
         href={`/negocios/${business.id}`}
         way="seguir"
@@ -71,7 +72,7 @@ function BusinessCard({ business, next }: { business: BusinessWithServices; next
           what={isBarbershop ? next.serviceName : courtKind(next.kind).label}
         />
       )}
-    </article>
+    </MarketplaceVisit>
   );
 }
 

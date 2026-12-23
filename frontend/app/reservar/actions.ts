@@ -18,6 +18,8 @@ export interface NewBooking {
   customerPhone: string;
   /** El que llegó al celular; hace falta si no se pide anticipo. */
   code?: string;
+  /** Si encontró el negocio en la portada o llegó directo a su página. */
+  source: 'marketplace' | 'link';
 }
 
 /** Aparta la hora y, si pide anticipo, sigue al pago. Solo vuelve si hubo un error. */
