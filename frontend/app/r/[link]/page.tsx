@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import { CheckIcon } from 'lucide-react';
 import { actionClass } from '@/components/kit';
-import { bookingTitle, cancelledNote } from '@/lib/booking-text';
-import { courtKind } from '@/lib/courts';
+import { bookingTitle, cancelledNote, mapUrl, placeOf, shareText, whatOf } from '@/lib/booking-text';
 import {
   dayKey,
   formatCents,
@@ -16,29 +15,7 @@ import { getBookingByLink } from '@/lib/server/bookings';
 import type { OwnBooking } from '@/lib/types/api';
 import { CancelBooking } from './cancel-booking';
 import { CorrectPhone } from './correct-phone';
-
-const placeOf = (booking: OwnBooking) => `${booking.businessAddress}, ${booking.businessCity}`;
-
-const whatOf = (booking: OwnBooking) =>
-  `${courtKind(booking.serviceKind).label}, ${booking.serviceName}`;
-
-const mapUrl = (booking: OwnBooking) =>
-  `https://www.google.com/maps/search/?${new URLSearchParams({
-    api: '1',
-    query: `${booking.businessName}, ${placeOf(booking)}, Colombia`,
-  })}`;
-
-/** Para el grupo va la cita, nunca este enlace: con él cualquiera podría cancelar. */
-const shareUrl = (booking: OwnBooking) =>
-  `https://wa.me/?text=${encodeURIComponent(
-    [
-      `Jugamos en ${booking.businessName}`,
-      `${formatRelativeDay(dayKey(booking.startTime))}, ${formatTimeRange(booking)}`,
-      whatOf(booking),
-      placeOf(booking),
-      mapUrl(booking),
-    ].join('\n'),
-  )}`;
+import { ShareBooking } from './share-booking';
 
 export default async function BookingPage({ params }: { params: Promise<{ link: string }> }) {
   const booking = await getBookingByLink((await params).link);
@@ -131,14 +108,10 @@ function Ready({ booking }: { booking: OwnBooking }) {
       </p>
       {phone && <CorrectPhone link={booking.link} phone={formatPhone(phone)} />}
       <div className="flex flex-col gap-2.5">
-        <a
-          href={shareUrl(booking)}
-          target="_blank"
-          rel="noreferrer"
-          className={actionClass('primary')}
-        >
-          Avisar al grupo por WhatsApp
-        </a>
+        <ShareBooking
+          text={shareText(booking)}
+          image={`/r/${booking.link}/imagen?${new URLSearchParams({ v: booking.startTime })}`}
+        />
         <div className="grid grid-cols-2 gap-2.5">
           <a
             href={mapUrl(booking)}
