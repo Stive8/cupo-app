@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { createBusiness } from '@/app/panel/actions';
-import { Action, actionClass, ErrorText } from '@/components/kit';
+import { Action, actionClass, ErrorText, Note } from '@/components/kit';
 import { Logo } from '@/components/nav/logo';
 import { LogoutButton } from '@/components/nav/logout-button';
 import { BarberImage } from '@/components/barber-pole';
@@ -242,11 +242,11 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
           ) : (
             <Action type="submit" form="paso" disabled={saving} className="ml-auto max-sm:flex-1">
               {saving
-                ? 'Publicando…'
+                ? 'Enviando…'
                 : !step
                   ? 'Empezar'
                   : step === 'revisar'
-                    ? 'Publicar'
+                    ? 'Enviar a revisión'
                     : 'Siguiente'}
             </Action>
           )}
@@ -296,7 +296,7 @@ function PublishedBarbershop({ names }: { names: string[] }) {
   return (
     <>
       <BarberImage className="aspect-3/2 w-45 rounded-[14px]" />
-      <Question title="Publicado. Ya te pueden reservar">
+      <Question title="Listo. Ya puedes usar tu agenda">
         {names.length === 1
           ? `La agenda de ${names[0]} ya está abierta`
           : `Las agendas de ${joinNames(names)} ya están abiertas`}
@@ -315,6 +315,11 @@ function Published({ draft }: { draft: Draft }) {
       ) : (
         <PublishedCourts courts={draft.courts.length} />
       )}
+      <Note>
+        <strong className="block">Falta que revisemos tu negocio.</strong>
+        Comprobamos que exista antes de mostrárselo a la gente. Te avisamos al correo cuando esté
+        publicado y ya te puedan reservar.
+      </Note>
       <div className="flex flex-col gap-4.5">
         {steps.map(([title, text]) => (
           <div key={title}>
@@ -348,7 +353,7 @@ function PublishedCourts({ courts }: { courts: number }) {
           strokeLinejoin="round"
         />
       </svg>
-      <Question title="Publicado. Ya te pueden reservar">
+      <Question title="Listo. Ya puedes usar tu agenda">
         {plural(courts, 'cancha quedó abierta', 'canchas quedaron abiertas')} con sus turnos
         listos, todas las semanas.
       </Question>

@@ -17,6 +17,7 @@ export default function AboutPage() {
     >
       <InfoSection title="Para quien reserva">
         <InfoList>
+          <li>Revisamos a mano que cada negocio nuevo exista antes de publicarlo.</li>
           <li>Ves las horas libres y el precio antes de escribir cualquier dato.</li>
           <li>Reservas con tu nombre y tu celular, sin crear cuenta ni contraseña.</li>
           <li>

@@ -63,6 +63,11 @@ export default function TermsPage() {
         <InfoList>
           <li>Publica solo canchas o servicios que sean tuyos o que tengas permiso de ofrecer. Si
             pones el nombre de quienes atienden, pídeles permiso antes.</li>
+          <li>
+            Revisamos cada negocio nuevo antes de publicarlo, y otra vez si cambia de nombre, celular
+            o dirección. Podemos pedirte datos para comprobar que existe, y suspenderlo si no es
+            así. Las reservas que ya tenías siguen en pie.
+          </li>
           <li>Mantén al día la dirección, el horario y los precios.</li>
           <li>Respeta las reservas confirmadas y el precio con el que se hicieron.</li>
           <li>Si cancelas una reserva pagada, devuelve el anticipo completo.</li>

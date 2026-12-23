@@ -8,31 +8,40 @@ import { notify, useSubmit } from './use-submit';
 /** Negocios que todavía no reciben reservas de clientes. */
 export function PublishNotice({ business }: { business: ManagedBusiness }) {
   const { pending, error, submit } = useSubmit();
-  const suspended = business.status === 'suspended';
+  const { status, reviewNote } = business;
+  const [title, text] =
+    status === 'suspended'
+      ? ['Tu negocio está suspendido.', 'Los clientes no lo encuentran ni pueden reservar.']
+      : reviewNote
+        ? ['Falta algo para publicarlo.', 'Corrígelo y envíalo otra vez.']
+        : [
+            'Estamos revisando tu negocio.',
+            'Comprobamos que cada negocio exista antes de publicarlo, y te avisamos al correo. Mientras tanto puedes usar tu agenda.',
+          ];
   return (
     <section className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-notice px-4.5 py-3.5 text-notice-foreground">
-      <p>
-        <strong className="text-foreground">
-          {suspended ? 'Tu negocio está suspendido.' : 'Tu negocio no está publicado.'}
-        </strong>{' '}
-        Los clientes no lo encuentran ni pueden reservar.
+      <p className="min-w-0 flex-1 basis-70">
+        <strong className="text-foreground">{title}</strong> {text}
+        {reviewNote && (
+          <span className="block font-semibold text-foreground">La razón: {reviewNote}</span>
+        )}
         {error && (
           <span role="alert" className="block font-semibold text-destructive">
             {error}
           </span>
         )}
       </p>
-      {!suspended && business.isOwner && (
+      {status === 'pending' && reviewNote && business.isOwner && (
         <Action
           disabled={pending}
           onClick={() =>
             submit(
               () => publishBusiness(business.id),
-              () => notify('Publicado. Ya te pueden reservar'),
+              () => notify('Enviado. Lo revisamos otra vez'),
             )
           }
         >
-          Publicar
+          {pending ? 'Enviando…' : 'Enviar otra vez'}
         </Action>
       )}
     </section>

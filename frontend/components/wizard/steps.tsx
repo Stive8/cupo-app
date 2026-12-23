@@ -995,7 +995,7 @@ export function ReviewStep({
 
   return (
     <>
-      <Question title="Revisa y publica">Así te verán los clientes.</Question>
+      <Question title="Revisa y envía">Así te verán los clientes cuando aprobemos tu negocio.</Question>
       <div className="overflow-hidden rounded-2xl border">
         {isBarber ? (
           <BarberImage className="h-37.5 w-full" />

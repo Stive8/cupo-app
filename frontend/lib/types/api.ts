@@ -65,6 +65,8 @@ export interface Business {
   /** Minuto del día desde el que se cobra precio de noche; null si no aplica. */
   nightStartsAt: number | null;
   status: BusinessStatus;
+  /** Cuándo comprobó Cupo que existe; null si nadie lo ha revisado. */
+  reviewedAt: string | null;
   depositPercentage: number;
   /** El anticipo le llega directo a su cuenta, sin pasar por la app. */
   hasDirectPayment: boolean;
@@ -87,6 +89,8 @@ export interface ManagedBusiness extends Business {
   directPayment: DirectPayment | null;
   /** Hasta cuándo tiene Cupo Premium; null en el plan gratis. */
   premiumUntil: string | null;
+  /** Lo que le falta para aprobarlo, o por qué se suspendió. */
+  reviewNote: string | null;
 }
 
 export type PremiumKind = 'trial' | 'paid' | 'founder' | 'courtesy';
@@ -102,10 +106,18 @@ export interface PremiumStatus {
 }
 
 /** Un negocio en la lista de quien administra Cupo. */
-export interface PremiumBusiness {
+export interface AdminBusiness {
   id: string;
   name: string;
+  vertical: BusinessVertical;
+  address: string;
   city: string;
+  status: BusinessStatus;
+  /** Cuándo se comprobó que existe; null si falta. */
+  reviewedAt: string | null;
+  /** Lo que se le dijo al dueño si no está aprobado. */
+  reviewNote: string | null;
+  createdAt: string;
   ownerName: string;
   ownerEmail: string | null;
   phone: string | null;

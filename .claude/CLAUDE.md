@@ -77,7 +77,7 @@ backend/src/
 - Las ciudades salen de la lista del DANE; se guarda el código, nunca texto libre
 - Recordatorios se programan al CONFIRMAR reserva, no al crearla
 - Reseñas solo si la reserva está en estado 'completed'
-- Una reserva sin pagar vence a los 15 minutos y libera la hora; máximo 3 sin pagar por celular. Las que ya pasaron sin que el negocio respondiera no cuentan
+- Una reserva sin pagar vence en `bookings.expires_at` y libera la hora: 15 minutos si se paga por la app, y si el anticipo es directo, 12 horas y nunca después de empezar (`holdUntil`). Máximo 3 sin pagar por celular. Las que ya pasaron sin que el negocio respondiera no cuentan
 - Reservar no pide cuenta: nombre y celular. La reserva se maneja con un enlace privado (`/r/<enlace>`, firmado con `JWT_SECRET`, no se guarda); al corregir el celular cambia el enlace y el anterior deja de servir. Solo se corrige si pagó anticipo: sin anticipo ese celular ya se comprobó con el código
 - Barberías: la agenda es de cada barbero, no del servicio. Cada uno tiene los servicios que hace y los días que descansa, y sigue el horario del negocio. Un barbero no entra a la app
 - En barbería se reserva una cita de un servicio, que puede empezar cada 30 minutos. El cliente elige barbero o "Cualquiera", y se le asigna uno libre que haga ese servicio. El precio es el mismo todo el día
@@ -95,16 +95,21 @@ backend/src/
 - "Mis reservas" se abre con el celular y un código de 6 dígitos (10 minutos, 5 intentos, un solo uso). Solo un celular verificado así muestra sus reservas. Sin Twilio y en modo de pruebas, el código sale en pantalla
 - La portada recuerda la última reserva hecha en ese navegador (`lib/server/last-booking.ts`): guarda el enlace privado en una cookie que el código de la página no puede leer, y se borra con "Quitar de aquí" o al cerrar sesión
 - Las ayudas de la primera vez (`components/guide.tsx`) son de tres pasos, se cierran y no vuelven. La del negocio se va sola con la primera reserva
-- Con correo y contraseña solo se registran los negocios
+- Con correo y contraseña solo se registran los negocios. Su sesión dura 30 días, también la del encargado; la de quien reserva y la de quien administra, lo que diga `JWT_EXPIRES_IN` (24 h)
+- Un negocio nuevo queda en revisión (`pending`): su equipo usa la agenda, pero nadie más lo ve ni le reserva hasta que quien administra Cupo compruebe a mano que existe y lo apruebe en `/admin`. Ahí también se le dice qué le falta, o se suspende con una razón que ve el dueño; las reservas hechas siguen en pie. Los correos salen de `BusinessReviewsService`
+- Si cambia de nombre, celular, dirección o ciudad pierde el "Negocio revisado por Cupo" (`reviewed_at`) y vuelve a salir por revisar, sin dejar de recibir reservas
+- El tipo de cancha puede ser fútbol de 2 a 15 (`football_7`) o uno propio con nombre (`custom:Vóley playa`): `KIND_PATTERN` en el backend y `kindFrom` en `frontend/lib/courts.ts`
+- `WHATSAPP_TEST_PHONES`: en la prueba gratis de Twilio, la app solo les escribe a esos celulares y a los demás no les promete mensajes
 - Contraseña olvidada (`/recuperar`): código de 6 dígitos al correo, con los mismos límites que el del celular. Sin correo configurado y en modo de pruebas, sale en pantalla: quien sepa el correo de un negocio puede entrar, así que hay que conectar el correo antes de abrir a desconocidos. Cambiarla cierra las sesiones abiertas
 - Al cancelar una reserva pagada, el pago pasa a 'refund_pending' hasta que el dueño marca la devolución
 - En canchas, un servicio equivale a una cancha: sus turnos duran lo mismo que el servicio y van seguidos
 - Las reservas confirmadas pasan a 'completed' cuando pasa la hora de fin
 - Todas las horas se guardan con zona (timestamptz) y se muestran en America/Bogota
 - Las páginas de información (`/privacidad`, `/terminos`, `/cancelaciones`, `/ayuda`, `/contacto`, `/quienes-somos`) explican estas reglas: si una cambia, se cambia también ahí. Los datos de contacto salen de `CONTACT_*` en `frontend/.env.local`, nunca del código. Antes de cobrar de verdad, `IS_TRIAL` pasa a false en `frontend/lib/server/site.ts`
-- Anticipo directo: el dueño pone su Nequi o su llave Bre-B (`businesses.direct_payment`) y el cliente le paga a él, sin pasar por la app. El cliente tiene 15 minutos para pagar y tocar "Ya pagué"; desde ahí la hora no se vence ni se suelta sola hasta que el negocio responda: si le llegó queda confirmada, si no se cancela (`payment_rejected`). Mientras tanto nadie puede cancelarla. Si avisa tarde, hasta que termine la hora, se recupera si sigue libre; si no, queda cancelada y el negocio responde si le llegó, para devolverlo. La portada y "Mis reservas" le muestran "Ya pagué" si se le cerró la página, y el negocio puede confirmar el pago de una reserva sin vencer aunque el cliente no avise
-- La cuenta la cambia y la ve solo el dueño, y quien tiene una reserva por pagar; el encargado solo responde si llegó. Nunca sale en rutas públicas (`select: false`): ahí solo va `hasDirectPayment`. No se quita mientras alguien esté en sus 15 minutos para pagar (409)
-- El anticipo directo es plata de verdad aunque `IS_TRIAL` sea true, y cuenta como anticipo al cancelar (`DEPOSIT_PROVIDERS`). Sin cuenta puesta y sin Wompi conectado (`WOMPI_PUBLIC_KEY` y `WOMPI_INTEGRITY_SECRET`) no se pide anticipo, aunque el negocio haya elegido un porcentaje: `BusinessesService.findDeposit`. El porcentaje se guarda, y vuelve a pedirse al poner la cuenta. Al conectar Wompi, el pago sigue por la app y hay que cambiar los textos que dicen que no se pide
+- El negocio elige entre tres formas de anticipo (decidido por Brayhan el 2026-12-23): sin anticipo, y no se le pide ninguna cuenta; manual, con su Nequi o su llave Bre-B obligatoria; o que Cupo se encargue (Wompi), que hoy sale como "Próximamente". Un negocio nuevo empieza sin anticipo
+- Anticipo manual o directo (`businesses.direct_payment`): el cliente le paga al negocio sin pasar por la app y le manda el comprobante por WhatsApp. No hay botón de "Ya pagué": al reservar se crea el pago `direct` en `pending`, y el negocio responde si le llegó. Si dice que sí queda aprobada; si no, se cancela (`payment_rejected`). Mientras tanto el cliente puede soltarla, y el negocio no puede cancelarla sin responder. Si vence sin respuesta se les avisa a los dos y la pregunta sigue en "Te falta": con un sí se recupera si la hora sigue libre; si no, queda por devolver. Sin Twilio, al aprobar se le ofrece al negocio avisarle por WhatsApp con el mensaje escrito
+- La cuenta la cambia y la ve solo el dueño, y quien tiene una reserva por pagar; el encargado solo responde si llegó. Nunca sale en rutas públicas (`select: false`): ahí solo va `hasDirectPayment`. No se quita mientras haya un anticipo por responder (409)
+- El anticipo directo es plata de verdad aunque `IS_TRIAL` sea true, y cuenta como anticipo al cancelar (`DEPOSIT_PROVIDERS`). Sin cuenta puesta y sin Wompi conectado (`WOMPI_PUBLIC_KEY` y `WOMPI_INTEGRITY_SECRET`) no se pide anticipo, aunque haya quedado un porcentaje: `BusinessesService.findDeposit`. Al conectar Wompi hay que ofrecer la tercera opción del anticipo y cambiar los textos que dicen que no se pide
 - Pago simulado: `PAYMENTS_SIMULATED=true` en el .env del backend (se ignora en producción). Para ensayarlo hacen falta además las dos llaves de Wompi, aunque sean inventadas
 
 ## Prueba publicada (gratis, no comercial)
@@ -192,6 +197,8 @@ description, phone VARCHAR(20) NULLABLE, address, city, city_code VARCHAR(5) (c�
 opening_hours JSONB,  ← 7 posiciones, 0 = domingo; {open, close} en minutos, o null si no abre; close pasa de 1440 si cierra después de medianoche
 has_holiday_hours BOOL, holiday_hours JSONB NULLABLE,  ← horario de los festivos; null = no abre
 night_starts_at INT NULLABLE,  ← minuto del día; null si el precio es igual todo el día
+reviewed_at TIMESTAMPTZ,  ← cuándo se comprobó que existe
+review_note VARCHAR(300),  ← qué le falta o por qué se suspendió; solo lo ve su equipo
 deposit_percentage INT,
 direct_payment JSONB NULLABLE,  ← {holder, nequi, breb}; a dónde le pagan el anticipo directo
 metadata JSONB,  ← atributos únicos por vertical
@@ -243,7 +250,8 @@ start_time TIMESTAMPTZ, end_time TIMESTAMPTZ,
 status ENUM('pending','confirmed','cancelled','completed'),
 total_cents INT, deposit_cents INT,
 notes TEXT, created_at, cancelled_at, no_show_at,
-payment_reported_at TIMESTAMPTZ,  ← cuándo dijo que le pagó directo al negocio
+expires_at TIMESTAMPTZ,  ← hasta cuándo se guarda sin pago; null si no vence
+payment_reported_at TIMESTAMPTZ,  ← de cuando existía "Ya pagué"; ya no se llena
 cancellation_reason ENUM('customer','business','expired','payment_rejected')
 
 ### booking_events
@@ -284,7 +292,7 @@ rating INT CHECK(1-5), comment TEXT, created_at
 ## Flujos principales del MVP
 
 ### Onboarding negocio
-registro → tipo de negocio → nombre y ubicación → canchas (duración, horario, precio) o barbería (servicios con precio, barberos, horario) → anticipo → publicar
+registro → tipo de negocio → nombre y ubicación → canchas (duración, horario, precio) o barbería (servicios con precio, barberos, horario) → anticipo → revisión de Cupo → publicado
 
 ### Reserva de usuario
 portada por ciudad y categoría → qué (tipo de cancha o servicio) → cuándo (duración o barbero, día, hora) → nombre y celular → pagar depósito, o código si no hay anticipo → reserva lista, con enlace privado

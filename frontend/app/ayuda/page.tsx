@@ -38,6 +38,11 @@ export default function HelpPage() {
             No. Reservas con tu nombre y tu celular. Solo los negocios crean cuenta con correo y
             contraseña.
           </Question>
+          <Question title="¿Cómo sé que el negocio es de verdad?">
+            En los que dicen “Negocio revisado por Cupo”, una persona de nuestro equipo comprobó que
+            existen, su dirección y su celular. Si ves algo raro,{' '}
+            <TextLink href="/contacto">cuéntanos</TextLink>.
+          </Question>
           <Question title="¿Cuánto pago para apartar?">
             Lo decide cada negocio: puede pedir una parte del precio como anticipo, o no pedir nada.
             Antes de reservar ves cuánto pagas ahora y cuánto al llegar.
@@ -111,6 +116,11 @@ export default function HelpPage() {
           <Question title="¿Me sirve si hoy no manejo reservas?">
             Sí. Pones tu horario y Cupo te arma la agenda. A quien llega sin avisar lo anotas tú, y
             los demás pueden apartar solos. <TextLink href="/para-negocios">Mira cómo empezar</TextLink>.
+          </Question>
+          <Question title="¿Por qué revisan mi negocio antes de publicarlo?">
+            Para que la gente reserve con confianza. Comprobamos que exista, que quede donde dice y
+            que el celular sea suyo. Mientras tanto ya puedes usar tu agenda. Te avisamos al correo
+            cuando esté publicado, o si falta algo.
           </Question>
           <Question title="¿Qué negocios pueden entrar?">
             Hoy, canchas y barberías. Siguen maquillaje y veterinarias, y después más tipos de

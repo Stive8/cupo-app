@@ -28,3 +28,6 @@ export const PREMIUM_PRICE_CENTS = 1_990_000;
 export const PREMIUM_TRIAL_DAYS = 30;
 /** Un cliente frecuente que no ha vuelto en estos días dejó de venir. */
 export const LAPSED_DAYS = 30;
+
+/** Dirección de la web cuando no hay `APP_URL`, para los enlaces de los avisos. */
+export const DEFAULT_APP_URL = 'http://localhost:3001';

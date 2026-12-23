@@ -1,4 +1,8 @@
 import { IsIn, IsInt, Max, Min } from 'class-validator';
+import {
+  BusinessStatus,
+  BusinessVertical,
+} from '../../businesses/entities/business.entity';
 import { PremiumKind } from '../entities/premium-grant.entity';
 
 /** La prueba no se da a mano: la activa el dueño. */
@@ -25,10 +29,17 @@ export interface PremiumStatus {
 }
 
 /** Un negocio en la lista de quien administra Cupo. */
-export interface PremiumBusiness {
+export interface AdminBusiness {
   id: string;
   name: string;
+  vertical: BusinessVertical;
+  address: string;
   city: string;
+  status: BusinessStatus;
+  /** Cuándo se comprobó que existe; null si falta. */
+  reviewedAt: Date | null;
+  reviewNote: string | null;
+  createdAt: Date;
   ownerName: string;
   ownerEmail: string | null;
   phone: string | null;
