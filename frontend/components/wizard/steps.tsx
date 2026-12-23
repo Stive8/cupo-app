@@ -750,24 +750,18 @@ export function PriceStep({ draft, change }: StepProps) {
   );
 }
 
-const DEPOSITS = [20, 30, 50];
+const DEPOSITS = [0, 20, 30, 50];
 
 export function DepositStep({ draft, change }: StepProps) {
   const isBarber = isBarbershop(draft);
   const service = offeredServices(draft)[0];
   const price = ((isBarber ? service?.price : draft.courts[0]?.price) ?? 0) * 100;
-  const options = [
-    ...new Set([...(isBarber ? [0] : []), ...DEPOSITS, draft.depositPercentage]),
-  ].sort((a, b) => a - b);
+  const options = [...new Set([...DEPOSITS, draft.depositPercentage])].sort((a, b) => a - b);
 
   return (
     <>
-      <Question
-        title={isBarber ? '¿Pides anticipo para apartar?' : '¿Con cuánto apartan un turno?'}
-      >
-        {isBarber
-          ? 'El resto te lo pagan al llegar. Lo puedes cambiar cuando quieras.'
-          : 'El anticipo confirma la reserva. El resto te lo pagan al llegar.'}
+      <Question title="¿Pides anticipo para apartar?">
+        El resto te lo pagan al llegar. Lo puedes cambiar cuando quieras.
       </Question>
       <div className="flex flex-col gap-3">
         {options.map((percentage) => {
@@ -783,7 +777,7 @@ export function DepositStep({ draft, change }: StepProps) {
                 <span>
                   <span className="block letrero-3">Sin anticipo</span>
                   <span className="block text-muted-foreground">
-                    Confirma con un código que le llega al celular
+                    Confirma con un código en su celular y paga todo al llegar
                   </span>
                 </span>
               ) : (
@@ -806,8 +800,8 @@ export function DepositStep({ draft, change }: StepProps) {
       <p className="text-muted-foreground">
         Ejemplo con{' '}
         {isBarber ? `${service?.name.toLowerCase()}, que vale` : 'un partido de'}{' '}
-        {formatCents(price)}. Si no paga en 15 minutos, {isBarber ? 'la hora' : 'el turno'} vuelve a
-        quedar libre.
+        {formatCents(price)}. Si pides anticipo y no lo paga en 15 minutos,{' '}
+        {isBarber ? 'la hora' : 'el turno'} vuelve a quedar libre.
       </p>
     </>
   );

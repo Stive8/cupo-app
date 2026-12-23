@@ -45,7 +45,6 @@ export class BusinessesService {
     const vertical = dto.vertical ?? BusinessVertical.SPORTS_FIELD;
     const { hasStaff, defaultDepositPercentage } = rulesOf({ vertical });
     const depositPercentage = dto.depositPercentage ?? defaultDepositPercentage;
-    this.assertDeposit(vertical, depositPercentage);
     if (hasStaff !== staff.length > 0) {
       throw new BadRequestException(
         hasStaff
@@ -196,10 +195,6 @@ export class BusinessesService {
     dto: UpdateBusinessDto,
   ): Promise<Business> {
     const business = await this.findOneManaged(id, userId);
-    this.assertDeposit(
-      business.vertical,
-      dto.depositPercentage ?? business.depositPercentage,
-    );
     Object.assign(business, dto);
     this.assertSchedule(business);
     if (dto.cityCode) business.city = findCity(dto.cityCode)!.name;
@@ -212,13 +207,6 @@ export class BusinessesService {
       throw new BadRequestException(
         'Una noche cierra después de la hora en que abres al día siguiente',
       );
-    }
-  }
-
-  /** Sin anticipo no hay nada que perder al faltar: solo donde el negocio lo asume. */
-  private assertDeposit(vertical: BusinessVertical, percentage: number): void {
-    if (percentage === 0 && !rulesOf({ vertical }).allowsNoDeposit) {
-      throw new BadRequestException('El anticipo mínimo es 1 %');
     }
   }
 

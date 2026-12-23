@@ -7,8 +7,8 @@ export const MAX_PENDING_BOOKINGS = 3;
 
 /** Turnos seguidos que caben en una misma reserva. */
 export const MAX_TURNS = 3;
-/** Citas próximas sin anticipo que un celular puede tener en un mismo negocio. */
-export const MAX_UNPAID_APPOINTMENTS = 3;
+/** Reservas próximas sin anticipo que un celular puede tener en un mismo negocio. */
+export const MAX_UNPAID_BOOKINGS = 3;
 /** Cada cuánto se ofrece una hora de inicio en las citas con una persona. */
 export const APPOINTMENT_STEP_MINUTES = 30;
 /** Días hacia adelante que un cliente puede reservar. */

@@ -168,25 +168,19 @@ describe('Barberías (e2e)', () => {
         .expect(400);
     });
 
-    it('una cancha sigue pidiendo anticipo y no lleva equipo', async () => {
+    it('una cancha nace con anticipo y no lleva equipo', async () => {
       const { token } = await registerOwner(app);
       const create = (body: object) =>
         http()
           .post('/businesses')
           .set(...auth(token))
           .send(body);
-      await create({ ...businessBody(), depositPercentage: 0 }).expect(400);
       await create({ ...businessBody(), staff: [{ name: 'Ana' }] }).expect(400);
       const court = await create(businessBody()).expect(201);
       expect(court.body.data).toMatchObject({
         vertical: 'sports_field',
         depositPercentage: 30,
       });
-      await http()
-        .patch(`/businesses/${court.body.data.id}`)
-        .set(...auth(token))
-        .send({ depositPercentage: 0 })
-        .expect(400);
     });
   });
 

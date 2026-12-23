@@ -75,7 +75,7 @@ backend/src/
 - Barberías: la agenda es de cada barbero, no del servicio. Cada uno tiene los servicios que hace y los días que descansa, y sigue el horario del negocio. Un barbero no entra a la app
 - En barbería se reserva una cita de un servicio, que puede empezar cada 30 minutos. El cliente elige barbero o "Cualquiera", y se le asigna uno libre que haga ese servicio. El precio es el mismo todo el día
 - El negocio pasa una cita a otro barbero a la misma hora, si está libre y hace ese servicio. Cerrar un rato o el día es por barbero o para todos, y no toca las citas hechas
-- Solo una barbería puede no pedir anticipo (`deposit_percentage` 0). Entonces el cliente confirma con un código de 6 dígitos en el celular, máximo 3 reservas próximas sin anticipo por celular en cada negocio, y puede cambiar o cancelar gratis hasta que empiece
+- Cualquier negocio puede no pedir anticipo (`deposit_percentage` 0). Entonces el cliente confirma con un código de 6 dígitos en el celular, máximo 3 reservas próximas sin anticipo por celular en cada negocio, y puede cambiar o cancelar gratis hasta que empiece
 - El cliente pide un tipo de cancha y se le asigna cualquiera libre, o elige una
 - El cliente cancela hasta que empiece. Con más de 24h le devuelven el anticipo; con menos, el negocio se queda solo con el anticipo pagado por la app: lo cobrado aparte se devuelve. El dueño cancela hasta que empiece y siempre devuelve todo
 - Al reservar se manda el precio que vio el cliente (`totalCents`) y al cancelar lo que se le dijo que perdía (`keptCents`): si ya no coinciden, el servidor responde 409 y no hace nada
@@ -84,7 +84,7 @@ backend/src/
 - La reserva guarda por dónde llegó (`source`): portada, enlace del negocio o anotada por él. La portada se marca en la pestaña (`frontend/lib/visit.ts`); ante la duda cuenta como enlace, a favor del negocio. Lo dice el navegador, así que hay que comprobarlo mejor antes de cobrar comisión con ese dato
 - Quien reserva ve el celular del negocio (`businesses.phone`) para escribirle por WhatsApp. Sin Twilio, la app no promete mensajes
 - Dentro de una transacción, toda consulta usa su `manager`: pedir otra conexión ahí bloquea la app con muchas reservas a la vez
-- En canchas, y en barberías con anticipo, el cliente cambia la hora hasta 24h antes; en canchas, solo entre canchas iguales, y nunca a una que valga menos de lo que ya pagó
+- Con anticipo, el cliente cambia la hora hasta 24h antes; en canchas, solo entre canchas iguales, y nunca a una que valga menos de lo que ya pagó
 - "Mis reservas" se abre con el celular y un código de 6 dígitos (10 minutos, 5 intentos, un solo uso). Solo un celular verificado así muestra sus reservas. Sin Twilio y en modo de pruebas, el código sale en pantalla
 - La portada recuerda la última reserva hecha en ese navegador (`lib/server/last-booking.ts`): guarda el enlace privado en una cookie que el código de la página no puede leer, y se borra con "Quitar de aquí" o al cerrar sesión
 - Las ayudas de la primera vez (`components/guide.tsx`) son de tres pasos, se cierran y no vuelven. La del negocio se va sola con la primera reserva
