@@ -39,8 +39,8 @@ export default function HelpPage() {
             contraseña.
           </Question>
           <Question title="¿Cuánto pago para apartar?">
-            Lo decide cada negocio. En las canchas es un porcentaje del precio; algunas barberías no
-            piden nada. Antes de reservar ves cuánto pagas ahora y cuánto al llegar.
+            Lo decide cada negocio: puede pedir una parte del precio como anticipo, o no pedir nada.
+            Antes de reservar ves cuánto pagas ahora y cuánto al llegar.
           </Question>
           <Question title="¿Por qué me piden un código al reservar?">
             Porque ese negocio no pide anticipo. El código llega a tu celular y le confirma al

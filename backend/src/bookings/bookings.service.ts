@@ -40,7 +40,7 @@ import {
   CANCELLATION_WINDOW_HOURS,
   MAX_ADVANCE_DAYS,
   MAX_PENDING_BOOKINGS,
-  MAX_UNPAID_APPOINTMENTS,
+  MAX_UNPAID_BOOKINGS,
   PENDING_HOLD_MINUTES,
 } from '../common/constants';
 import {
@@ -255,7 +255,7 @@ export class BookingsService implements OnApplicationBootstrap {
         startTime: MoreThan(new Date()),
       },
     });
-    if (unpaid >= MAX_UNPAID_APPOINTMENTS) {
+    if (unpaid >= MAX_UNPAID_BOOKINGS) {
       throw new ConflictException(
         `Ya tienes ${unpaid} reservas en este negocio. Cancela una o escríbele al negocio`,
       );

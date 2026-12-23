@@ -10,8 +10,7 @@ export const OPEN_VERTICALS = [
 interface VerticalRules {
   /** Cada persona atiende con su propia agenda; sin esto, la agenda es del servicio. */
   hasStaff: boolean;
-  /** Se puede reservar sin pagar nada, comprobando el celular con un código. */
-  allowsNoDeposit: boolean;
+  /** Con el que nace si el negocio no elige. Cero: se reserva sin pagar nada. */
   defaultDepositPercentage: number;
   /** Tipos de servicio que se pueden elegir. */
   kinds: string[];
@@ -20,7 +19,6 @@ interface VerticalRules {
 const RULES: Record<string, VerticalRules> = {
   [BusinessVertical.SPORTS_FIELD]: {
     hasStaff: false,
-    allowsNoDeposit: false,
     defaultDepositPercentage: 30,
     kinds: [
       'football_5',
@@ -33,7 +31,6 @@ const RULES: Record<string, VerticalRules> = {
   },
   [BusinessVertical.BARBERSHOP]: {
     hasStaff: true,
-    allowsNoDeposit: true,
     defaultDepositPercentage: 0,
     kinds: ['haircut', 'beard', 'haircut_beard', 'eyebrows', 'kids_haircut'],
   },
