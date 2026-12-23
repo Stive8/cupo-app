@@ -2,27 +2,27 @@ import { BadRequestException, ValidationError } from '@nestjs/common';
 
 /** Cómo se llama cada dato para quien lo escribe. */
 const LABELS: Record<string, string> = {
-  name: 'El nombre',
-  fullName: 'El nombre',
-  customerName: 'El nombre',
-  notes: 'La nota',
-  description: 'La descripción',
-  address: 'La dirección',
-  email: 'El correo',
-  password: 'La contraseña',
-  turns: 'La cantidad de turnos',
-  serviceIds: 'La cancha',
-  serviceId: 'La cancha',
-  kind: 'El tipo de cancha',
-  durationMinutes: 'La duración',
-  priceCents: 'El precio',
-  nightPriceCents: 'El precio de noche',
-  nightStartsAt: 'La hora en que empieza la noche',
-  depositPercentage: 'El anticipo',
-  amountCents: 'El valor',
-  provider: 'La forma de pago',
-  startTime: 'La hora',
-  endTime: 'La hora final',
+  name: 'el nombre',
+  fullName: 'el nombre',
+  customerName: 'el nombre',
+  notes: 'la nota',
+  description: 'la descripción',
+  address: 'la dirección',
+  email: 'el correo',
+  password: 'la contraseña',
+  turns: 'la cantidad de turnos',
+  serviceIds: 'la cancha',
+  serviceId: 'la cancha',
+  kind: 'el tipo de cancha',
+  durationMinutes: 'la duración',
+  priceCents: 'el precio',
+  nightPriceCents: 'el precio de noche',
+  nightStartsAt: 'la hora en que empieza la noche',
+  depositPercentage: 'el anticipo',
+  amountCents: 'el valor',
+  provider: 'la forma de pago',
+  startTime: 'la hora',
+  endTime: 'la hora final',
 };
 
 /** Los mensajes que trae class-validator están en inglés y nombran el campo. */
@@ -39,11 +39,11 @@ function describe({ property, constraints = {} }: ValidationError): string[] {
   if ('whitelistValidation' in constraints) {
     return [`No se esperaba el dato "${property}"`];
   }
-  const label = LABELS[property] ?? `El dato "${property}"`;
+  const label = LABELS[property] ?? `el dato "${property}"`;
   return [
     'maxLength' in constraints && Object.keys(constraints).length === 1
-      ? `${label} es demasiado largo`
-      : `${label} falta o no es válido`,
+      ? `Acorta ${label}: es muy largo`
+      : `Revisa ${label}`,
   ];
 }
 
