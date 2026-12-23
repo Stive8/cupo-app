@@ -135,17 +135,18 @@ Todos los endpoints retornan:
 
 ## Roadmap post-MVP
 - **V2 — más categorías:** maquillaje y veterinarias, sobre la agenda por persona que ya usan las barberías. Sin reviews ni comisión todavía.
-- **V3 — monetización:** reseñas (solo si `booking.status = 'completed'`), Cupo Pro primero, y después comisión por cliente nuevo y boost de visibilidad.
+- **V3 — monetización:** reseñas (solo si `booking.status = 'completed'`), Cupo Premium primero, y después comisión por cliente nuevo y boost de visibilidad.
 - **V4 — premium B2B / tercer vertical:** reportes avanzados y multi-sede para negocios; posible tercer vertical (`beauty_center` o `professional`).
 - Backlog sin fecha: app móvil nativa, facturación DIAN, IA de precios dinámicos, pago del total de la reserva (vs. depósito).
 
 ## Modelo de negocio
 - Freemium: negocios entran gratis sin fricción
 - Recibir reservas es gratis siempre y sin límite
-- Primer cobro (decidido por Brayhan el 2026-12-23): Cupo Pro, un plan mensual opcional por negocio, con funciones que ahorran tiempo o dan control. Al vencer vuelve a gratis sin perder datos ni dejar de recibir reservas
-- Comisión: va después de Pro, cuando haya pagos en línea, y solo por clientes nuevos que trajo Cupo
+- Primer cobro (decidido por Brayhan el 2026-12-23): Cupo Premium, $19.900 al mes, opcional y por negocio, con funciones que ahorran tiempo o dan control. Al vencer vuelve a gratis sin perder datos ni dejar de recibir reservas
+- Las reservas que se paguen dentro de la app llevarán una tarifa de servicio aparte, que cubra lo que cobra Wompi. Falta decidir cuánto y quién la paga; pagarle directo al negocio no la tiene
+- Comisión: va después de Premium, cuando haya pagos en línea, y solo por clientes nuevos que trajo Cupo
 - Boost de visibilidad: negocios pagan para aparecer primero en búsquedas (V3)
-- Reportes avanzados y multi-sede van en Pro
+- Reportes avanzados y multi-sede van en Premium
 - La suscripción nunca es obligatoria para publicar ni para recibir reservas
 
 ## Competencia conocida
