@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getSession } from '@/lib/server/session';
+import { Logo } from './logo';
 import { LogoutButton } from './logout-button';
 import { OutsidePanel } from './outside-panel';
 
@@ -12,13 +13,8 @@ export async function SessionNav() {
   return (
     <OutsidePanel>
     <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-        <Link href="/" className="flex items-center gap-2 font-heading text-lg font-semibold">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            C
-          </span>
-          Cupo
-        </Link>
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-2.5 sm:px-7">
+        <Logo href="/" />
         <nav className="flex items-center gap-1 text-[15px]">
           {!session && (
             <>

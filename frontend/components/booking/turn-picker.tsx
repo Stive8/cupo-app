@@ -113,6 +113,9 @@ export function TurnPicker({
         <HourGrid
           hours={hours}
           selected={startTime}
+          onNextDay={
+            day < addDays(today, MAX_ADVANCE_DAYS) ? () => changeDay(addDays(day, 1)) : undefined
+          }
           onSelect={(start) => setChoice((choice) => ({ ...choice, startTime: start }))}
         />
       </div>

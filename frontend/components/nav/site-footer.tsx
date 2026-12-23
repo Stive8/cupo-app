@@ -6,7 +6,7 @@ export function SiteFooter() {
   return (
     <OutsidePanel>
       <footer className="mt-10 border-t">
-        <div className="mx-auto max-w-5xl px-5 py-5">
+        <div className="mx-auto max-w-6xl px-5 py-5 sm:px-7">
           <InfoLinks />
           {IS_TRIAL && (
             <p className="mt-2 text-[15px] text-muted-foreground">

@@ -2,11 +2,13 @@ import Link from 'next/link';
 import { actionClass } from '@/components/kit';
 import { BusinessGrid, citiesWithCourts } from '@/components/marketplace/business-grid';
 import { CitySelect } from '@/components/marketplace/city-select';
+import { getSession } from '@/lib/server/session';
 import { apiFetch } from '@/lib/server/api';
 import type { BusinessWithServices, NextFree } from '@/lib/types/api';
 
 export default async function HomePage() {
-  const [businesses, nextFree] = await Promise.all([
+  const [session, businesses, nextFree] = await Promise.all([
+    getSession(),
     apiFetch<BusinessWithServices[]>('/businesses'),
     apiFetch<NextFree[]>('/agenda/next'),
   ]);
@@ -29,17 +31,19 @@ export default async function HomePage() {
       </h2>
       <BusinessGrid businesses={businesses} nextFree={nextFree} />
 
-      <section className="mt-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-accent px-6 py-6">
-        <div>
-          <h2 className="font-heading text-xl font-semibold">¿Tienes canchas?</h2>
-          <p className="text-muted-foreground">
-            Publícalas gratis y recibe reservas en tu agenda.
-          </p>
-        </div>
-        <Link href="/register" className={actionClass('primary')}>
-          Publicar mis canchas
-        </Link>
-      </section>
+      {(!session || session.role === 'customer') && (
+        <section className="mt-14 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-accent px-6 py-6">
+          <div>
+            <h2 className="font-heading text-xl font-semibold">¿Tienes canchas?</h2>
+            <p className="text-muted-foreground">
+              Publícalas gratis y recibe reservas en tu agenda.
+            </p>
+          </div>
+          <Link href="/register" className={actionClass('primary')}>
+            Publicar mis canchas
+          </Link>
+        </section>
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { Chip } from '@/components/kit';
+import { Action, Chip } from '@/components/kit';
 import { formatCents, formatTime } from '@/lib/format';
 import { byPeriod } from '@/lib/turns';
 
@@ -7,13 +7,25 @@ export function HourGrid({
   hours,
   selected,
   onSelect,
+  onNextDay,
 }: {
   hours: { startTime: string; totalCents: number }[];
   selected: string | null;
   onSelect: (startTime: string) => void;
+  /** Para seguir de una vez cuando el día ya no tiene horas. */
+  onNextDay?: () => void;
 }) {
   if (hours.length === 0) {
-    return <p className="text-muted-foreground">No quedan horas libres este día. Prueba con otro.</p>;
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p className="text-muted-foreground">No quedan horas libres este día.</p>
+        {onNextDay && (
+          <Action variant="secondary" onClick={onNextDay}>
+            Ver el día siguiente
+          </Action>
+        )}
+      </div>
+    );
   }
   return byPeriod(hours).map(({ name, hours: own }) => {
     const [{ totalCents }] = own;

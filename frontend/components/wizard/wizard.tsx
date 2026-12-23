@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { createBusiness } from '@/app/panel/actions';
 import { Action, actionClass, ErrorText } from '@/components/kit';
+import { Logo } from '@/components/nav/logo';
+import { LogoutButton } from '@/components/nav/logout-button';
 import { plural } from '@/lib/format';
 import { uploadPhoto } from '@/lib/photos';
 import type { City } from '@/lib/types/api';
@@ -132,10 +133,9 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex min-h-17 items-center px-6 py-4">
-        <Link href="/" className="font-heading text-[22px] font-bold text-primary">
-          Cupo
-        </Link>
+      <header className="flex min-h-17 items-center justify-between px-6 py-3">
+        <Logo href="/" />
+        <LogoutButton />
       </header>
       <form
         id="paso"

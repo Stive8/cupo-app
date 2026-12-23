@@ -1,17 +1,19 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
+import { LogOutIcon } from 'lucide-react';
+import { Action } from '@/components/kit';
 import { goAfterAuth } from '@/lib/safe-redirect';
 
-export function LogoutButton() {
-  async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    goAfterAuth('/');
-  }
+export async function logout() {
+  await fetch('/api/auth/logout', { method: 'POST' });
+  goAfterAuth('/');
+}
 
+export function LogoutButton() {
   return (
-    <Button variant="outline" className="h-11" onClick={handleLogout}>
+    <Action variant="secondary" className="min-h-11 gap-2 px-3.5" onClick={logout}>
+      <LogOutIcon className="size-4.5 max-sm:hidden" aria-hidden="true" />
       Cerrar sesión
-    </Button>
+    </Action>
   );
 }
