@@ -22,7 +22,10 @@ export enum BusinessStatus {
   SUSPENDED = 'suspended',
 }
 
-/** Minutos desde la medianoche; null si ese día no abre. */
+/**
+ * Minutos desde la medianoche; null si ese día no abre. Un cierre de más de 1440
+ * es después de medianoche: la noche del viernes sigue siendo del viernes.
+ */
 export type DayHours = { open: number; close: number } | null;
 
 @Entity('businesses')
@@ -63,6 +66,14 @@ export class Business {
   /** Horario semanal: siete posiciones, 0 = domingo … 6 = sábado. */
   @Column({ name: 'opening_hours', type: 'jsonb' })
   openingHours: DayHours[];
+
+  /** Si los festivos tienen su propio horario; si no, abren como cualquier día. */
+  @Column({ name: 'has_holiday_hours', default: false })
+  hasHolidayHours: boolean;
+
+  /** Horario de los festivos; null si no abre. Solo cuenta con `hasHolidayHours`. */
+  @Column({ name: 'holiday_hours', type: 'jsonb', nullable: true })
+  holidayHours: DayHours;
 
   /** Minuto del día desde el que se cobra precio de noche; null si es igual todo el día. */
   @Column({ name: 'night_starts_at', type: 'int', nullable: true })

@@ -64,9 +64,13 @@ export default function HelpPage() {
             En canchas, de 1 a 3 turnos seguidos. En barberías, el tiempo que dura el servicio. En
             ambos, hasta 90 días antes.
           </Question>
-          <Question title="¿Por qué el precio cambia según la hora?">
-            Algunos negocios cobran distinto de noche. El total suma el precio de cada turno según
-            la hora en que empieza.
+          <Question title="¿Por qué el precio cambia según la hora o el día?">
+            Algunos negocios cobran distinto de noche, o los sábados, domingos y festivos. El total
+            suma el precio de cada turno según la hora en que empieza.
+          </Question>
+          <Question title="¿Cómo reservo después de medianoche?">
+            Si el negocio abre hasta tarde, esas horas salen al final del día en que abrió. La 1 a. m.
+            del sábado está en el viernes, y se cobra como noche del viernes.
           </Question>
         </div>
       </InfoSection>

@@ -6,7 +6,6 @@ import { Action, ErrorText, Option } from '@/components/kit';
 import { Sheet } from '@/components/sheet';
 import { courtKind } from '@/lib/courts';
 import {
-  addDays,
   dayKey,
   formatCents,
   formatDay,
@@ -14,7 +13,6 @@ import {
   formatTimeRange,
   minutesBetween,
   plural,
-  startOfDay,
 } from '@/lib/format';
 import { lengthsFrom } from '@/lib/turns';
 import type { BoardTurn, CustomerSummary, DayBoard, Service } from '@/lib/types/api';
@@ -198,8 +196,8 @@ export function CloseDaySheet({
   const reopening = free === 0 && closed > 0;
   const wholeDay = {
     serviceId: service?.id,
-    startTime: startOfDay(board.day),
-    endTime: startOfDay(addDays(board.day, 1)),
+    startTime: board.startTime,
+    endTime: board.endTime,
   };
   const day = formatDay(board.day);
 

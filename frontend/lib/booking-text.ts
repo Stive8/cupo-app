@@ -50,6 +50,14 @@ export function cancelledNote(booking: OwnBooking): string {
     .join(' ');
 }
 
+/** Aviso cuando la hora es de madrugada, para que nadie llegue una noche tarde. */
+export function lateNightNote(day: string, startTime: string): string | null {
+  const date = dayKey(startTime);
+  if (date === day) return null;
+  const weekday = (each: string) => formatDay(each).split(' ')[0].toLowerCase();
+  return `Es la noche del ${weekday(day)}, pasada la medianoche.`;
+}
+
 /** Chat de WhatsApp con el negocio, diciendo de qué reserva se trata; null si no dejó celular. */
 export const contactUrl = (booking: OwnBooking) =>
   booking.businessPhone &&

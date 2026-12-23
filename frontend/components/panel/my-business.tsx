@@ -43,7 +43,7 @@ export function MyBusiness({
       'nombre',
     ],
     ['Ubicación', `${business.address}, ${business.city}`, 'lugar'],
-    ['Horario', summarizeHours(business.openingHours), 'horario'],
+    ['Horario', summarizeHours(business), 'horario'],
     ['Precio', summarizePrices(draft), 'precio'],
     ['Anticipo', describeDeposit(business.depositPercentage), 'anticipo'],
   ];
@@ -183,6 +183,11 @@ function Courts({
                   ? `${formatCents(court.nightPriceCents)} en la noche`
                   : 'por partido'}
               </span>
+              {court.weekendPriceCents && (
+                <span className="block text-[15px] text-muted-foreground">
+                  {formatCents(court.weekendPriceCents)} fines de semana y festivos
+                </span>
+              )}
             </span>
           </button>
         ))}

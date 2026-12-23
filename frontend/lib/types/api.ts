@@ -33,7 +33,10 @@ export interface LoginResult {
   };
 }
 
-/** Horario de un día en minutos desde la medianoche; null si no abre. */
+/**
+ * Horario de un día en minutos desde la medianoche; null si no abre. Más de 1440
+ * es después de medianoche.
+ */
 export type DayHours = { open: number; close: number } | null;
 
 export interface City {
@@ -56,6 +59,9 @@ export interface Business {
   cityCode: string | null;
   /** Siete días; el 0 es domingo. */
   openingHours: DayHours[];
+  /** Si los festivos tienen su propio horario; si no, abren como cualquier día. */
+  hasHolidayHours: boolean;
+  holidayHours: DayHours;
   /** Minuto del día desde el que se cobra precio de noche; null si no aplica. */
   nightStartsAt: number | null;
   status: BusinessStatus;
@@ -76,6 +82,9 @@ export interface Service {
   durationMinutes: number;
   priceCents: number;
   nightPriceCents: number | null;
+  /** De sábados, domingos y festivos; null si es el mismo de siempre. */
+  weekendPriceCents: number | null;
+  weekendNightPriceCents: number | null;
   photoUpdatedAt: string | null;
 }
 
@@ -103,8 +112,11 @@ export interface BoardTurn extends FreeTurn {
   status: 'free' | 'past' | 'closed';
 }
 
+/** Una jornada: si cierra después de medianoche, llega hasta esa hora. */
 export interface DayBoard {
   day: string;
+  startTime: string;
+  endTime: string;
   hours: DayHours;
   /** Turnos por cancha; vacío si la agenda es de cada persona. */
   services: { service: Service; turns: BoardTurn[] }[];
@@ -157,6 +169,10 @@ export interface BookingView {
   expiresAt: string | null;
   startTime: string;
   endTime: string;
+  /** Jornada del negocio: la 1 a. m. puede ser del día anterior. */
+  day: string;
+  /** Jornada en la que va el negocio ahora. */
+  businessToday: string;
   noShow: boolean;
   serviceName: string;
   serviceKind: string | null;

@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { LayoutGridIcon, ScissorsIcon } from 'lucide-react';
 import { CourtIcon } from '@/components/court-image';
-import { dayKey, plural } from '@/lib/format';
+import { plural } from '@/lib/format';
+import { isToday } from '@/lib/schedule';
 import { OPEN_VERTICALS, verticalBySlug, VERTICALS, type OpenVertical } from '@/lib/verticals';
 import type { BusinessWithServices, NextFree } from '@/lib/types/api';
 import { BusinessGrid } from './business-grid';
@@ -40,11 +41,8 @@ export function Browse({
       (!city || business.cityCode === city.code) && (!vertical || business.vertical === vertical),
   );
   const what = vertical ? VERTICALS[vertical].plural : 'Negocios';
-  const today = dayKey(new Date());
-  const openToday = shown.filter(({ id }) =>
-    nextFree.some(
-      ({ businessId, turns }) => businessId === id && dayKey(turns[0].startTime) === today,
-    ),
+  const openToday = shown.filter((business) =>
+    nextFree.some(({ businessId, turns }) => businessId === business.id && isToday(business, turns)),
   ).length;
 
   return (

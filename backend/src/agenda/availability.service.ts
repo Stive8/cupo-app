@@ -17,7 +17,13 @@ import { Booking, BookingStatus } from '../bookings/entities/booking.entity';
 import { Business } from '../businesses/entities/business.entity';
 import { StaffMember } from '../businesses/entities/staff-member.entity';
 import { rulesOf } from '../businesses/verticals';
-import { addDays, atMinute, overlaps, Range } from '../common/time';
+import {
+  addDays,
+  atMinute,
+  LATEST_CLOSE,
+  overlaps,
+  Range,
+} from '../common/time';
 import { Service } from '../services/entities/service.entity';
 import { Closure } from './entities/closure.entity';
 import { appointmentsOfDay, Turn, turnsOfDay } from './turns';
@@ -103,8 +109,11 @@ export class AvailabilityService {
     const [{ taken, closed }, staff] = await Promise.all([
       this.findBusy(
         offers.map(({ business }) => business.id),
-        from,
-        days,
+        {
+          startTime: atMinute(from, 0),
+          // La última jornada puede cerrar después de medianoche.
+          endTime: atMinute(addDays(from, days - 1), LATEST_CLOSE),
+        },
         exceptBookingId,
       ),
       manager.find(StaffMember, {
@@ -176,18 +185,17 @@ export class AvailabilityService {
     );
   }
 
-  /** Reservas y cierres de esos días, agrupados por cancha o por quien atiende. */
+  /** Reservas y cierres de ese rato, agrupados por cancha o por quien atiende. */
   async findBusy(
     businessIds: string[],
-    from: string,
-    days: number,
+    { startTime, endTime }: Range,
     exceptBookingId?: string,
   ) {
     const { manager } = this.dataSource;
     const range = {
       businessId: In(businessIds),
-      startTime: LessThan(atMinute(addDays(from, days), 0)),
-      endTime: MoreThan(atMinute(from, 0)),
+      startTime: LessThan(endTime),
+      endTime: MoreThan(startTime),
     };
     const [bookings, closures] = await Promise.all([
       manager.find(Booking, {

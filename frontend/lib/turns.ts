@@ -1,4 +1,4 @@
-import { minuteOf, dayKey } from './format';
+import { dayKey, formatDay, minuteOf } from './format';
 import type { FreeTurn } from './types/api';
 
 export const MAX_TURNS = 3;
@@ -80,15 +80,24 @@ const PERIODS = [
   ['Noche', 18, 24],
 ] as const;
 
-/** Las horas de un día en mañana, tarde y noche. */
-export function byPeriod<T extends { startTime: string }>(hours: T[]) {
-  return PERIODS.map(([name, from, to]) => ({
-    name,
-    hours: hours.filter(({ startTime }) => {
-      const minute = minuteOf(startTime, dayKey(startTime));
-      return minute >= from * 60 && minute < to * 60;
-    }),
-  })).filter((period) => period.hours.length > 0);
+/** Las horas de una jornada en mañana, tarde, noche y lo que siga después de medianoche. */
+export function byPeriod<T extends { startTime: string }>(hours: T[], day: string) {
+  const late = hours.filter(({ startTime }) => dayKey(startTime) > day);
+  return [
+    ...PERIODS.map(([name, from, to]) => ({
+      name: name as string,
+      hours: hours.filter(({ startTime }) => {
+        const minute = minuteOf(startTime, day);
+        return minute >= from * 60 && minute < to * 60;
+      }),
+    })),
+    {
+      name: late.length
+        ? `Después de medianoche, ya ${formatDay(dayKey(late[0].startTime)).toLowerCase()}`
+        : '',
+      hours: late,
+    },
+  ].filter((period) => period.hours.length > 0);
 }
 
 /** El mismo redondeo a pesos que hace el servidor al crear la reserva. Cero si no pide anticipo. */

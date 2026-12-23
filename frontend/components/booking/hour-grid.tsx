@@ -2,8 +2,9 @@ import { Action, HourTile } from '@/components/kit';
 import { formatCents, formatTime } from '@/lib/format';
 import { byPeriod } from '@/lib/turns';
 
-/** Horas de un día en mañana, tarde y noche. El precio va arriba si es igual en todas. */
+/** Horas de un día por partes del día. El precio va arriba si es igual en todas. */
 export function HourGrid({
+  day,
   hours,
   selected,
   onSelect,
@@ -11,6 +12,7 @@ export function HourGrid({
   hidePrice,
   empty = 'No quedan horas libres este día.',
 }: {
+  day: string;
   hours: { startTime: string; totalCents: number }[];
   selected: string | null;
   onSelect: (startTime: string) => void;
@@ -32,7 +34,7 @@ export function HourGrid({
       </div>
     );
   }
-  return byPeriod(hours).map(({ name, hours: own }) => {
+  return byPeriod(hours, day).map(({ name, hours: own }) => {
     const [{ totalCents }] = own;
     const samePrice = own.every((hour) => hour.totalCents === totalCents);
     return (

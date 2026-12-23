@@ -67,6 +67,9 @@ export function addDays(day: string, days: number): string {
   return dayKey(new Date(Date.parse(startOfDay(day)) + days * DAY_MS));
 }
 
+/** 0 es domingo. */
+export const weekdayOf = (day: string): number => new Date(`${day}T00:00:00Z`).getUTCDay();
+
 export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(startOfDay(to)) - Date.parse(startOfDay(from))) / DAY_MS);
 }

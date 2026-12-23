@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { StepHeader } from '@/components/booking/step-header';
-import { addDays, dayKey, formatDateTime, isDay } from '@/lib/format';
+import { addDays, formatDateTime, isDay } from '@/lib/format';
 import { apiFetch } from '@/lib/server/api';
 import { getBookingByLink } from '@/lib/server/bookings';
 import { MAX_ADVANCE_DAYS } from '@/lib/turns';
@@ -22,9 +22,9 @@ export default async function MoveBookingPage({
 
   const { dia } = await searchParams;
   const now = new Date();
-  const today = dayKey(now);
+  const today = booking.businessToday;
   const isOpen = isDay(dia) && dia >= today && dia <= addDays(today, MAX_ADVANCE_DAYS);
-  const day = isOpen ? dia : dayKey(booking.startTime);
+  const day = isOpen ? dia : booking.day;
   const options = await apiFetch<MoveOption[]>(`/bookings/link/${link}/move-options`, {
     query: { day },
   });

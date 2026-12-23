@@ -57,20 +57,23 @@ export interface CourtGroup {
   durationMinutes: number;
   priceCents: number;
   nightPriceCents: number | null;
+  weekendPriceCents: number | null;
+  weekendNightPriceCents: number | null;
   courts: Service[];
 }
 
 export function groupCourts(courts: Service[]): CourtGroup[] {
   const groups = new Map<string, CourtGroup>();
   for (const court of [...courts].sort(byName)) {
-    const { id, kind, durationMinutes, priceCents, nightPriceCents } = court;
-    const key = [kind, durationMinutes, priceCents, nightPriceCents].join();
+    const { id, kind, durationMinutes } = court;
+    const { priceCents, nightPriceCents, weekendPriceCents, weekendNightPriceCents } = court;
+    const prices = { priceCents, nightPriceCents, weekendPriceCents, weekendNightPriceCents };
+    const key = [kind, durationMinutes, ...Object.values(prices)].join();
     const group = groups.get(key);
     if (group) group.courts.push(court);
     else {
       const label = courtKind(kind).label;
-      const values = { kind, durationMinutes, priceCents, nightPriceCents };
-      groups.set(key, { id, label, ...values, courts: [court] });
+      groups.set(key, { id, label, kind, durationMinutes, ...prices, courts: [court] });
     }
   }
   return [...groups.values()].sort((a, b) => a.priceCents - b.priceCents);

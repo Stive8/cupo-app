@@ -46,6 +46,18 @@ export class ServiceDataDto {
   @Max(MAX_PRICE, { message: MAX_MESSAGE })
   nightPriceCents?: number | null;
 
+  @IsOptional()
+  @IsInt()
+  @Min(MIN_PRICE, { message: MIN_MESSAGE })
+  @Max(MAX_PRICE, { message: MAX_MESSAGE })
+  weekendPriceCents?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(MIN_PRICE, { message: MIN_MESSAGE })
+  @Max(MAX_PRICE, { message: MAX_MESSAGE })
+  weekendNightPriceCents?: number | null;
+
   @OptionalNotNull()
   @IsIn(['COP'])
   currency?: string;

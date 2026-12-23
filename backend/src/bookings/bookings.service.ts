@@ -11,6 +11,7 @@ import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import {
+  And,
   DataSource,
   EntityManager,
   FindOptionsWhere,
@@ -19,6 +20,7 @@ import {
   LessThan,
   LessThanOrEqual,
   MoreThan,
+  MoreThanOrEqual,
   Not,
   Repository,
 } from 'typeorm';
@@ -46,16 +48,10 @@ import {
   BusinessStatus,
 } from '../businesses/entities/business.entity';
 import { StaffMember } from '../businesses/entities/staff-member.entity';
+import { workdayOf, workdayRange } from '../businesses/schedule';
 import { rulesOf } from '../businesses/verticals';
 import { lockContact } from '../common/lock-contact';
-import {
-  addDays,
-  atMinute,
-  dayOf,
-  lastBookableDay,
-  MINUTE_MS,
-  Range,
-} from '../common/time';
+import { dayOf, lastBookableDay, MINUTE_MS, Range } from '../common/time';
 import { formatCents } from '../common/money';
 import {
   Payment,
@@ -116,6 +112,9 @@ interface Claim {
   staffMember: StaffMember | null;
   range: Range & { totalCents: number };
 }
+
+const startsWithin = ({ startTime, endTime }: Range) =>
+  And(MoreThanOrEqual(startTime), LessThan(endTime));
 
 const isSameKind = (a: Service, b: Service) =>
   a.kind === b.kind && a.durationMinutes === b.durationMinutes;
@@ -362,7 +361,9 @@ export class BookingsService implements OnApplicationBootstrap {
       );
     }
 
-    const day = dayOf(startTime);
+    const sameDay = startsWithin(
+      workdayRange(business, workdayOf(business, startTime)),
+    );
     let best: ((typeof options)[number] & { load: number }) | null = null;
     for (const option of options) {
       const staffMemberId = option.staffMember.id;
@@ -379,8 +380,7 @@ export class BookingsService implements OnApplicationBootstrap {
         where: {
           staffMemberId,
           status: In(BUSY),
-          startTime: LessThan(atMinute(addDays(day, 1), 0)),
-          endTime: MoreThan(atMinute(day, 0)),
+          startTime: sameDay,
         },
       });
       if (!best || load < best.load) best = { ...option, load };
@@ -833,13 +833,15 @@ export class BookingsService implements OnApplicationBootstrap {
     userId: string,
     query: ListBookingsQueryDto = {},
   ): Promise<BookingView[]> {
-    await this.businessesService.findOneManaged(businessId, userId);
+    const business = await this.businessesService.findOneManaged(
+      businessId,
+      userId,
+    );
     if (query.day) {
       return this.findViews({
         businessId,
         status: In([BookingStatus.PENDING, ...PLAYED_OR_BOOKED]),
-        startTime: LessThan(atMinute(addDays(query.day, 1), 0)),
-        endTime: MoreThan(atMinute(query.day, 0)),
+        startTime: startsWithin(workdayRange(business, query.day)),
       });
     }
     if (query.upcoming) {
@@ -1378,6 +1380,7 @@ export class BookingsService implements OnApplicationBootstrap {
       paymentsOf.set(payment.bookingId, [...list, payment]);
     }
 
+    const now = new Date();
     return bookings.map((b) => {
       const own = paymentsOf.get(b.id) ?? [];
       const sum = (status: PaymentStatus) =>
@@ -1422,6 +1425,8 @@ export class BookingsService implements OnApplicationBootstrap {
             : null,
         startTime: b.startTime,
         endTime: b.endTime,
+        day: workdayOf(b.business, b.startTime),
+        businessToday: workdayOf(b.business, now),
         noShow: b.noShowAt !== null,
         serviceName: b.service.name,
         serviceKind: b.service.kind,

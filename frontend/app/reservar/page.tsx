@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { StepHeader } from '@/components/booking/step-header';
 import { Step } from '@/components/step';
 import { actionClass } from '@/components/kit';
+import { lateNightNote } from '@/lib/booking-text';
 import { groupCourts } from '@/lib/courts';
 import {
   dayKey,
@@ -19,6 +20,7 @@ import { sendsWhatsApp } from '@/lib/server/channels';
 import { heldAt } from '@/lib/server/last-booking';
 import { getSession } from '@/lib/server/session';
 import { IS_TRIAL } from '@/lib/server/site';
+import { workdayOf } from '@/lib/schedule';
 import {
   appointmentsOf,
   depositOf,
@@ -129,12 +131,16 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
 
   const turns = Math.min(MAX_TURNS, Math.max(1, Math.floor(Number(asked)) || 1));
 
+  const loadedBusiness = apiFetch<Business>(`/businesses/${negocio}`);
   const [business, services, free, known, whatsapp] = await Promise.all([
-    apiFetch<Business>(`/businesses/${negocio}`),
+    loadedBusiness,
     listCourts(negocio),
-    apiFetch<FreeByCourt | FreeByStaff>(`/agenda/${negocio}/free`, {
-      query: { from: dayKey(inicio), days: '1' },
-    }),
+    // Una hora de madrugada es de la jornada anterior, y eso lo dice el horario.
+    loadedBusiness.then((loaded) =>
+      apiFetch<FreeByCourt | FreeByStaff>(`/agenda/${negocio}/free`, {
+        query: { from: workdayOf(loaded, inicio), days: '1' },
+      }),
+    ),
     knownCustomer(),
     sendsWhatsApp(),
   ]).catch((error: unknown) => {
@@ -180,6 +186,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
     );
   }
 
+  const lateNight = lateNightNote(workdayOf(business, hour.startTime), hour.startTime);
   const refundUntil = new Date(Date.parse(hour.startTime) - DAY_MS);
   const depositCents = depositOf(hour.totalCents, business.depositPercentage);
   const policy =
@@ -223,6 +230,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
               <p className="letrero-2">
                 {formatRelativeDay(dayKey(hour.startTime))}, {formatTimeRange(hour)}
               </p>
+              {lateNight && <p className="font-semibold">{lateNight}</p>}
               <p>{what}</p>
               <p>
                 {business.name}, {business.address}

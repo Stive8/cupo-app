@@ -17,6 +17,7 @@ import {
   minutesBetween,
   plural,
 } from '@/lib/format';
+import { workdayOf } from '@/lib/schedule';
 import { cn, groupBy } from '@/lib/utils';
 import type {
   BoardTurn,
@@ -93,7 +94,7 @@ export function Agenda({
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   useAutoRefresh();
 
-  const today = dayKey(now);
+  const today = workdayOf(business, now);
   const closeSheet = () => setSheet(null);
 
   function open(nextDay: string, nextView: AgendaView = 'dia') {
@@ -186,6 +187,7 @@ export function Agenda({
                 key={board.day}
                 board={board}
                 bookings={bookings}
+                today={today}
                 now={now}
                 onBooking={(booking) => setSheet({ type: 'booking', booking })}
                 onMember={(member) => setSheet({ type: 'closeStaff', member })}
@@ -202,6 +204,7 @@ export function Agenda({
                 key={board.day}
                 board={board}
                 bookings={bookings}
+                today={today}
                 now={now}
                 onOpen={setSheet}
               />
@@ -368,11 +371,13 @@ const PX_PER_MINUTE = 1.2;
 function Board({
   board,
   bookings,
+  today,
   now,
   onOpen,
 }: {
   board: DayBoard;
   bookings: BookingView[];
+  today: string;
   now: string;
   onOpen: (sheet: OpenSheet) => void;
 }) {
@@ -386,6 +391,7 @@ function Board({
   return (
     <DayGrid
       day={board.day}
+      today={today}
       now={now}
       pxPerMinute={PX_PER_MINUTE}
       columns={board.services.map(({ service, turns }) => ({
@@ -497,7 +503,7 @@ function Upcoming({
       </p>
     );
   }
-  return [...groupBy(bookings, (booking) => dayKey(booking.startTime))].map(([day, list]) => (
+  return [...groupBy(bookings, (booking) => booking.day)].map(([day, list]) => (
     <section key={day}>
       <h2 className="border-b border-foreground pb-2 letrero-2">
         {formatRelativeDay(day, today)}
