@@ -181,7 +181,7 @@ export class BookingsService implements OnApplicationBootstrap {
       );
       const depositCents = this.calculateDeposit(
         range.totalCents,
-        business.depositPercentage,
+        await this.businessesService.findDeposit(business, manager),
       );
       const isFirm = depositCents === 0;
       if (isFirm) {

@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import {
   DataSource,
@@ -58,6 +59,7 @@ export class BusinessesService {
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectRepository(Business)
     private readonly businessesRepository: Repository<Business>,
+    private readonly config: ConfigService,
   ) {}
 
   /** Crea el negocio con sus canchas, o servicios y equipo, y lo publica. */
@@ -160,8 +162,12 @@ export class BusinessesService {
           order: { priceCents: 'ASC', name: 'ASC' },
         })
       : [];
+    const direct = await this.findWithDirectPayment(
+      businesses.map(({ id }) => id),
+    );
     return businesses.map((business) => ({
       ...business,
+      depositPercentage: this.depositOf(business, direct.has(business.id)),
       services: services.filter(
         (service) => service.businessId === business.id,
       ),
@@ -191,10 +197,35 @@ export class BusinessesService {
     id: string,
   ): Promise<Business & { hasDirectPayment: boolean }> {
     const business = await this.findOnePublic(id);
+    const hasDirectPayment = (await this.findDirectPayment(id)) !== null;
     return {
       ...business,
-      hasDirectPayment: (await this.findDirectPayment(id)) !== null,
+      depositPercentage: this.depositOf(business, hasDirectPayment),
+      hasDirectPayment,
     };
+  }
+
+  /** El anticipo que de verdad se le pide a quien reserva. */
+  async findDeposit(
+    business: Business,
+    manager: EntityManager,
+  ): Promise<number> {
+    const direct = await this.findDirectPayment(business.id, manager);
+    return this.depositOf(business, direct !== null);
+  }
+
+  /**
+   * Si nadie puede recibir el anticipo, no se pide: el negocio no pone su cuenta y
+   * los pagos por la app no están conectados. Lo que eligió se guarda para después.
+   */
+  private depositOf(
+    { depositPercentage }: Business,
+    hasDirectPayment: boolean,
+  ): number {
+    const hasOnlinePayments =
+      !!this.config.get<string>('WOMPI_PUBLIC_KEY') &&
+      !!this.config.get<string>('WOMPI_INTEGRITY_SECRET');
+    return hasDirectPayment || hasOnlinePayments ? depositPercentage : 0;
   }
 
   /** A dónde pagarle el anticipo al negocio; null si no lo recibe directo. */

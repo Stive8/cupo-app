@@ -28,8 +28,8 @@ export default function CancellationsPage() {
     >
       {IS_TRIAL && (
         <Note>
-          Cupo está en pruebas y los pagos por la app son simulados: ahí no hay nada que devolver. Si le
-          pagaste directo al negocio, sí es plata de verdad y él te la devuelve según estas reglas.
+          Cupo está en pruebas y no cobra nada. El anticipo se lo pagas directo al negocio: es plata
+          de verdad y él te la devuelve según estas reglas.
         </Note>
       )}
       <dl className="overflow-hidden rounded-[14px] border">

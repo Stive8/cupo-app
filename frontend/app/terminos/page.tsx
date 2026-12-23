@@ -18,8 +18,8 @@ export default function TermsPage() {
       {IS_TRIAL && (
         <InfoSection title="Cupo está en pruebas">
           <p>
-            Los pagos por la app son simulados: Cupo no cobra ni devuelve dinero. Si un negocio te da su
-            Nequi o su llave Bre-B, le pagas a él y ese pago sí es de verdad. Puede haber
+            Cupo no cobra ni devuelve dinero. Si un negocio pide anticipo, te da su Nequi o su llave
+            Bre-B, le pagas a él y ese pago es de verdad. Puede haber
             fallas, y los negocios publicados pueden ser de ejemplo. Antes de ir, confirma
             con el negocio.
           </p>

@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
@@ -249,6 +250,54 @@ describe('Rules that meet each other (e2e)', () => {
     expect(booked[0]).toBe(
       new Date(Date.parse(base.startTime) + 5 * WEEK).toISOString(),
     );
+  });
+
+  it('asks for no deposit while nobody could receive it', async () => {
+    const config = app.get(ConfigService);
+    const get = config.get.bind(config) as (key: string) => unknown;
+    const spy = jest
+      .spyOn(config, 'get')
+      .mockImplementation((key: string) =>
+        key.startsWith('WOMPI_') ? '' : get(key),
+      );
+    try {
+      const { id, serviceId } = await open({ depositPercentage: 30 });
+      const deposit = async () =>
+        (await http('get', `/businesses/${id}`).expect(200)).body.data
+          .depositPercentage;
+      const book = (hours: number, code?: string) =>
+        http('post', '/bookings').send({
+          ...customer,
+          serviceIds: [serviceId],
+          startTime: turnIn(hours),
+          totalCents: PRICE,
+          code,
+        });
+      const customer = newCustomer();
+      expect(await deposit()).toBe(0);
+      await book(50).expect(400);
+      const sent = await http('post', '/auth/phone/code')
+        .send({ phone: customer.customerPhone })
+        .expect(200);
+      const firm = await book(50, sent.body.data.testCode).expect(201);
+      expect(firm.body.data).toMatchObject({
+        status: 'confirmed',
+        depositCents: 0,
+      });
+
+      // Al poner la cuenta vuelve a pedirse lo que había elegido.
+      await http('patch', `/businesses/${id}`, owner.token)
+        .send({ directPayment: ACCOUNT })
+        .expect(200);
+      expect(await deposit()).toBe(30);
+      const paid = await book(60).expect(201);
+      expect(paid.body.data).toMatchObject({
+        status: 'pending',
+        depositCents: (PRICE * 30) / 100,
+      });
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('writes to the phone of the business when the owner left none', async () => {
