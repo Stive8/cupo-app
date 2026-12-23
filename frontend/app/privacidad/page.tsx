@@ -111,7 +111,8 @@ export default function PrivacyPage() {
         </p>
         <InfoList>
           <li>
-            Tu sesión, después de entrar. Dura 24 horas y se borra si cierras sesión.
+            Tu sesión, después de entrar. Dura 30 días si manejas un negocio y 24 horas si solo
+            reservas. Se borra si cierras sesión.
           </li>
           <li>
             Tu última reserva en este navegador, para mostrártela en la portada. Dura 6 meses. La

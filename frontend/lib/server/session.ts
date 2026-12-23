@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { redirect } from 'next/navigation';
-import { jwtVerify } from 'jose';
+import { decodeJwt, jwtVerify } from 'jose';
 import type { LoginResult, UserRole } from '../types/api';
 import { apiFetch, ApiError } from './api';
 
@@ -73,7 +73,8 @@ export async function openSession(path: string, body: unknown): Promise<NextResp
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 24,
+      // La cookie dura lo mismo que la sesión que abrió el backend.
+      expires: new Date(decodeJwt(result.accessToken).exp! * 1000),
     });
     return response;
   } catch (error) {
