@@ -41,7 +41,7 @@ export function TypeStep({ draft, change }: StepProps) {
               <CourtImage kind="football_5" className="h-16 w-24 shrink-0 rounded-[10px]" />
             )}
             <span>
-              <span className="block font-heading text-lg font-semibold">
+              <span className="block letrero-3">
                 {VERTICALS[vertical].name}
               </span>
               <span className="block text-muted-foreground">{VERTICALS[vertical].note}</span>
@@ -94,7 +94,7 @@ export function ServicesStep({ draft, change }: StepProps) {
             key={id}
             className={cn(
               'rounded-[14px] border',
-              offered ? 'border-primary bg-[#F8FBF9]' : 'border-[#C9D2CB]',
+              offered ? 'border-primary bg-muted' : 'border-line',
             )}
           >
             <button
@@ -103,7 +103,7 @@ export function ServicesStep({ draft, change }: StepProps) {
               onClick={() => edit(id, { offered: !offered })}
               className="flex min-h-15 w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] px-4 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
             >
-              <span className="min-w-0 font-heading text-lg font-semibold break-words">{name}</span>
+              <span className="min-w-0 letrero-3 break-words">{name}</span>
               <span
                 aria-hidden="true"
                 className={cn(
@@ -161,11 +161,11 @@ export function StaffStep({ draft, change }: StepProps) {
             return (
               <div
                 key={id}
-                className="flex flex-col gap-3 rounded-[14px] border border-[#C9D2CB] px-4 py-3.5"
+                className="flex flex-col gap-3 rounded-[14px] border border-line px-4 py-3.5"
               >
                 <div className="flex items-center gap-3">
                   <StaffAvatar name={name} position={position} />
-                  <h2 className="min-w-0 flex-1 font-heading text-lg font-semibold break-words">
+                  <h2 className="min-w-0 flex-1 letrero-3 break-words">
                     {name}
                   </h2>
                   <button

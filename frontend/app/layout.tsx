@@ -1,23 +1,17 @@
-import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, Bricolage_Grotesque, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Asap, Londrina_Solid } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { SessionNav } from "@/components/nav/session-nav";
 import { SiteFooter } from "@/components/nav/site-footer";
 import { IS_TRIAL } from "@/lib/server/site";
 import "./globals.css";
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  variable: "--font-sans",
-  subsets: ["latin"],
-});
+const asap = Asap({ variable: "--font-sans", subsets: ["latin"] });
 
-const bricolageGrotesque = Bricolage_Grotesque({
+/** Sale de los letreros pintados a mano de las calles. Un solo grosor: ver `letrero` en globals.css. */
+const londrinaSolid = Londrina_Solid({
   variable: "--font-heading",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+  weight: "400",
   subsets: ["latin"],
 });
 
@@ -28,6 +22,8 @@ export const metadata: Metadata = {
   robots: IS_TRIAL ? { index: false, follow: false } : undefined,
 };
 
+export const viewport: Viewport = { themeColor: "#FFC629" };
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -36,7 +32,7 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${plusJakartaSans.variable} ${bricolageGrotesque.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${asap.variable} ${londrinaSolid.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <SessionNav />

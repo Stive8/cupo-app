@@ -1,9 +1,9 @@
 'use client';
 
 import { useOptimistic, useState, useTransition } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BottomBar } from '@/components/booking/bottom-bar';
+import { GoLink } from '@/components/nav/going';
 import { HourGrid } from '@/components/booking/hour-grid';
 import { actionClass, Chip, SelectField } from '@/components/kit';
 import { WeekStrip } from '@/components/week-strip';
@@ -109,7 +109,7 @@ export function TurnPicker({
         className={cn('flex flex-col gap-5 transition-opacity', loading && 'opacity-50')}
         aria-busy={loading}
       >
-        <h2 className="font-heading text-xl font-semibold">{formatRelativeDay(day, today)}</h2>
+        <h2 className="letrero-2">{formatRelativeDay(day, today)}</h2>
         <HourGrid
           hours={hours}
           selected={startTime}
@@ -125,12 +125,13 @@ export function TurnPicker({
           title={formatTimeRange(chosen)}
           detail={[formatCents(chosen.totalCents), court?.name].filter(Boolean).join('. ')}
         >
-          <Link
+          <GoLink
+            way="seguir"
             href={linkWith('/reservar', { negocio: businessId, inicio: chosen.startTime })}
             className={actionClass('primary')}
           >
             Continuar
-          </Link>
+          </GoLink>
         </BottomBar>
       )}
     </div>

@@ -104,6 +104,13 @@ Todos los endpoints retornan:
   timestamp: string
 }
 
+## Identidad visual
+- La idea es el letrero de "Hay cupo". Amarillo (`cupo`) = hay cupo; ciruela (`primary`) = lo elegido y lo que se toca. No usar el amarillo para avisos: para eso está `notice`
+- El sitio de quien reserva lleva el encabezado amarillo, y el panel del negocio, ciruela
+- Títulos y horas en Londrina Solid (`letrero-1`, `-2`, `-3`, `tablita` en `globals.css`), que tiene un solo grosor; el resto en Asap
+- Cada negocio se muestra con su fachada (`components/storefront.tsx`): el nombre pintado sobre su cancha o junto al poste
+- Para pasar de pantalla se usa `GoLink` (avisa que está abriendo) y, en un recorrido, `Step` con `way="seguir"` o `"volver"`. El movimiento solo explica qué cambió, y se apaga con "reducir movimiento"
+
 ## Alcance — canchas y barberías
 - Empezó con **canchas deportivas (`sports_field`)**. El 2026-12-22 Brayhan pidió abrir ya **barberías (`barbershop`)** en el mismo sitio. Siguen maquillaje y veterinarias; salud queda de última y pide revisión legal (datos sensibles).
 - Se construye **primero el lado B2B** (negocio: perfil, canchas, agenda) y **después el B2C** (usuario: búsqueda, reserva, pago) — el B2C necesita datos reales creados por el B2B para probarse.

@@ -32,7 +32,7 @@ export default async function MoveBookingPage({
   return (
     <>
       <StepHeader back={`/r/${link}`} />
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">¿A qué hora la pasas?</h1>
+      <h1 className="letrero-1">¿A qué hora la pasas?</h1>
       <p className="mt-1.5 mb-5 text-muted-foreground">
         {booking.paidCents > 0 && 'Tu anticipo se conserva. '}
         {booking.staffName && `Sigue siendo con ${booking.staffName}. `}

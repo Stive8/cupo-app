@@ -46,7 +46,7 @@ export function CustomerFields({
         maxLength={120}
       />
       {suggestions.length > 0 && (
-        <div className="-mt-2.5 overflow-hidden rounded-[10px] border border-[#C9D2CB]">
+        <div className="-mt-2.5 overflow-hidden rounded-[10px] border border-line">
           {suggestions.map((customer) => (
             <button
               key={customer.key}

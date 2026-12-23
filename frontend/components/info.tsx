@@ -16,7 +16,7 @@ export function InfoPage({
 }) {
   return (
     <article className="mx-auto max-w-2xl px-5 py-10">
-      <h1 className="font-heading text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
+      <h1 className="letrero-1">
         {title}
       </h1>
       {since && <p className="mt-2 text-[15px] text-muted-foreground">Vigente desde el {since}</p>}
@@ -37,7 +37,7 @@ export function InfoSection({
 }) {
   return (
     <section id={id} className="flex scroll-mt-20 flex-col gap-3 leading-relaxed">
-      <h2 className="font-heading text-xl font-semibold">{title}</h2>
+      <h2 className="letrero-2">{title}</h2>
       {children}
     </section>
   );

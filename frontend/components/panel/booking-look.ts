@@ -9,18 +9,18 @@ interface BookingLook {
   soft: string;
 }
 
-const AMBER = 'bg-[#FFE3B3] text-[#5A3300]';
-const GRAY = 'bg-[#E6EAE7] text-[#46534B]';
+const UNPAID = 'bg-[#FFD3C2] text-notice-foreground';
+const GRAY = 'bg-closed text-muted-foreground';
 const PAID = 'bg-[#D3E9DB] text-[#12402A]';
 
 export function bookingLook(booking: BookingView): BookingLook {
-  if (booking.status === 'pending') return { label: 'Sin pagar', strong: AMBER, soft: AMBER };
+  if (booking.status === 'pending') return { label: 'Sin pagar', strong: UNPAID, soft: UNPAID };
   if (booking.noShow) return { label: 'No llegó', strong: GRAY, soft: GRAY };
   if (booking.balanceCents > 0) {
     return {
       label: `Debe ${formatCents(booking.balanceCents)}`,
       strong: 'bg-primary text-primary-foreground',
-      soft: 'bg-[#E2F0E7] text-[#154C31]',
+      soft: 'bg-accent text-accent-foreground',
     };
   }
   return { label: 'Pagó todo', strong: PAID, soft: PAID };

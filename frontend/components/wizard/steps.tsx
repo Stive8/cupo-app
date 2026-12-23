@@ -48,7 +48,7 @@ export type PhotoDrafts = Record<string, { file: File; url: string }>;
 export function Question({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div>
-      <h1 className="font-heading text-[28px] leading-[1.15] font-semibold tracking-tight text-pretty sm:text-[34px]">
+      <h1 className="letrero-1 text-pretty">
         {title}
       </h1>
       {children && <p className="mt-2 text-muted-foreground">{children}</p>}
@@ -141,7 +141,7 @@ export function PlaceStep({ draft, change, cities }: StepProps & { cities: City[
           </div>
         )}
         {matches.length > 0 && (
-          <div className="overflow-hidden rounded-[10px] border border-[#C9D2CB]">
+          <div className="overflow-hidden rounded-[10px] border border-line">
             {matches.map((city) => (
               <button
                 key={city.code}
@@ -156,7 +156,7 @@ export function PlaceStep({ draft, change, cities }: StepProps & { cities: City[
           </div>
         )}
         {!draft.city && query.trim().length > 1 && matches.length === 0 && (
-          <p role="status" className="font-semibold text-[#8A2508]">
+          <p role="status" className="font-semibold text-destructive">
             No hay ningún municipio con ese nombre. Revisa cómo lo escribiste.
           </p>
         )}
@@ -203,7 +203,7 @@ export function CourtsStep({ draft, change }: StepProps) {
           return (
             <div
               key={kind}
-              className={`flex items-center gap-3 rounded-[14px] border p-3 ${count ? 'border-primary' : 'border-[#C9D2CB]'}`}
+              className={`flex items-center gap-3 rounded-[14px] border p-3 ${count ? 'border-primary' : 'border-line'}`}
             >
               <CourtImage kind={kind} className="h-11 w-16.5 shrink-0 rounded-md" />
               <span className="flex-1 leading-tight font-semibold">{label}</span>
@@ -337,7 +337,7 @@ export function DurationStep({ draft, change }: StepProps) {
         ))}
       </div>
       <div>
-        <h2 className="mb-3 font-heading text-lg font-semibold">Así quedaría una noche</h2>
+        <h2 className="mb-3 letrero-3">Así quedaría una noche</h2>
         <ul className="flex gap-1">
           {evening.map(({ from, to }) => (
             <li
@@ -435,7 +435,7 @@ export function HoursStep({ draft, change }: StepProps) {
             <section key={label} className="flex flex-col gap-3.5 border-b py-4.5">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-heading text-[19px] font-semibold">{label}</h2>
+                  <h2 className="letrero-3">{label}</h2>
                   <p className="text-[15px] text-muted-foreground">
                     {isBarber
                       ? hours
@@ -578,7 +578,7 @@ export function PriceStep({ draft, change }: StepProps) {
         return (
           <fieldset key={group}>
             <legend className="mb-2">
-              <span className="mr-2.5 font-heading text-[19px] font-semibold">{label}</span>
+              <span className="mr-2.5 letrero-3">{label}</span>
               <span className="text-[15px] text-muted-foreground">
                 {isSplit
                   ? courts.map((court) => court.name).join(', ')
@@ -638,14 +638,14 @@ export function DepositStep({ draft, change }: StepProps) {
             >
               {percentage === 0 ? (
                 <span>
-                  <span className="block font-heading text-lg font-semibold">Sin anticipo</span>
+                  <span className="block letrero-3">Sin anticipo</span>
                   <span className="block text-muted-foreground">
                     Confirma con un código que le llega al celular
                   </span>
                 </span>
               ) : (
                 <>
-                  <span className="w-18 font-heading text-[28px] font-semibold">{percentage}%</span>
+                  <span className="w-18 letrero-1">{percentage}%</span>
                   <span>
                     <span className="block font-semibold">
                       Paga {formatCents(deposit)} al reservar
@@ -744,7 +744,7 @@ export function ReviewStep({
         )}
         <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-4.5 py-4">
           <div>
-            <h2 className="font-heading text-xl font-semibold">{draft.name}</h2>
+            <h2 className="letrero-2">{draft.name}</h2>
             <p className="text-muted-foreground">{place}</p>
           </div>
           <p>

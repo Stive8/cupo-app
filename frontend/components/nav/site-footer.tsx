@@ -5,7 +5,7 @@ import { OutsidePanel } from './outside-panel';
 export function SiteFooter() {
   return (
     <OutsidePanel>
-      <footer className="mt-10 border-t">
+      <footer className="border-t">
         <div className="mx-auto max-w-6xl px-5 py-5 sm:px-7">
           <InfoLinks />
           {IS_TRIAL && (

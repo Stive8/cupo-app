@@ -45,7 +45,7 @@ export function RegisterForm() {
 
   return (
     <div className="w-full max-w-md">
-      <h1 className="mb-6 font-heading text-3xl font-semibold tracking-tight">Crea la cuenta de tu negocio</h1>
+      <h1 className="mb-6 letrero-1">Crea la cuenta de tu negocio</h1>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4.5">
         <TextField label="Nombre completo" name="fullName" autoComplete="name" required />
         <TextField label="Correo" name="email" type="email" autoComplete="email" required />

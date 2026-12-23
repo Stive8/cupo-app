@@ -26,7 +26,7 @@ export function Customers({ customers, now }: { customers: CustomerSummary[]; no
   return (
     <>
       <div>
-        <h1 className="font-heading text-3xl leading-[1.15] font-semibold tracking-tight">
+        <h1 className="letrero-1">
           Clientes
         </h1>
         <p className="text-muted-foreground">Se guardan solos con cada reserva.</p>
@@ -58,7 +58,7 @@ export function Customers({ customers, now }: { customers: CustomerSummary[]; no
                 {plural(customer.bookings, 'reserva', 'reservas')}
               </span>
               {customer.noShows > 0 && (
-                <span className="block text-sm font-semibold text-[#8A2508]">
+                <span className="block text-sm font-semibold text-destructive">
                   No llegó {plural(customer.noShows, 'vez', 'veces')}
                 </span>
               )}

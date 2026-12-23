@@ -18,6 +18,7 @@ export function CitySelect({
   return (
     <SelectField
       label="¿En qué ciudad?"
+      className="border-2 border-primary font-semibold"
       value={selected ?? ''}
       onChange={({ target }) => {
         const query = new URLSearchParams({

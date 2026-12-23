@@ -21,10 +21,10 @@ export default async function BusinessPanelLayout({
   const businesses = await listManagedBusinesses(token);
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="border-b">
+    <div className="flex min-h-dvh flex-col [--raya:var(--cupo)]">
+      <header className="bg-primary text-white">
         <div className="mx-auto flex min-h-16 w-full max-w-[1120px] items-stretch gap-6 px-5">
-          <div className="flex items-center">
+          <div className="flex items-center text-cupo [--hueco:#fff]">
             <Logo href={`/panel/${business.id}`} />
           </div>
           <PanelNav businessId={business.id} isOwner={business.isOwner} />

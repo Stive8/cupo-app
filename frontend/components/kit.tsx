@@ -5,15 +5,15 @@ import { cn } from '@/lib/utils';
 const FOCUS = 'outline-none focus-visible:ring-3 focus-visible:ring-ring/40';
 
 const ACTION = {
-  primary: 'rounded-[10px] bg-primary px-6 text-primary-foreground hover:bg-[#154C31]',
-  secondary: 'rounded-[10px] border border-foreground bg-background px-5 hover:bg-muted',
-  danger: 'rounded-[10px] bg-destructive px-6 text-white hover:bg-[#82260B]',
+  primary: 'rounded-[10px] bg-primary px-6 text-primary-foreground hover:bg-primary-hover',
+  secondary: 'rounded-[10px] border-2 border-primary bg-background text-primary px-5 hover:bg-muted',
+  danger: 'rounded-[10px] bg-destructive px-6 text-white hover:bg-[#8F1C09]',
   link: 'px-1 text-primary underline underline-offset-[3px]',
 };
 
 export function actionClass(variant: keyof typeof ACTION = 'primary', className?: string): string {
   return cn(
-    'inline-flex min-h-12 cursor-pointer items-center justify-center text-center font-semibold transition-colors disabled:cursor-default disabled:opacity-50',
+    'inline-flex min-h-12 cursor-pointer items-center justify-center text-center font-semibold transition-[background-color,scale] duration-150 active:scale-[0.97] disabled:cursor-default disabled:active:scale-100 disabled:opacity-50',
     FOCUS,
     ACTION[variant],
     className,
@@ -96,8 +96,8 @@ export function Option({
       type="button"
       aria-pressed={selected}
       className={cn(
-        'flex w-full cursor-pointer flex-col rounded-[14px] border border-[#C9D2CB] bg-background p-4 text-left hover:border-foreground disabled:cursor-default disabled:opacity-50',
-        'aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:shadow-[inset_0_0_0_1px_var(--primary)]',
+        'flex w-full cursor-pointer flex-col rounded-[14px] border border-line bg-background p-4 text-left hover:border-foreground disabled:cursor-default disabled:opacity-50',
+        'transition-colors aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:shadow-[inset_0_0_0_1px_var(--primary)]',
         FOCUS,
         className,
       )}
@@ -116,7 +116,7 @@ export function Chip({
       type="button"
       aria-pressed={selected}
       className={cn(
-        'min-h-11 cursor-pointer rounded-[10px] border border-input px-3.5 font-semibold hover:border-foreground disabled:cursor-default disabled:opacity-50',
+        'min-h-11 cursor-pointer rounded-[10px] border border-input px-3.5 font-semibold transition-colors hover:border-foreground disabled:cursor-default disabled:opacity-50',
         'aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground',
         FOCUS,
         className,
@@ -138,6 +138,11 @@ export function RoundButton({ className, ...props }: ComponentProps<'button'>) {
       {...props}
     />
   );
+}
+
+/** Un rato con cupo. Con `aria-pressed`, el elegido. */
+export function HourTile({ className, ...props }: ComponentProps<'button'>) {
+  return <button type="button" className={cn('tablita', className)} {...props} />;
 }
 
 /** Dos o tres opciones pegadas, para cambiar de vista. */
@@ -176,14 +181,14 @@ export function Segmented<T extends string>({
 export function ErrorText({ children }: { children?: string }) {
   if (!children) return null;
   return (
-    <p role="alert" className="rounded-[10px] bg-[#FDEAE4] px-4 py-3 font-semibold text-[#8A2508]">
+    <p role="alert" className="rounded-[10px] bg-notice px-4 py-3 font-semibold text-destructive">
       {children}
     </p>
   );
 }
 
 export function Note({ children }: { children: ReactNode }) {
-  return <p className="rounded-[10px] bg-[#FFF1DC] px-3.5 py-2.5 text-[#6B3D00]">{children}</p>;
+  return <p className="rounded-[10px] bg-accent px-3.5 py-2.5">{children}</p>;
 }
 
 /** Dato con su nombre a la izquierda. */
@@ -198,7 +203,7 @@ export function Detail({ label, children }: { label: string; children: ReactNode
 
 export function SectionTitle({ children }: { children: ReactNode }) {
   return (
-    <h2 className="border-b border-foreground pb-2 font-heading text-xl font-semibold">
+    <h2 className="border-b-2 border-foreground pb-2 letrero-2">
       {children}
     </h2>
   );

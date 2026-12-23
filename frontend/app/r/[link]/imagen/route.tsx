@@ -10,7 +10,7 @@ import { getBookingByLink } from '@/lib/server/bookings';
 
 const WIDTH = 1080;
 const HEIGHT = 1350;
-const COURT_HEIGHT = 560;
+const COURT_HEIGHT = 460;
 
 const font = (file: string) => readFile(join(process.cwd(), 'assets/fonts', file));
 
@@ -32,8 +32,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ link: stri
   const isBarbershop = booking.businessVertical === 'barbershop';
   const { color, lines } = courtKind(booking.serviceKind);
   const [heading, body] = await Promise.all([
-    font('BricolageGrotesque-SemiBold.ttf'),
-    font('PlusJakartaSans-Medium.ttf'),
+    font('LondrinaSolid-Regular.ttf'),
+    font('Asap-Medium.ttf'),
   ]);
 
   return new ImageResponse(
@@ -43,8 +43,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ link: stri
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        background: '#fff',
-        color: '#17211B',
+        background: '#4A1240',
+        color: '#fff',
         fontFamily: 'Body',
         fontSize: 42,
       }}
@@ -58,7 +58,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ link: stri
           background: isBarbershop ? POLE_BACKGROUND : color,
         }}
       >
-        <svg width={840} height={560} viewBox="0 0 120 80">
+        <svg width={690} height={460} viewBox="0 0 120 80">
           {isBarbershop ? (
             BarberPole()
           ) : (
@@ -76,10 +76,10 @@ export async function GET(_: Request, { params }: { params: Promise<{ link: stri
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', alignItems: 'center', color: '#1D6240' }}>
+          <div style={{ display: 'flex', alignItems: 'center', color: '#fff' }}>
             <svg width={56} height={56} viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="12" fill="#1D6240" />
-              <path d="M7 12.5L10.5 16L17 9" fill="none" stroke="#fff" strokeWidth="2.4" />
+              <circle cx="12" cy="12" r="12" fill="#FFC629" />
+              <path d="M7 12.5L10.5 16L17 9" fill="none" stroke="#4A1240" strokeWidth="3" />
             </svg>
             <span style={{ marginLeft: 20 }}>Reserva confirmada</span>
           </div>
@@ -89,28 +89,47 @@ export async function GET(_: Request, { params }: { params: Promise<{ link: stri
               flexDirection: 'column',
               margin: '28px 0 32px',
               fontFamily: 'Heading',
-              fontSize: 80,
-              lineHeight: 1.12,
-              letterSpacing: '-0.02em',
+              fontSize: 108,
+              lineHeight: 1,
+              color: '#FFC629',
             }}
           >
             <span>{fullDay(booking)}</span>
             <span>{formatTimeRange(booking)}</span>
           </div>
           <div style={{ display: 'block', lineClamp: 1 }}>{plain(whatOf(booking))}</div>
-          <div style={{ display: 'block', lineClamp: 1, marginTop: 10 }}>{plain(booking.businessName)}</div>
-          <div style={{ display: 'block', lineClamp: 2, marginTop: 10, color: '#536158' }}>
+          <div style={{ display: 'block', lineClamp: 1, marginTop: 10 }}>
+            {plain(booking.businessName)}
+          </div>
+          <div style={{ display: 'block', lineClamp: 2, marginTop: 10 }}>
             {plain(placeOf(booking))}
           </div>
         </div>
-        <div style={{ display: 'flex', fontFamily: 'Heading', color: '#1D6240' }}>Cupo</div>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            fontFamily: 'Heading',
+            fontSize: 60,
+            color: '#FFC629',
+          }}
+        >
+          <svg width={52} height={52} viewBox="0 0 24 24" style={{ marginRight: 16 }}>
+            <path
+              d="M12 1a11 11 0 1 0 9.5 16.5l-5.2-3A5 5 0 1 1 16.3 9.5l5.2-3A11 11 0 0 0 12 1Z"
+              fill="#FFC629"
+            />
+            <circle cx="19.5" cy="12" r="3.2" fill="#fff" />
+          </svg>
+          Cupo
+        </div>
       </div>
     </div>,
     {
       width: WIDTH,
       height: HEIGHT,
       fonts: [
-        { name: 'Heading', data: heading, weight: 600 },
+        { name: 'Heading', data: heading, weight: 400 },
         { name: 'Body', data: body, weight: 500 },
       ],
       headers: { 'Cache-Control': 'private, no-store' },

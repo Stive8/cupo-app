@@ -42,7 +42,7 @@ export function CodeForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{title}</h1>
+      <h1 className="letrero-1">{title}</h1>
       {testCode ? (
         <Note>
           Modo de pruebas: no se envía WhatsApp. Tu código es <strong>{testCode}</strong>.
