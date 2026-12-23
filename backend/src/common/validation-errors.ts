@@ -19,6 +19,8 @@ const LABELS: Record<string, string> = {
   durationMinutes: 'la duración',
   priceCents: 'el precio',
   nightPriceCents: 'el precio de noche',
+  weekendPriceCents: 'el precio de fin de semana',
+  weekendNightPriceCents: 'el precio de noche del fin de semana',
   nightStartsAt: 'la hora en que empieza la noche',
   depositPercentage: 'el anticipo',
   amountCents: 'el valor',

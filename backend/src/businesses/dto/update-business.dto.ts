@@ -13,6 +13,7 @@ const NULLABLE = [
   'lng',
   'metadata',
   'nightStartsAt',
+  'holidayHours',
 ] as const;
 
 export class UpdateBusinessDto extends IntersectionType(

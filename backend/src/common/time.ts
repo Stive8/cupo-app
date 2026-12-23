@@ -3,6 +3,9 @@ import { APP_TIME_ZONE, APP_UTC_OFFSET, MAX_ADVANCE_DAYS } from './constants';
 export const MINUTE_MS = 60_000;
 export const DAY_MINUTES = 24 * 60;
 
+/** Lo más tarde que cierra un día: las 5 a. m. del siguiente. */
+export const LATEST_CLOSE = DAY_MINUTES + 5 * 60;
+
 /** Día en Colombia como YYYY-MM-DD. */
 export const dayOf = (date: Date): string =>
   date.toLocaleDateString('en-CA', { timeZone: APP_TIME_ZONE });
@@ -11,9 +14,9 @@ export const dayOf = (date: Date): string =>
 export const atMinute = (day: string, minute: number): Date =>
   new Date(Date.parse(`${day}T00:00:00${APP_UTC_OFFSET}`) + minute * MINUTE_MS);
 
-/** Minutos transcurridos del día en Colombia. */
-export const minuteOf = (date: Date): number =>
-  (date.getTime() - atMinute(dayOf(date), 0).getTime()) / MINUTE_MS;
+/** Minutos desde que empezó ese día en Colombia; más de 1440 si ya es otro. */
+export const minuteFrom = (day: string, date: Date): number =>
+  (date.getTime() - atMinute(day, 0).getTime()) / MINUTE_MS;
 
 /** 0 = domingo … 6 = sábado. */
 export const weekdayOf = (day: string): number =>

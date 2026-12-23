@@ -11,7 +11,6 @@ import {
 import { Action, Chip, ErrorText, SelectField } from '@/components/kit';
 import { Sheet } from '@/components/sheet';
 import {
-  addDays,
   dayKey,
   formatCents,
   formatDay,
@@ -221,8 +220,8 @@ export function CloseStaffSheet({
   const scope = member ? { staffMemberId: member.id } : {};
   const wholeDay: TurnRange = {
     ...scope,
-    startTime: startOfDay(board.day),
-    endTime: startOfDay(addDays(board.day, 1)),
+    startTime: board.startTime,
+    endTime: board.endTime,
   };
 
   /** Al deshacer se abre solo lo que estaba libre, no lo que ya estaba cerrado. */

@@ -37,6 +37,13 @@ export class Service {
   @Column({ name: 'night_price_cents', type: 'int', nullable: true })
   nightPriceCents: number | null;
 
+  /** Precio de sábados, domingos y festivos; null si es el mismo de siempre. */
+  @Column({ name: 'weekend_price_cents', type: 'int', nullable: true })
+  weekendPriceCents: number | null;
+
+  @Column({ name: 'weekend_night_price_cents', type: 'int', nullable: true })
+  weekendNightPriceCents: number | null;
+
   /** Cambia con cada foto; null si no tiene. */
   @Column({ name: 'photo_updated_at', type: 'timestamptz', nullable: true })
   photoUpdatedAt: Date | null;

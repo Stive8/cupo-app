@@ -6,14 +6,14 @@ import { updateBusiness, updateCourt, type BusinessInput } from '@/app/panel/act
 import { Action, ErrorText } from '@/components/kit';
 import { notify, useSubmit } from '@/components/panel/use-submit';
 import type { City } from '@/lib/types/api';
-import { problemIn, toBusinessInput, type Draft } from './draft';
+import { problemIn, toBusinessInput, toPriceInput, type CourtDraft, type Draft } from './draft';
 import type { EditableStep } from './editable';
 import { DepositStep, HoursStep, NameStep, PlaceStep, PriceStep } from './steps';
 
 const FIELDS: Record<EditableStep, (keyof BusinessInput)[]> = {
   nombre: ['name', 'phone'],
   lugar: ['cityCode', 'address'],
-  horario: ['openingHours'],
+  horario: ['openingHours', 'hasHolidayHours', 'holidayHours'],
   precio: ['nightStartsAt'],
   anticipo: ['depositPercentage'],
 };
@@ -45,11 +45,12 @@ export function BusinessEditor({
       // Primero las canchas: si algo falla, el negocio no queda cobrando un precio que no existe.
       for (const [i, court] of draft.courts.entries()) {
         const before = initial.courts[i];
-        if (court.price === before.price && court.nightPrice === before.nightPrice) continue;
-        const result = await updateCourt(court.id, {
-          priceCents: court.price * 100,
-          nightPriceCents: court.nightPrice ? court.nightPrice * 100 : null,
-        });
+        // El de noche se conserva aunque hoy no se use, por si vuelve a cobrarlo.
+        const toInput = (each: CourtDraft, { hasWeekendPrice }: Draft) =>
+          toPriceInput(each, { hasNightPrice: each.nightPrice > 0, hasWeekendPrice });
+        const prices = toInput(court, draft);
+        if (JSON.stringify(prices) === JSON.stringify(toInput(before, initial))) continue;
+        const result = await updateCourt(court.id, prices);
         if (!result.ok) return result;
       }
     }

@@ -35,6 +35,9 @@ export interface CourtInput {
   durationMinutes: number;
   priceCents: number;
   nightPriceCents: number | null;
+  /** De sábados, domingos y festivos; null si es el mismo de siempre. */
+  weekendPriceCents: number | null;
+  weekendNightPriceCents: number | null;
 }
 
 export interface BusinessInput {
@@ -43,6 +46,8 @@ export interface BusinessInput {
   phone: string;
   cityCode: string;
   openingHours: DayHours[];
+  hasHolidayHours: boolean;
+  holidayHours: DayHours;
   nightStartsAt: number | null;
   depositPercentage: number;
 }

@@ -6,13 +6,28 @@ import { createCourt, removeCourt, updateCourt } from '@/app/panel/actions';
 import { CourtImage, photoUrl } from '@/components/court-image';
 import { Action, Chip, ErrorText, Option, TextField } from '@/components/kit';
 import { Sheet } from '@/components/sheet';
-import { DURATIONS, PhotoInput, PriceField } from '@/components/wizard/steps';
-import { priceProblem } from '@/components/wizard/draft';
+import { DURATIONS, PhotoInput, PriceFields } from '@/components/wizard/steps';
+import { priceProblem, toPriceInput, type Prices } from '@/components/wizard/draft';
 import { COURT_KINDS, courtKind, nextCourtName } from '@/lib/courts';
-import { formatDuration, formatMinute } from '@/lib/format';
+import { formatDuration } from '@/lib/format';
 import { uploadPhoto } from '@/lib/photos';
 import type { ManagedBusiness, Service } from '@/lib/types/api';
 import { notify, useSubmit } from './use-submit';
+
+/** Los precios de una cancha en pesos; lo que no tenga aparte empieza igual al de siempre. */
+function pricesOf(court?: Service): Prices {
+  const price = court?.priceCents ?? 0;
+  const nightPrice = court?.nightPriceCents ?? price;
+  const weekendPrice = court?.weekendPriceCents ?? price;
+  const weekendNightPrice =
+    court?.weekendNightPriceCents ?? court?.weekendPriceCents ?? nightPrice;
+  return {
+    price: price / 100,
+    nightPrice: nightPrice / 100,
+    weekendPrice: weekendPrice / 100,
+    weekendNightPrice: weekendNightPrice / 100,
+  };
+}
 
 /** Agrega una cancha, o edita la que recibe. */
 export function CourtSheet({
@@ -33,14 +48,14 @@ export function CourtSheet({
   const twin = court ?? courts.find((other) => other.kind === kind) ?? courts[0];
   const [name, setName] = useState(court?.name ?? nextCourtName(courts));
   const [duration, setDuration] = useState(twin?.durationMinutes ?? 60);
-  const [price, setPrice] = useState((twin?.priceCents ?? 0) / 100);
-  const [nightPrice, setNightPrice] = useState(
-    (twin?.nightPriceCents ?? twin?.priceCents ?? 0) / 100,
-  );
+  const [prices, setPrices] = useState(() => pricesOf(twin));
   const [uploading, setUploading] = useState(false);
   const [removing, setRemoving] = useState(false);
 
-  const hasNight = business.nightStartsAt !== null;
+  const rules = {
+    hasNightPrice: business.nightStartsAt !== null,
+    hasWeekendPrice: courts.some((other) => other.weekendPriceCents !== null),
+  };
   const durations = [...new Set([...DURATIONS, duration])].sort((a, b) => a - b);
 
   function chooseKind(next: string) {
@@ -49,21 +64,19 @@ export function CourtSheet({
     const same = courts.find((other) => other.kind === next);
     if (court || !same) return;
     setDuration(same.durationMinutes);
-    setPrice(same.priceCents / 100);
-    setNightPrice((same.nightPriceCents ?? same.priceCents) / 100);
+    setPrices(pricesOf(same));
   }
 
   function save(event: FormEvent) {
     event.preventDefault();
     if (!name.trim()) return setError('Escribe un nombre.');
-    const problem = priceProblem(price, hasNight ? nightPrice : null);
+    const problem = priceProblem(prices, rules);
     if (problem) return setError(problem);
     const input = {
       name,
       kind,
       durationMinutes: duration,
-      priceCents: price * 100,
-      nightPriceCents: hasNight ? nightPrice * 100 : null,
+      ...toPriceInput(prices, rules),
     };
     submit(
       () => (court ? updateCourt(court.id, input) : createCourt(business.id, input)),
@@ -171,28 +184,15 @@ export function CourtSheet({
             ))}
           </div>
         </div>
-        <PriceField
-          label={
-            hasNight
-              ? `Precio hasta las ${formatMinute(business.nightStartsAt!)}`
-              : 'Precio por partido'
-          }
-          value={price}
-          onChange={(pesos) => {
-            setPrice(pesos);
+        <PriceFields
+          prices={prices}
+          rules={rules}
+          nightStartsAt={business.nightStartsAt ?? 0}
+          onChange={(patch) => {
+            setPrices((current) => ({ ...current, ...patch }));
             setError('');
           }}
         />
-        {hasNight && (
-          <PriceField
-            label={`Precio desde las ${formatMinute(business.nightStartsAt!)}`}
-            value={nightPrice}
-            onChange={(pesos) => {
-              setNightPrice(pesos);
-              setError('');
-            }}
-          />
-        )}
         {court && (
           <p className="text-[15px] text-muted-foreground">
             Aplica a los turnos libres. Las reservas hechas conservan su hora y su precio.

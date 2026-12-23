@@ -18,6 +18,7 @@ import {
   BusinessVertical,
 } from './entities/business.entity';
 import { StaffMember } from './entities/staff-member.entity';
+import { hasOverlappingDays } from './schedule';
 import { rulesOf } from './verticals';
 import { CreateBusinessDto } from './dto/create-business.dto';
 import { UpdateBusinessDto } from './dto/update-business.dto';
@@ -60,17 +61,18 @@ export class BusinessesService {
       throw new BadRequestException('Elige servicios de este negocio');
     }
 
+    const draft = this.businessesRepository.create({
+      ...dto,
+      city: findCity(dto.cityCode)!.name,
+      ownerId,
+      vertical,
+      depositPercentage,
+      status: BusinessStatus.ACTIVE,
+    });
+    this.assertSchedule(draft);
+
     return this.dataSource.transaction(async (manager) => {
-      const business = await manager.save(
-        manager.create(Business, {
-          ...dto,
-          city: findCity(dto.cityCode)!.name,
-          ownerId,
-          vertical,
-          depositPercentage,
-          status: BusinessStatus.ACTIVE,
-        }),
-      );
+      const business = await manager.save(draft);
       const saved = await manager.save(
         services.map((service) =>
           manager.create(Service, { ...service, businessId: business.id }),
@@ -199,8 +201,18 @@ export class BusinessesService {
       dto.depositPercentage ?? business.depositPercentage,
     );
     Object.assign(business, dto);
+    this.assertSchedule(business);
     if (dto.cityCode) business.city = findCity(dto.cityCode)!.name;
     return this.businessesRepository.save(business);
+  }
+
+  /** Dos jornadas que se pisan ofrecerían la misma hora dos veces. */
+  private assertSchedule(business: Business): void {
+    if (hasOverlappingDays(business)) {
+      throw new BadRequestException(
+        'Una noche cierra después de la hora en que abres al día siguiente',
+      );
+    }
   }
 
   /** Sin anticipo no hay nada que perder al faltar: solo donde el negocio lo asume. */

@@ -23,6 +23,7 @@ const LABEL = { free: 'Libre', closed: 'Cerrado', past: 'Sin citas' };
 export function StaffAgenda({
   board,
   bookings,
+  today,
   now,
   onRange,
   onBooking,
@@ -30,6 +31,7 @@ export function StaffAgenda({
 }: {
   board: DayBoard;
   bookings: BookingView[];
+  today: string;
   now: string;
   /** `tapped`: la hora que se tocó dentro del espacio. */
   onRange: (member: StaffDay, range: StaffRange, tapped: string) => void;
@@ -46,6 +48,7 @@ export function StaffAgenda({
   return (
     <DayGrid
       day={board.day}
+      today={today}
       now={now}
       pxPerMinute={PX_PER_MINUTE}
       columns={board.staff.map((member) => {

@@ -15,6 +15,7 @@ import {
   plainText,
   plural,
 } from '@/lib/format';
+import { LATEST_CLOSE } from '@/lib/schedule';
 import { groupBy } from '@/lib/utils';
 import { VERTICALS } from '@/lib/verticals';
 import type { City, DayHours } from '@/lib/types/api';
@@ -24,9 +25,12 @@ import {
   isBarbershop,
   offeredServices,
   sameWeekdays,
+  toPriceInput,
   WEEKDAYS,
   type CourtDraft,
   type Draft,
+  type PriceRules,
+  type Prices,
   type StepName,
 } from './draft';
 import {
@@ -182,6 +186,8 @@ export function CourtsStep({ draft, change }: StepProps) {
       durationMinutes: draft.durationMinutes,
       price: twin?.price ?? 0,
       nightPrice: twin?.nightPrice ?? 0,
+      weekendPrice: twin?.weekendPrice ?? 0,
+      weekendNightPrice: twin?.weekendNightPrice ?? 0,
       group: kind,
     };
     change({ courts: [...draft.courts, court] });
@@ -361,6 +367,7 @@ export function DurationStep({ draft, change }: StepProps) {
   );
 }
 
+const DAY_MINUTES = 24 * 60;
 const HALF_HOUR = 30;
 const MIN_OPEN = 120;
 
@@ -384,17 +391,21 @@ function TimeSelect({
   to: number;
   onChange: (minute: number) => void;
 }) {
+  const options = timeOptions(from, to, value);
+  const nextDay = options.filter((minute) => minute > DAY_MINUTES);
+  const toOption = (minute: number) => (
+    <option key={minute} value={minute}>
+      {formatMinute(minute)}
+    </option>
+  );
   return (
     <SelectField
       label={label}
       value={value}
       onChange={(event) => onChange(Number(event.target.value))}
     >
-      {timeOptions(from, to, value).map((minute) => (
-        <option key={minute} value={minute}>
-          {formatMinute(minute)}
-        </option>
-      ))}
+      {options.filter((minute) => minute <= DAY_MINUTES).map(toOption)}
+      {nextDay.length > 0 && <optgroup label="Del otro día">{nextDay.map(toOption)}</optgroup>}
     </SelectField>
   );
 }
@@ -412,11 +423,114 @@ function describeHours(hours: DayHours, durations: number[]): string {
     : 'No alcanza para un partido';
 }
 
+function Switch({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={onChange}
+      className="group flex h-11 w-14 shrink-0 cursor-pointer items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+    >
+      <span className="flex h-8 w-14 rounded-full bg-input p-1 transition-colors group-aria-checked:bg-primary">
+        <span className="size-6 rounded-full bg-white transition-transform group-aria-checked:translate-x-6 motion-reduce:transition-none" />
+      </span>
+    </button>
+  );
+}
+
+/** Si abre esos días, y de qué hora a qué hora. */
+function DaySection({
+  label,
+  hours,
+  initial,
+  durations,
+  onChange,
+}: {
+  label: string;
+  hours: DayHours;
+  /** Con lo que empieza al prenderlo. */
+  initial: DayHours;
+  /** Lo que duran los partidos; vacío en una barbería. */
+  durations: number[];
+  onChange: (hours: DayHours) => void;
+}) {
+  const unused =
+    hours && durations.length === 1 ? (hours.close - hours.open) % durations[0] : 0;
+  return (
+    <section className="flex flex-col gap-3.5 border-b py-4.5">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="letrero-3">{label}</h2>
+          <p className="text-[15px] text-muted-foreground">
+            {durations.length > 0
+              ? describeHours(hours, durations)
+              : hours
+                ? `De ${formatMinute(hours.open)} a ${formatMinute(hours.close)}`
+                : 'Cerrado'}
+          </p>
+        </div>
+        <Switch
+          label={`Abrir ${label.toLowerCase()}`}
+          checked={hours !== null}
+          onChange={() => onChange(hours ? null : initial)}
+        />
+      </div>
+      {hours && (
+        <div className="grid grid-cols-2 gap-3">
+          <TimeSelect
+            label="Abre"
+            value={hours.open}
+            from={5 * 60}
+            to={20 * 60}
+            onChange={(open) =>
+              onChange({
+                open,
+                close: Math.min(Math.max(hours.close, open + MIN_OPEN), open + DAY_MINUTES),
+              })
+            }
+          />
+          <TimeSelect
+            label="Cierra"
+            value={hours.close}
+            from={7 * 60}
+            to={LATEST_CLOSE}
+            onChange={(close) =>
+              onChange({
+                open: Math.max(Math.min(hours.open, close - MIN_OPEN), close - DAY_MINUTES),
+                close,
+              })
+            }
+          />
+        </div>
+      )}
+      {hours && unused > 0 && (
+        <Note>
+          Quedan {unused} minutos sin usar al final. Con partidos de {formatDuration(durations[0])}{' '}
+          te conviene cerrar a las {formatMinute(hours.close - unused)}.
+        </Note>
+      )}
+    </section>
+  );
+}
+
 export function HoursStep({ draft, change }: StepProps) {
   const [separate, setSeparate] = useState(() => !sameWeekdays(draft.hours));
-  const isBarber = isBarbershop(draft);
   const courtDurations = [...new Set(draft.courts.map((court) => court.durationMinutes))];
-  const durations = courtDurations.length ? courtDurations : [draft.durationMinutes];
+  const durations = isBarbershop(draft)
+    ? []
+    : courtDurations.length
+      ? courtDurations
+      : [draft.durationMinutes];
 
   const setDays = (days: number[], hours: DayHours) =>
     change({ hours: draft.hours.map((current, day) => (days.includes(day) ? hours : current)) });
@@ -424,81 +538,53 @@ export function HoursStep({ draft, change }: StepProps) {
   return (
     <>
       <Question title="¿A qué horas abres?">
-        Este horario se repite todas las semanas. Los días especiales los cierras desde la agenda.
+        Este horario se repite todas las semanas. Si cierras después de medianoche, esas horas salen
+        en la agenda del día en que abriste.
       </Question>
       <div>
-        {dayGroups(separate).map(({ label, days }) => {
-          const hours = draft.hours[days[0]];
-          const unused =
-            hours && !isBarber && durations.length === 1 ? (hours.close - hours.open) % durations[0] : 0;
-          return (
-            <section key={label} className="flex flex-col gap-3.5 border-b py-4.5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="letrero-3">{label}</h2>
-                  <p className="text-[15px] text-muted-foreground">
-                    {isBarber
-                      ? hours
-                        ? `De ${formatMinute(hours.open)} a ${formatMinute(hours.close)}`
-                        : 'Cerrado'
-                      : describeHours(hours, durations)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={hours !== null}
-                  aria-label={`Abrir ${label.toLowerCase()}`}
-                  onClick={() => setDays(days, hours ? null : DEFAULT_HOURS[days[0]])}
-                  className="group flex h-11 w-14 shrink-0 cursor-pointer items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-                >
-                  <span className="flex h-8 w-14 rounded-full bg-input p-1 transition-colors group-aria-checked:bg-primary">
-                    <span className="size-6 rounded-full bg-white transition-transform group-aria-checked:translate-x-6 motion-reduce:transition-none" />
-                  </span>
-                </button>
-              </div>
-              {hours && (
-                <div className="grid grid-cols-2 gap-3">
-                  <TimeSelect
-                    label="Abre"
-                    value={hours.open}
-                    from={5 * 60}
-                    to={20 * 60}
-                    onChange={(open) =>
-                      setDays(days, { open, close: Math.max(hours.close, open + MIN_OPEN) })
-                    }
-                  />
-                  <TimeSelect
-                    label="Cierra"
-                    value={hours.close}
-                    from={7 * 60}
-                    to={24 * 60}
-                    onChange={(close) =>
-                      setDays(days, { open: Math.min(hours.open, close - MIN_OPEN), close })
-                    }
-                  />
-                </div>
-              )}
-              {hours && unused > 0 && (
-                <Note>
-                  Quedan {unused} minutos sin usar al final. Con partidos de{' '}
-                  {formatDuration(durations[0])} te conviene cerrar a las{' '}
-                  {formatMinute(hours.close - unused)}.
-                </Note>
-              )}
-            </section>
-          );
-        })}
-        <Action
-          variant="link"
-          className="mt-3"
-          onClick={() => {
-            if (separate) setDays(WEEKDAYS, draft.hours[1]);
-            setSeparate(!separate);
-          }}
-        >
-          {separate ? 'Usar el mismo horario de lunes a viernes' : 'Poner un horario distinto cada día'}
-        </Action>
+        {dayGroups(separate).map(({ label, days }) => (
+          <DaySection
+            key={label}
+            label={label}
+            hours={draft.hours[days[0]]}
+            initial={DEFAULT_HOURS[days[0]]}
+            durations={durations}
+            onChange={(hours) => setDays(days, hours)}
+          />
+        ))}
+        {draft.hasHolidayHours && (
+          <DaySection
+            label="Festivos"
+            hours={draft.holidayHours}
+            initial={draft.hours[0] ?? DEFAULT_HOURS[0]}
+            durations={durations}
+            onChange={(holidayHours) => change({ holidayHours })}
+          />
+        )}
+        <div className="mt-3 flex flex-col items-start">
+          <Action
+            variant="link"
+            onClick={() => {
+              if (separate) setDays(WEEKDAYS, draft.hours[1]);
+              setSeparate(!separate);
+            }}
+          >
+            {separate
+              ? 'Usar el mismo horario de lunes a viernes'
+              : 'Poner un horario distinto cada día'}
+          </Action>
+          <Action
+            variant="link"
+            onClick={() =>
+              // Lo más común es que un festivo abra como un domingo.
+              change({ hasHolidayHours: !draft.hasHolidayHours, holidayHours: draft.hours[0] })
+            }
+          >
+            {draft.hasHolidayHours
+              ? 'Abrir los festivos como cualquier día'
+              : 'Poner otro horario en los festivos'}
+          </Action>
+        </div>
       </div>
     </>
   );
@@ -536,13 +622,67 @@ export function PriceField({
   );
 }
 
+/** Un campo por cada precio que cobra: de día, de noche y en fin de semana. */
+export function PriceFields({
+  prices,
+  rules: { hasNightPrice, hasWeekendPrice },
+  nightStartsAt,
+  onChange,
+}: {
+  prices: Prices;
+  rules: PriceRules;
+  nightStartsAt: number;
+  onChange: (patch: Partial<Prices>) => void;
+}) {
+  const night = formatMinute(nightStartsAt);
+  const pair = (day: 'price' | 'weekendPrice', dark: 'nightPrice' | 'weekendNightPrice') => (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <PriceField
+        label={hasNightPrice ? `Hasta las ${night}` : 'Precio por partido'}
+        value={prices[day]}
+        onChange={(pesos) => onChange({ [day]: pesos })}
+      />
+      {hasNightPrice && (
+        <PriceField
+          label={`Desde las ${night}`}
+          value={prices[dark]}
+          onChange={(pesos) => onChange({ [dark]: pesos })}
+        />
+      )}
+    </div>
+  );
+  if (!hasWeekendPrice) return pair('price', 'nightPrice');
+  return (
+    <div className="flex flex-col gap-4">
+      <div role="group" aria-label="Lunes a viernes">
+        <p className="mb-1.5 text-muted-foreground">Lunes a viernes</p>
+        {pair('price', 'nightPrice')}
+      </div>
+      <div role="group" aria-label="Sábados, domingos y festivos">
+        <p className="mb-1.5 text-muted-foreground">Sábados, domingos y festivos</p>
+        {pair('weekendPrice', 'weekendNightPrice')}
+      </div>
+    </div>
+  );
+}
+
 export function PriceStep({ draft, change }: StepProps) {
   const groups = groupBy(draft.courts, (court) => court.group);
-  const night = formatMinute(draft.nightStartsAt);
 
   const setPrice = (group: string, patch: Partial<CourtDraft>) =>
     change({
       courts: draft.courts.map((court) => (court.group === group ? { ...court, ...patch } : court)),
+    });
+
+  /** Empieza con los precios de siempre, para solo cambiar los que son distintos. */
+  const toggleWeekend = () =>
+    change({
+      hasWeekendPrice: !draft.hasWeekendPrice,
+      courts: draft.courts.map((court) => ({
+        ...court,
+        weekendPrice: court.weekendPrice || court.price,
+        weekendNightPrice: court.weekendNightPrice || court.nightPrice,
+      })),
     });
 
   return (
@@ -571,6 +711,17 @@ export function PriceStep({ draft, change }: StepProps) {
           onChange={(nightStartsAt) => change({ nightStartsAt })}
         />
       )}
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="font-semibold">Otro precio el fin de semana</p>
+          <p className="text-[15px] text-muted-foreground">Sábados, domingos y festivos</p>
+        </div>
+        <Switch
+          label="Otro precio el fin de semana"
+          checked={draft.hasWeekendPrice}
+          onChange={toggleWeekend}
+        />
+      </div>
       {[...groups].map(([group, courts]) => {
         const [first] = courts;
         const { label } = courtKind(first.kind);
@@ -586,20 +737,12 @@ export function PriceStep({ draft, change }: StepProps) {
                 , {formatDuration(first.durationMinutes)}
               </span>
             </legend>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <PriceField
-                label={draft.hasNightPrice ? `Hasta las ${night}` : 'Precio por partido'}
-                value={first.price}
-                onChange={(price) => setPrice(group, { price })}
-              />
-              {draft.hasNightPrice && (
-                <PriceField
-                  label={`Desde las ${night}`}
-                  value={first.nightPrice}
-                  onChange={(nightPrice) => setPrice(group, { nightPrice })}
-                />
-              )}
-            </div>
+            <PriceFields
+              prices={first}
+              rules={draft}
+              nightStartsAt={draft.nightStartsAt}
+              onChange={(patch) => setPrice(group, patch)}
+            />
           </fieldset>
         );
       })}
@@ -704,7 +847,7 @@ export function ReviewStep({
   const prices = isBarber
     ? services.map(({ price }) => price)
     : draft.courts.flatMap((court) =>
-        draft.hasNightPrice ? [court.price, court.nightPrice] : [court.price],
+        Object.values(toPriceInput(court, draft)).flatMap((cents) => (cents ? [cents / 100] : [])),
       );
   const kinds = [...groupBy(draft.courts, (court) => court.kind)]
     .map(([kind, courts]) => `${courts.length} de ${courtKind(kind).label}`)
@@ -714,12 +857,12 @@ export function ReviewStep({
     ? [
         ['Servicios', summarizeServices(services), 'servicios'],
         ['Barberos', summarizeStaff(draft), 'barberos'],
-        ['Horario', summarizeHours(draft.hours), 'horario'],
+        ['Horario', summarizeHours({ ...draft, openingHours: draft.hours }), 'horario'],
       ]
     : [
         ['Canchas', kinds, 'canchas'],
         ['Duración del partido', formatDuration(draft.durationMinutes), 'duracion'],
-        ['Horario', summarizeHours(draft.hours), 'horario'],
+        ['Horario', summarizeHours({ ...draft, openingHours: draft.hours }), 'horario'],
         ['Precio', summarizePrices(draft), 'precio'],
       ];
   const rows: [string, string, StepName][] = [

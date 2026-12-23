@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsLatitude,
@@ -25,7 +26,7 @@ import { ServiceDataDto } from '../../services/dto/create-service.dto';
 import { BusinessVertical } from '../entities/business.entity';
 import type { DayHours } from '../entities/business.entity';
 import { OPEN_VERTICALS } from '../verticals';
-import { IsOpeningHours } from './opening-hours.validator';
+import { IsDayHours, IsOpeningHours } from './opening-hours.validator';
 
 const CITY_CODES = CITIES.map((city) => city.code);
 
@@ -83,6 +84,14 @@ export class CreateBusinessDto {
 
   @IsOpeningHours()
   openingHours: DayHours[];
+
+  /** Si los festivos tienen su propio horario, en `holidayHours`. */
+  @OptionalNotNull()
+  @IsBoolean()
+  hasHolidayHours?: boolean;
+
+  @IsDayHours()
+  holidayHours?: DayHours;
 
   @IsOptional()
   @IsInt()

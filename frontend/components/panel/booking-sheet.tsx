@@ -243,11 +243,11 @@ const moveTo = ({ serviceId, staffMemberId, startTime }: MoveOption) => ({
 function OtherStaff({ booking, onClose }: BookingSheetProps) {
   const { pending, error, submit } = useSubmit();
   const [options, setOptions] = useState<MoveOption[]>([]);
-  const { id, startTime, staffMemberId, serviceName, staffName } = booking;
+  const { id, startTime, staffMemberId, serviceName, staffName, day } = booking;
 
   useEffect(() => {
     let current = true;
-    listMoveOptions(id, dayKey(startTime))
+    listMoveOptions(id, day)
       .catch(() => null)
       .then((result) => {
         // Si falla, la cita se puede pasar igual desde "Cambiar hora".
@@ -261,7 +261,7 @@ function OtherStaff({ booking, onClose }: BookingSheetProps) {
     return () => {
       current = false;
     };
-  }, [id, startTime, staffMemberId]);
+  }, [id, day, startTime, staffMemberId]);
 
   if (options.length === 0) return null;
   return (
@@ -293,11 +293,11 @@ function OtherStaff({ booking, onClose }: BookingSheetProps) {
 
 const NEAREST = 6;
 
-function MoveSheet({ booking, now, onClose, onMoved }: BookingSheetProps) {
+function MoveSheet({ booking, onClose, onMoved }: BookingSheetProps) {
   const { pending, error, setError, submit } = useSubmit();
   const tellsCustomer = useTellsCustomer(booking);
-  const today = dayKey(now);
-  const [day, setDay] = useState(() => dayKey(booking.startTime));
+  const today = booking.businessToday;
+  const [day, setDay] = useState(booking.day);
   const [loaded, setLoaded] = useState<{ day: string; options: MoveOption[]; error?: string }>();
   const [choice, setChoice] = useState<MoveOption | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -322,9 +322,8 @@ function MoveSheet({ booking, now, onClose, onMoved }: BookingSheetProps) {
   const placeOf = (option: MoveOption) => option.staffMemberId ?? option.serviceId;
   const places = [...groupBy(options ?? [], placeOf).values()];
   // Lo más cercano a la hora que ya tenía, aunque sea otro día.
-  const minuteOfDay = (iso: string) => minuteOf(iso, dayKey(iso));
   const distance = (option: MoveOption) =>
-    Math.abs(minuteOfDay(option.startTime) - minuteOfDay(booking.startTime));
+    Math.abs(minuteOf(option.startTime, day) - minuteOf(booking.startTime, booking.day));
   const nearest = (list: MoveOption[]) =>
     showAll
       ? list

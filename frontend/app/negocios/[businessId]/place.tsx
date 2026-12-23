@@ -17,7 +17,7 @@ export function About({ business }: { business: Business }) {
   return (
     <section className="mt-8 border-t pt-5">
       {business.description && <p className="mb-3">{business.description}</p>}
-      <p className="text-muted-foreground">{summarizeHours(business.openingHours)}</p>
+      <p className="text-muted-foreground">{summarizeHours(business)}</p>
     </section>
   );
 }

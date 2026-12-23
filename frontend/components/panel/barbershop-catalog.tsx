@@ -14,7 +14,7 @@ import { Sheet } from '@/components/sheet';
 import { StaffAvatar } from '@/components/staff-avatar';
 import { StaffFields } from '@/components/staff-fields';
 import { DurationSelect } from '@/components/wizard/barbershop-steps';
-import { priceProblem } from '@/components/wizard/draft';
+import { MIN_PRICE, MIN_PRICE_MESSAGE } from '@/components/wizard/draft';
 import { PriceField, SummaryRow } from '@/components/wizard/steps';
 import { formatCents, formatDuration } from '@/lib/format';
 import { describeStaff, joinNames } from '@/lib/staff-text';
@@ -168,14 +168,19 @@ function ServiceSheet({
   function save(event: FormEvent) {
     event.preventDefault();
     if (!name.trim()) return setError('Escribe un nombre.');
-    const problem = priceProblem(price, null);
-    if (problem) return setError(problem);
+    if (price < MIN_PRICE) return setError(MIN_PRICE_MESSAGE);
     const input = { name, durationMinutes: duration, priceCents: price * 100 };
     submit(
       () =>
         service
           ? updateCourt(service.id, input)
-          : createCourt(businessId, { ...input, kind, nightPriceCents: null }),
+          : createCourt(businessId, {
+              ...input,
+              kind,
+              nightPriceCents: null,
+              weekendPriceCents: null,
+              weekendNightPriceCents: null,
+            }),
       () => {
         onClose();
         notify(service ? 'Cambios guardados' : 'Servicio agregado');

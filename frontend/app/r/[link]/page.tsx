@@ -8,8 +8,7 @@ import {
   mapUrl,
   placeOf,
   shareText,
-  whatOf,
-} from '@/lib/booking-text';
+  whatOf, lateNightNote } from '@/lib/booking-text';
 import {
   dayKey,
   formatCents,
@@ -31,6 +30,8 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
   const booking = await getBookingByLink((await params).link);
   const { status, link } = booking;
   const isReady = status === 'confirmed';
+
+  const lateNight = lateNightNote(booking.day, booking.startTime);
 
   return (
     <div className="flex flex-col gap-5 pt-3">
@@ -54,6 +55,7 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
         >
           {formatRelativeDay(dayKey(booking.startTime))}, {formatTimeRange(booking)}
         </p>
+        {lateNight && <p className="font-semibold">{lateNight}</p>}
         <p>{whatOf(booking)}</p>
         <p>
           {booking.businessName}, {placeOf(booking)}

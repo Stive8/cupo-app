@@ -3,7 +3,8 @@ import { GoLink } from '@/components/nav/going';
 import { Storefront } from '@/components/storefront';
 import { MarketplaceVisit } from './marketplace-visit';
 import { byName, courtKind } from '@/lib/courts';
-import { dayKey, formatCents, formatTime } from '@/lib/format';
+import { formatCents, formatTime } from '@/lib/format';
+import { isToday } from '@/lib/schedule';
 import { hasStaff, VERTICALS } from '@/lib/verticals';
 import type { BusinessWithServices, NextFree } from '@/lib/types/api';
 
@@ -69,6 +70,7 @@ function BusinessCard({ business, next }: { business: BusinessWithServices; next
       {next && (
         <NextHours
           next={next}
+          today={isToday(business, next.turns)}
           what={isBarbershop ? next.serviceName : courtKind(next.kind).label}
         />
       )}
@@ -77,12 +79,19 @@ function BusinessCard({ business, next }: { business: BusinessWithServices; next
 }
 
 /** Un toque en una hora llega a la reserva con el tipo, el día y la hora ya puestos. */
-function NextHours({ next: { businessId, turns }, what }: { next: NextFree; what: string }) {
-  const isToday = dayKey(turns[0].startTime) === dayKey(new Date());
+function NextHours({
+  next: { businessId, turns },
+  today,
+  what,
+}: {
+  next: NextFree;
+  today: boolean;
+  what: string;
+}) {
   return (
     <div className="mt-2.5">
       <p className="mb-2 font-semibold">
-        {isToday ? 'Hoy' : 'Mañana'} hay cupo para {what.toLowerCase()}
+        {today ? 'Hoy' : 'Mañana'} hay cupo para {what.toLowerCase()}
       </p>
       <div className="flex flex-wrap gap-2">
         {turns.map(({ serviceId, startTime }) => (

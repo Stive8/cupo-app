@@ -1,10 +1,14 @@
-import { Business } from '../businesses/entities/business.entity';
+import {
+  hoursOn,
+  isWeekendRate,
+  Schedule,
+  workdayOf,
+} from '../businesses/schedule';
 import { StaffMember } from '../businesses/entities/staff-member.entity';
 import { APPOINTMENT_STEP_MINUTES, MAX_TURNS } from '../common/constants';
 import {
   atMinute,
-  dayOf,
-  minuteOf,
+  minuteFrom,
   overlaps,
   Range,
   weekdayOf,
@@ -17,23 +21,34 @@ export interface Turn {
   priceCents: number;
 }
 
-type Schedule = Pick<Business, 'openingHours' | 'nightStartsAt'>;
 type Resource = Pick<
   Service,
-  'durationMinutes' | 'priceCents' | 'nightPriceCents'
+  | 'durationMinutes'
+  | 'priceCents'
+  | 'nightPriceCents'
+  | 'weekendPriceCents'
+  | 'weekendNightPriceCents'
 >;
 
-/** Lo que cuesta un turno que empieza en ese minuto del día. */
+/**
+ * Lo que cuesta un turno que empieza en ese minuto de la jornada. Lo que no tenga
+ * precio de fin de semana o de noche cobra el más parecido que sí.
+ */
 export function priceAt(
   business: Schedule,
   service: Resource,
+  day: string,
   minute: number,
 ): number {
   const isNight =
     business.nightStartsAt !== null && minute >= business.nightStartsAt;
-  return isNight
-    ? (service.nightPriceCents ?? service.priceCents)
-    : service.priceCents;
+  const weekend = isWeekendRate(day)
+    ? ((isNight ? service.weekendNightPriceCents : null) ??
+      service.weekendPriceCents)
+    : null;
+  return (
+    weekend ?? (isNight ? service.nightPriceCents : null) ?? service.priceCents
+  );
 }
 
 /** Turnos seguidos desde que abre hasta el último que cabe antes de cerrar. */
@@ -42,7 +57,7 @@ export function turnsOfDay(
   service: Resource,
   day: string,
 ): Turn[] {
-  const hours = business.openingHours[weekdayOf(day)];
+  const hours = hoursOn(business, day);
   const turns: Turn[] = [];
   if (!hours) return turns;
   const { durationMinutes } = service;
@@ -54,7 +69,7 @@ export function turnsOfDay(
     turns.push({
       startTime: atMinute(day, minute),
       endTime: atMinute(day, minute + durationMinutes),
-      priceCents: priceAt(business, service, minute),
+      priceCents: priceAt(business, service, day, minute),
     });
   }
   return turns;
@@ -71,7 +86,7 @@ export function quote(
   turns: number,
 ): { startTime: Date; endTime: Date; totalCents: number } | null {
   if (turns < 1 || turns > MAX_TURNS) return null;
-  const all = turnsOfDay(business, service, dayOf(startTime));
+  const all = turnsOfDay(business, service, workdayOf(business, startTime));
   const first = all.findIndex(
     (turn) => turn.startTime.getTime() === startTime.getTime(),
   );
@@ -93,10 +108,9 @@ export function hoursOf(
   staffMember: Pick<StaffMember, 'daysOff'>,
   day: string,
 ) {
-  const weekday = weekdayOf(day);
-  return staffMember.daysOff.includes(weekday)
+  return staffMember.daysOff.includes(weekdayOf(day))
     ? null
-    : business.openingHours[weekday];
+    : hoursOn(business, day);
 }
 
 /** Lo que queda de un rato después de quitarle los ocupados. */
@@ -125,16 +139,16 @@ export function quoteAppointment(
   staffMember: Pick<StaffMember, 'daysOff'>,
   startTime: Date,
 ): { startTime: Date; endTime: Date; totalCents: number } | null {
-  const day = dayOf(startTime);
+  const day = workdayOf(business, startTime);
   const hours = hoursOf(business, staffMember, day);
-  const minute = minuteOf(startTime);
+  const minute = minuteFrom(day, startTime);
   const end = minute + service.durationMinutes;
   if (!hours || minute % ROUND_MINUTES !== 0) return null;
   if (minute < hours.open || end > hours.close) return null;
   return {
     startTime,
     endTime: atMinute(day, end),
-    totalCents: priceAt(business, service, minute),
+    totalCents: priceAt(business, service, day, minute),
   };
 }
 
@@ -161,7 +175,7 @@ export function appointmentsOfDay(
   const starts = new Set(
     free.map(
       ({ startTime }) =>
-        Math.ceil(minuteOf(startTime) / ROUND_MINUTES) * ROUND_MINUTES,
+        Math.ceil(minuteFrom(day, startTime) / ROUND_MINUTES) * ROUND_MINUTES,
     ),
   );
   for (

@@ -12,6 +12,9 @@ export interface CourtDraft {
   /** En pesos, como se escriben. */
   price: number;
   nightPrice: number;
+  /** De sábados, domingos y festivos. */
+  weekendPrice: number;
+  weekendNightPrice: number;
   /** Canchas que comparten precio y se cambian juntas. */
   group: string;
 }
@@ -52,6 +55,10 @@ export interface Draft {
   newStaff: string;
   durationMinutes: number;
   hours: DayHours[];
+  /** Si los festivos abren a otras horas, o no abren. */
+  hasHolidayHours: boolean;
+  holidayHours: DayHours;
+  hasWeekendPrice: boolean;
   hasNightPrice: boolean;
   nightStartsAt: number;
   depositPercentage: number;
@@ -122,12 +129,15 @@ export const EMPTY_DRAFT: Draft = {
   staff: [],
   newStaff: '',
   durationMinutes: 60,
+  hasHolidayHours: false,
+  holidayHours: null,
+  hasWeekendPrice: false,
   hasNightPrice: false,
   nightStartsAt: 18 * 60,
   ...DEFAULTS.sports_field,
 };
 
-const MIN_PRICE = 1000;
+export const MIN_PRICE = 1000;
 
 export function draftFrom(business: Business, courts: Service[], cities: City[]): Draft {
   const isStaffed = hasStaff(business);
@@ -149,6 +159,9 @@ export function draftFrom(business: Business, courts: Service[], cities: City[])
     city: cities.find((city) => city.code === business.cityCode) ?? null,
     address: business.address,
     hours: business.openingHours,
+    hasHolidayHours: business.hasHolidayHours,
+    holidayHours: business.holidayHours,
+    hasWeekendPrice: courts.some((court) => court.weekendPriceCents !== null),
     hasNightPrice: business.nightStartsAt !== null,
     nightStartsAt: business.nightStartsAt ?? EMPTY_DRAFT.nightStartsAt,
     depositPercentage: business.depositPercentage,
@@ -159,7 +172,21 @@ export function draftFrom(business: Business, courts: Service[], cities: City[])
       durationMinutes: court.durationMinutes,
       price: court.priceCents / 100,
       nightPrice: (court.nightPriceCents ?? 0) / 100,
-      group: [court.kind, court.durationMinutes, court.priceCents, court.nightPriceCents].join(),
+      // La que no tenga precio de fin de semana cobra el de siempre.
+      weekendPrice: (court.weekendPriceCents ?? court.priceCents) / 100,
+      weekendNightPrice:
+        (court.weekendNightPriceCents ??
+          court.weekendPriceCents ??
+          court.nightPriceCents ??
+          court.priceCents) / 100,
+      group: [
+        court.kind,
+        court.durationMinutes,
+        court.priceCents,
+        court.nightPriceCents,
+        court.weekendPriceCents,
+        court.weekendNightPriceCents,
+      ].join(),
     })),
   };
 }
@@ -201,10 +228,7 @@ export function problemIn(step: StepName, draft: Draft): string {
     case 'horario':
       return draft.hours.some(Boolean) ? '' : 'Abre al menos un día para recibir reservas.';
     case 'precio': {
-      const missing = draft.courts.find(
-        (court) =>
-          court.price < MIN_PRICE || (draft.hasNightPrice && court.nightPrice < MIN_PRICE),
-      );
+      const missing = draft.courts.find((court) => priceProblem(court, draft));
       return missing
         ? `Escribe el precio de ${courtKind(missing.kind).label}. El mínimo es $1.000.`
         : '';
@@ -243,11 +267,40 @@ export function addTyped(draft: Draft): Draft {
   };
 }
 
-export function priceProblem(price: number, nightPrice: number | null): string {
-  return price < MIN_PRICE || (nightPrice !== null && nightPrice < MIN_PRICE)
-    ? 'Escribe el precio. El mínimo es $1.000.'
-    : '';
+export type Prices = Pick<
+  CourtDraft,
+  'price' | 'nightPrice' | 'weekendPrice' | 'weekendNightPrice'
+>;
+export type PriceRules = Pick<Draft, 'hasNightPrice' | 'hasWeekendPrice'>;
+
+export const MIN_PRICE_MESSAGE = 'Escribe el precio. El mínimo es $1.000.';
+
+export function priceProblem(
+  { price, nightPrice, weekendPrice, weekendNightPrice }: Prices,
+  { hasNightPrice, hasWeekendPrice }: PriceRules,
+): string {
+  const needed = [
+    price,
+    ...(hasNightPrice ? [nightPrice] : []),
+    ...(hasWeekendPrice ? [weekendPrice] : []),
+    ...(hasWeekendPrice && hasNightPrice ? [weekendNightPrice] : []),
+  ];
+  if (needed.every((each) => each >= MIN_PRICE)) return '';
+  return needed.length > 1
+    ? 'Escribe todos los precios. El mínimo es $1.000.'
+    : MIN_PRICE_MESSAGE;
 }
+
+/** Los precios como los guarda el servidor. */
+export const toPriceInput = (
+  { price, nightPrice, weekendPrice, weekendNightPrice }: Prices,
+  { hasNightPrice, hasWeekendPrice }: PriceRules,
+) => ({
+  priceCents: price * 100,
+  nightPriceCents: hasNightPrice ? nightPrice * 100 : null,
+  weekendPriceCents: hasWeekendPrice ? weekendPrice * 100 : null,
+  weekendNightPriceCents: hasWeekendPrice && hasNightPrice ? weekendNightPrice * 100 : null,
+});
 
 export function toBusinessInput(draft: Draft): BusinessInput {
   return {
@@ -256,18 +309,19 @@ export function toBusinessInput(draft: Draft): BusinessInput {
     address: draft.address,
     cityCode: draft.city?.code ?? '',
     openingHours: draft.hours,
+    hasHolidayHours: draft.hasHolidayHours,
+    holidayHours: draft.holidayHours,
     nightStartsAt: draft.hasNightPrice ? draft.nightStartsAt : null,
     depositPercentage: draft.depositPercentage,
   };
 }
 
-export function toCourtInput(court: CourtDraft, hasNightPrice: boolean): CourtInput {
+export function toCourtInput(court: CourtDraft, rules: PriceRules): CourtInput {
   return {
     name: court.name,
     kind: court.kind,
     durationMinutes: court.durationMinutes,
-    priceCents: court.price * 100,
-    nightPriceCents: hasNightPrice ? court.nightPrice * 100 : null,
+    ...toPriceInput(court, rules),
   };
 }
 
@@ -277,6 +331,8 @@ export const toServiceInput = (service: ServiceDraft): CourtInput => ({
   durationMinutes: service.durationMinutes,
   priceCents: service.price * 100,
   nightPriceCents: null,
+  weekendPriceCents: null,
+  weekendNightPriceCents: null,
 });
 
 /** El negocio aún no existe: los servicios van por su puesto en la lista. */

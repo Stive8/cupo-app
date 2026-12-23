@@ -3,7 +3,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { ChevronDownIcon } from 'lucide-react';
 import { Action } from '@/components/kit';
-import { dayKey, formatMinute, formatTimeRange, minuteOf } from '@/lib/format';
+import { formatMinute, formatTimeRange, minuteOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { BookingView } from '@/lib/types/api';
 import { bookingLook } from './booking-look';
@@ -40,17 +40,20 @@ export interface DayColumn {
 /** El día por horas, con una columna por cancha o por persona. */
 export function DayGrid({
   day,
+  today,
   now,
   columns,
   pxPerMinute,
 }: {
   day: string;
+  /** Jornada en la que va el negocio: pasada la medianoche puede seguir siendo ayer. */
+  today: string;
   now: string;
   columns: DayColumn[];
   pxPerMinute: number;
 }) {
   const [showPast, setShowPast] = useState(false);
-  const isToday = day === dayKey(now);
+  const isToday = day === today;
   const cells = columns.flatMap((column) => column.cells);
   const isVisible = (cell: Cell) => !isToday || showPast || cell.endTime > now;
   const visible = cells.filter(isVisible);
@@ -80,7 +83,7 @@ export function DayGrid({
   const minute = (iso: string) => minuteOf(iso, day);
   const first = Math.min(...visible.map((cell) => minute(cell.startTime)));
   const from = Math.floor(Math.max(first, isToday && !showPast ? minute(now) : 0) / 60) * 60;
-  const to = Math.min(24 * 60, Math.max(...visible.map((cell) => minute(cell.endTime))));
+  const to = Math.max(...visible.map((cell) => minute(cell.endTime)));
   const height = (to - from) * pxPerMinute;
   const hours = Array.from({ length: Math.ceil((to - from) / 60) }, (_, i) => from + i * 60);
 

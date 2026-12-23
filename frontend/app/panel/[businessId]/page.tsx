@@ -3,7 +3,8 @@ import { Guide } from '@/components/guide';
 import { Agenda } from '@/components/panel/agenda';
 import { ShareBusiness } from '@/components/panel/share-business';
 import { byName } from '@/lib/courts';
-import { dayKey, isDay } from '@/lib/format';
+import { isDay } from '@/lib/format';
+import { workdayOf } from '@/lib/schedule';
 import { apiFetch } from '@/lib/server/api';
 import { getManagedBusiness, listCourts } from '@/lib/server/businesses';
 import { isGuideHidden } from '@/lib/server/guides';
@@ -30,7 +31,7 @@ export default async function AgendaPage({
   const business = await getManagedBusiness(token, businessId);
 
   const now = new Date().toISOString();
-  const day = isDay(dia) ? dia : dayKey(now);
+  const day = isDay(dia) ? dia : workdayOf(business, now);
   const view = ver === 'proximas' ? 'proximas' : 'dia';
   const bookingsPath = `/bookings/business/${businessId}`;
 

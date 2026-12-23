@@ -8,8 +8,11 @@ import { DataSource, EntityManager, LessThan, MoreThan } from 'typeorm';
 import { BusinessesService } from '../businesses/businesses.service';
 import { Business, DayHours } from '../businesses/entities/business.entity';
 import { StaffMember } from '../businesses/entities/staff-member.entity';
+import { hoursOn, workdayOf, workdayRange } from '../businesses/schedule';
 import { rulesOf } from '../businesses/verticals';
+import { holidayOf } from '../common/holidays';
 import {
+  addDays,
   atMinute,
   DAY_MINUTES,
   dayOf,
@@ -17,7 +20,6 @@ import {
   MINUTE_MS,
   overlaps,
   Range,
-  weekdayOf,
 } from '../common/time';
 import { Service } from '../services/entities/service.entity';
 import {
@@ -43,8 +45,11 @@ export interface NextFree {
   turns: { serviceId: string; startTime: Date }[];
 }
 
-export interface DayBoard {
+/** Una jornada: si cierra después de medianoche, llega hasta esa hora. */
+export interface DayBoard extends Range {
   day: string;
+  /** Nombre del festivo, si lo es. */
+  holiday: string | null;
   hours: DayHours;
   /** Turnos por cancha; vacío si la agenda es de cada persona. */
   services: ServiceTurns[];
@@ -84,7 +89,9 @@ export class AgendaService {
     const { hasStaff } = rulesOf(business);
     return {
       day,
-      hours: business.openingHours[weekdayOf(day)],
+      ...workdayRange(business, day),
+      holiday: holidayOf(day),
+      hours: hoursOn(business, day),
       services: hasStaff
         ? []
         : await this.availability.turnsBetween(business, day, 1),
@@ -98,8 +105,7 @@ export class AgendaService {
   ): Promise<StaffDay[]> {
     const { taken, closed } = await this.availability.findBusy(
       [business.id],
-      day,
-      1,
+      workdayRange(business, day),
     );
     const everyone = await this.dataSource.manager.find(StaffMember, {
       where: { businessId: business.id },
@@ -198,17 +204,18 @@ export class AgendaService {
   async getNextFree(cityCode?: string): Promise<NextFree[]> {
     const businesses = await this.businessesService.findAllPublic(cityCode);
     if (businesses.length === 0) return [];
-    const today = dayOf(new Date());
+    const now = new Date();
     const all = await this.availability.turnsOf(
       businesses.map((business) => ({
         business,
         services: this.mainServices(business, business.services),
       })),
-      today,
-      2,
+      // Desde ayer, por si la noche de ayer sigue abierta.
+      addDays(dayOf(now), -1),
+      3,
     );
-    const now = new Date();
-    return businesses.flatMap(({ id }) => {
+    return businesses.flatMap((business) => {
+      const { id } = business;
       const free = all
         .filter(({ service }) => service.businessId === id)
         .flatMap(({ service, turns }) =>
@@ -226,7 +233,8 @@ export class AgendaService {
             (each) =>
               each.service.kind === first.kind &&
               each.service.durationMinutes === first.durationMinutes &&
-              dayOf(each.startTime) === dayOf(startTime),
+              workdayOf(business, each.startTime) ===
+                workdayOf(business, startTime),
           )
           .reverse()
           .map((each) => [+each.startTime, each] as const),

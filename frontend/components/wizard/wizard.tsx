@@ -124,7 +124,7 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
             }
           : {
               vertical: 'sports_field',
-              services: draft.courts.map((court) => toCourtInput(court, draft.hasNightPrice)),
+              services: draft.courts.map((court) => toCourtInput(court, draft)),
             }),
       });
       if (!result.ok) return setError(result.error);

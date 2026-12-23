@@ -7,7 +7,6 @@ import { TurnPicker } from '@/components/booking/turn-picker';
 import { groupCourts, type CourtGroup } from '@/lib/courts';
 import {
   addDays,
-  dayKey,
   formatCents,
   formatDuration,
   formatMinute,
@@ -16,6 +15,7 @@ import {
 } from '@/lib/format';
 import { ApiError, apiFetch } from '@/lib/server/api';
 import { listCourts } from '@/lib/server/businesses';
+import { workdayOf } from '@/lib/schedule';
 import { MAX_ADVANCE_DAYS, MAX_TURNS, type FreeByCourt } from '@/lib/turns';
 import type { Business } from '@/lib/types/api';
 import { hasStaff } from '@/lib/verticals';
@@ -55,7 +55,7 @@ export default async function BusinessPage({
     throw error;
   }
   const services = await listCourts(businessId);
-  const when = readWhen(search);
+  const when = readWhen(business, search);
   if (hasStaff(business)) {
     return <Barbershop business={business} services={services} search={search} {...when} />;
   }
@@ -77,10 +77,10 @@ export default async function BusinessPage({
 }
 
 /** El día y la hora que trae el enlace, si todavía se pueden reservar. */
-function readWhen({ inicio, dia }: Search) {
-  const today = dayKey(new Date());
+function readWhen(business: Business, { inicio, dia }: Search) {
+  const today = workdayOf(business, new Date());
   const startTime = Number.isNaN(Date.parse(inicio ?? '')) ? null : inicio!;
-  const asked = startTime ? dayKey(startTime) : dia;
+  const asked = startTime ? workdayOf(business, startTime) : dia;
   const isOpen = isDay(asked) && asked >= today && asked <= addDays(today, MAX_ADVANCE_DAYS);
   return { today, day: isOpen ? asked : today, startTime };
 }
@@ -116,9 +116,14 @@ function WhatStep({ business, groups }: { business: Business; groups: CourtGroup
                   </span>
                 </strong>
                 {business.nightStartsAt !== null && group.nightPriceCents && (
-                  <span className="text-[15px] text-muted-foreground">
+                  <span className="block text-[15px] text-muted-foreground">
                     {formatCents(group.nightPriceCents)} desde las{' '}
                     {formatMinute(business.nightStartsAt)}
+                  </span>
+                )}
+                {group.weekendPriceCents && (
+                  <span className="block text-[15px] text-muted-foreground">
+                    {formatCents(group.weekendPriceCents)} fines de semana y festivos
                   </span>
                 )}
               </span>

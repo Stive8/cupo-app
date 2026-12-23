@@ -61,6 +61,9 @@ backend/src/
 - Una reserva guarda cancha, inicio y fin. Dos reservas activas de la misma cancha no se pueden cruzar: lo impide la base de datos (`EX_bookings_no_overlap`)
 - El cliente reserva de 1 a 3 turnos seguidos, hasta 90 días adelante. Al cancelar, el rato queda libre sin hacer nada más
 - El precio se suma turno por turno, según la hora en que empieza cada uno: de noche (`night_starts_at`) se cobra `night_price_cents`
+- En canchas puede haber otro precio para sábados, domingos y festivos (`weekend_price_cents`), también de noche
+- Los festivos de Colombia se calculan (`common/holidays.ts`, con copia en `frontend/lib/holidays.ts`: se cambian juntas). El negocio decide si abren como cualquier día, a otra hora o no abren
+- Un negocio puede cerrar después de medianoche, hasta las 5 a. m. Esas horas son de la jornada en que abrió: la 1 a. m. del sábado sale en el viernes, con su horario, su precio y su agenda. Para saber de qué día es una hora se usa `workdayOf` (`businesses/schedule.ts`, `frontend/lib/schedule.ts`), nunca la fecha sola
 - Cambiar horario o precio no toca las reservas hechas
 - El negocio puede apartar para alguien sin cuenta: queda confirmada de una vez y sin anticipo
 - El encargado (`business_staff`) maneja agenda, clientes y datos del negocio. No ve Cuentas ni el equipo, y no crea, publica ni borra negocios
@@ -176,7 +179,8 @@ Igual que `phone_codes`, con email en vez de phone
 id UUID PK, owner_id FK(users), name,
 vertical ENUM('sports_field','barbershop','beauty_center','professional'),
 description, phone VARCHAR(20) NULLABLE, address, city, city_code VARCHAR(5) (código DANE), lat FLOAT, lng FLOAT,
-opening_hours JSONB,  ← 7 posiciones, 0 = domingo; {open, close} en minutos, o null si no abre
+opening_hours JSONB,  ← 7 posiciones, 0 = domingo; {open, close} en minutos, o null si no abre; close pasa de 1440 si cierra después de medianoche
+has_holiday_hours BOOL, holiday_hours JSONB NULLABLE,  ← horario de los festivos; null = no abre
 night_starts_at INT NULLABLE,  ← minuto del día; null si el precio es igual todo el día
 deposit_percentage INT,
 metadata JSONB,  ← atributos únicos por vertical
@@ -185,7 +189,7 @@ created_at, deleted_at
 
 ### services
 id UUID PK, business_id FK, name, kind VARCHAR ('football_5', 'padel'…),
-duration_minutes INT, price_cents INT, night_price_cents INT NULLABLE, currency VARCHAR(3),
+duration_minutes INT, price_cents INT, night_price_cents INT NULLABLE, weekend_price_cents INT NULLABLE, weekend_night_price_cents INT NULLABLE, currency VARCHAR(3),
 photo_updated_at TIMESTAMPTZ,  ← la foto vive aparte, en service_photos
 is_active BOOL, deleted_at
 

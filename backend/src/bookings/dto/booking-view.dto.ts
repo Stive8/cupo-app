@@ -41,6 +41,10 @@ export interface BookingView {
   expiresAt: Date | null;
   startTime: Date;
   endTime: Date;
+  /** Jornada del negocio a la que pertenece: la 1 a. m. puede ser del día anterior. */
+  day: string;
+  /** Jornada en la que va el negocio ahora. */
+  businessToday: string;
   noShow: boolean;
   serviceName: string;
   serviceKind: string | null;

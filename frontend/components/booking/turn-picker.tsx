@@ -111,6 +111,7 @@ export function TurnPicker({
       >
         <h2 className="letrero-2">{formatRelativeDay(day, today)}</h2>
         <HourGrid
+          day={loadedDay}
           hours={hours}
           selected={startTime}
           onNextDay={
