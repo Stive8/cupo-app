@@ -18,7 +18,7 @@ export function CodeForm({
 }: {
   title: string;
   phone: string;
-  /** Solo en modo de pruebas, cuando no hay WhatsApp. */
+  /** Solo en modo de pruebas, cuando el código no puede salir por WhatsApp. */
   testCode: string | null;
   /** Por qué se pide, si hace falta decirlo. */
   children?: ReactNode;
@@ -45,7 +45,7 @@ export function CodeForm({
       <h1 className="letrero-1">{title}</h1>
       {testCode ? (
         <Note>
-          Modo de pruebas: no se envía WhatsApp. Tu código es <strong>{testCode}</strong>.
+          Modo de pruebas: el código no va por WhatsApp. Tu código es <strong>{testCode}</strong>.
         </Note>
       ) : (
         <p>

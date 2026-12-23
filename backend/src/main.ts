@@ -4,7 +4,8 @@ import { AppModule } from './app.module';
 import { configureApp } from './common/configure-app';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // Meta firma sus avisos de WhatsApp sobre el texto original.
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   configureApp(app);
 
   // Swagger solo se expone en desarrollo, no en la prueba publicada ni en producción: es la superficie completa de
@@ -13,7 +14,9 @@ async function bootstrap() {
   if ((process.env.NODE_ENV ?? 'development') === 'development') {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('Cupo API')
-      .setDescription('API del backend de Cupo — marketplace de reservas (MVP canchas deportivas)')
+      .setDescription(
+        'API del backend de Cupo — marketplace de reservas (MVP canchas deportivas)',
+      )
       .setVersion('1.0')
       .addBearerAuth()
       .build();

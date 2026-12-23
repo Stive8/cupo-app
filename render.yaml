@@ -36,3 +36,16 @@ services:
         sync: false
       - key: BREVO_FROM_EMAIL
         sync: false
+      # WhatsApp (Meta). Con el número de prueba, WHATSAPP_TEST_PHONES es obligatorio.
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_BUSINESS_ACCOUNT_ID
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_TEST_PHONES
+        sync: false

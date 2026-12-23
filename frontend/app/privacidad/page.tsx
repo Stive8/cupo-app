@@ -92,7 +92,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             Las empresas que hacen funcionar la página los reciben solo para eso: la que aloja la
-            página y la base de datos, Twilio para los mensajes de WhatsApp, Brevo o
+            página y la base de datos, Meta para los mensajes de WhatsApp, Brevo o
             Resend para los correos y Wompi para los pagos.
             {IS_TRIAL &&
               ' Mientras estamos en pruebas no hay pagos por la app y a Wompi no le llega nada.'}
