@@ -2,11 +2,13 @@ import Link from 'next/link';
 import { getSession } from '@/lib/server/session';
 import { Button } from '@/components/ui/button';
 import { LogoutButton } from './logout-button';
+import { OutsidePanel } from './outside-panel';
 
 export async function SessionNav() {
   const session = await getSession();
 
   return (
+    <OutsidePanel>
     <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
         <Link href="/" className="flex items-center gap-2 font-heading text-lg font-semibold">
@@ -39,13 +41,13 @@ export async function SessionNav() {
               <LogoutButton />
             </>
           )}
-          {session?.role === 'business_owner' && (
+          {(session?.role === 'business_owner' || session?.role === 'business_staff') && (
             <>
               <Link
                 href="/panel"
                 className="rounded-lg px-3 py-2 font-medium text-foreground/80 hover:bg-muted hover:text-foreground"
               >
-                Mi panel
+                Mi agenda
               </Link>
               <LogoutButton />
             </>
@@ -53,5 +55,6 @@ export async function SessionNav() {
         </nav>
       </div>
     </header>
+    </OutsidePanel>
   );
 }

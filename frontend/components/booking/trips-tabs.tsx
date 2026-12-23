@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { formatCents, formatDateTime, formatTime } from '@/lib/format';
-import { placeholderListing } from '@/lib/placeholder-listing';
 import { Button } from '@/components/ui/button';
 import type { BookingStatus, BookingView } from '@/lib/types/api';
 
@@ -20,18 +19,27 @@ const STATUS_LABEL: Record<BookingStatus, string> = {
 };
 
 function cancelledNote(booking: BookingView): string | null {
-  if (booking.paymentStatus === 'refund_pending') return 'El negocio debe devolverte el depósito.';
-  if (booking.paymentStatus === 'refunded') return 'Depósito devuelto.';
+  if (booking.paymentStatus === 'refund_pending') return 'El negocio debe devolverte el anticipo.';
+  if (booking.paymentStatus === 'refunded') return 'Anticipo devuelto.';
   if (booking.cancellationReason === 'business') return 'La canceló el negocio.';
   if (booking.cancellationReason === 'expired') return 'Venció por falta de pago.';
   if (booking.cancellationReason === 'payment_rejected') return 'El pago fue rechazado.';
   return null;
 }
 
+function moneyNote(booking: BookingView): string {
+  const total = formatCents(booking.totalCents);
+  if (booking.status === 'pending') {
+    return `${total}. Anticipo: ${formatCents(booking.depositCents)}`;
+  }
+  return booking.balanceCents > 0
+    ? `${total}. Al llegar pagas ${formatCents(booking.balanceCents)}`
+    : total;
+}
+
 const TABS = [
   { id: 'up', label: 'Próximas' },
   { id: 'past', label: 'Historial' },
-  { id: 'fav', label: 'Favoritos' },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
@@ -45,7 +53,7 @@ export function TripsTabs({ bookings, cancelBookingAction }: TripsTabsProps) {
   const past = bookings
     .filter((b) => b.status === 'completed' || b.status === 'cancelled')
     .sort((a, b) => b.startTime.localeCompare(a.startTime));
-  const list = tab === 'up' ? upcoming : tab === 'past' ? past : [];
+  const list = tab === 'up' ? upcoming : past;
 
   return (
     <div>
@@ -77,11 +85,9 @@ export function TripsTabs({ bookings, cancelBookingAction }: TripsTabsProps) {
           </div>
           <div className="mb-1 font-semibold text-foreground">Nada por aquí todavía</div>
           <div className="mb-4 text-sm">
-            {tab === 'fav'
-              ? 'Los negocios que guardes como favoritos aparecerán aquí.'
-              : 'Cuando reserves, lo verás en esta sección.'}
+            Cuando reserves, lo verás en esta sección.
           </div>
-          <Button render={<Link href="/">Explorar servicios</Link>} nativeButton={false} size="sm" />
+          <Button render={<Link href="/">Buscar canchas</Link>} nativeButton={false} size="sm" />
         </div>
       ) : (
         <div className="space-y-3.5">
@@ -92,12 +98,6 @@ export function TripsTabs({ bookings, cancelBookingAction }: TripsTabsProps) {
                 key={booking.id}
                 className="flex gap-4.5 rounded-2xl border bg-card p-4 shadow-sm"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={placeholderListing(booking.businessId, 0).photo}
-                  alt=""
-                  className="h-27 w-27 shrink-0 rounded-xl bg-muted object-cover"
-                />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2.5">
                     <div>
@@ -128,20 +128,20 @@ export function TripsTabs({ bookings, cancelBookingAction }: TripsTabsProps) {
                           strokeLinecap="round"
                         />
                       </svg>
-                      {formatDateTime(booking.startTime)}
+                      {formatDateTime(booking.startTime)} a {formatTime(booking.endTime)}
                     </span>
-                    <span>Depósito: {formatCents(booking.depositCents)}</span>
-                      <span className="flex items-center gap-1.5">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-                          <path
-                            d="M12 21s-7-5.2-7-11a7 7 0 0 1 14 0c0 5.8-7 11-7 11Z"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                          />
-                          <circle cx="12" cy="10" r="2.4" stroke="currentColor" strokeWidth="1.8" />
-                        </svg>
-                        {booking.businessAddress}, {booking.businessCity}
-                      </span>
+                    <span>{moneyNote(booking)}</span>
+                    <span className="flex items-center gap-1.5">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                        <path
+                          d="M12 21s-7-5.2-7-11a7 7 0 0 1 14 0c0 5.8-7 11-7 11Z"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                        />
+                        <circle cx="12" cy="10" r="2.4" stroke="currentColor" strokeWidth="1.8" />
+                      </svg>
+                      {booking.businessAddress}, {booking.businessCity}
+                    </span>
                   </div>
                   {booking.expiresAt && (
                     <p className="mt-2 text-sm text-primary">
@@ -160,42 +160,22 @@ export function TripsTabs({ bookings, cancelBookingAction }: TripsTabsProps) {
                       />
                     )}
                     {isUpcoming && (
-                      <>
+                      <form action={cancelBookingAction.bind(null, booking.id)}>
                         <button
-                          type="button"
-                          disabled
-                          title="Próximamente"
-                          className="cursor-not-allowed rounded-lg border px-3.5 py-2 text-[13px] font-semibold text-muted-foreground opacity-60"
+                          type="submit"
+                          className="rounded-lg border px-3.5 py-2 text-[13px] font-semibold text-destructive hover:bg-destructive/10"
                         >
-                          Reprogramar
+                          Cancelar
                         </button>
-                        <form action={cancelBookingAction.bind(null, booking.id)}>
-                          <button
-                            type="submit"
-                            className="rounded-lg border px-3.5 py-2 text-[13px] font-semibold text-destructive hover:bg-destructive/10"
-                          >
-                            Cancelar
-                          </button>
-                        </form>
-                      </>
+                      </form>
                     )}
                     {!isUpcoming && (
-                      <>
-                        <Button
-                          render={<Link href={`/negocios/${booking.businessId}`}>Reservar de nuevo</Link>}
-                          nativeButton={false}
-                          variant="outline"
-                          size="sm"
-                        />
-                        <button
-                          type="button"
-                          disabled
-                          title="Próximamente"
-                          className="cursor-not-allowed rounded-lg border px-3.5 py-2 text-[13px] font-semibold text-muted-foreground opacity-60"
-                        >
-                          Dejar opinión
-                        </button>
-                      </>
+                      <Button
+                        render={<Link href={`/negocios/${booking.businessId}`}>Reservar de nuevo</Link>}
+                        nativeButton={false}
+                        variant="outline"
+                        size="sm"
+                      />
                     )}
                   </div>
                 </div>

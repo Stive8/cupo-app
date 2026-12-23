@@ -11,7 +11,10 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { BusinessesModule } from './businesses/businesses.module';
 import { ServicesModule } from './services/services.module';
-import { SlotsModule } from './slots/slots.module';
+import { AgendaModule } from './agenda/agenda.module';
+import { AccountsModule } from './accounts/accounts.module';
+import { TeamModule } from './team/team.module';
+import { CitiesController } from './cities/cities.controller';
 import { BookingsModule } from './bookings/bookings.module';
 import { PaymentsModule } from './payments/payments.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -60,13 +63,15 @@ if (process.env.NODE_ENV !== 'test') {
     UsersModule,
     BusinessesModule,
     ServicesModule,
-    SlotsModule,
+    AgendaModule,
+    AccountsModule,
+    TeamModule,
     BookingsModule,
     PaymentsModule,
     NotificationsModule,
     HealthModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, CitiesController],
   providers: [AppService, ...guardProviders],
 })
 export class AppModule {}

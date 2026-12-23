@@ -1,7 +1,14 @@
 import { INestApplication } from '@nestjs/common';
+import { getDataSourceToken } from '@nestjs/typeorm';
 import request from 'supertest';
+import { DataSource } from 'typeorm';
 import { createTestApp } from './utils/test-app';
-import { createActiveBusiness, registerAndLogin, uniqueEmail } from './utils/fixtures';
+import {
+  businessBody,
+  createActiveBusiness,
+  registerAndLogin,
+  uniqueEmail,
+} from './utils/fixtures';
 
 describe('Businesses (e2e)', () => {
   let app: INestApplication;
@@ -20,46 +27,56 @@ describe('Businesses (e2e)', () => {
     await request(app.getHttpServer())
       .post('/businesses')
       .set('Authorization', `Bearer ${customer.token}`)
-      .send({ name: 'Cancha', address: 'Calle 1', city: 'Bogota' })
+      .send(businessBody())
       .expect(403);
   });
 
-  it('creates a business with vertical sports_field, pending status and 30% deposit by default', async () => {
+  it('publishes a new sports_field business with its courts and a 30% deposit by default', async () => {
     const owner = await registerAndLogin(app, 'business_owner');
 
     const res = await request(app.getHttpServer())
       .post('/businesses')
       .set('Authorization', `Bearer ${owner.token}`)
-      .send({ name: 'Cancha El Gol', address: 'Calle 1', city: 'Cali' })
+      .send(businessBody({ cityCode: '76001' }))
       .expect(201);
 
     expect(res.body.data.vertical).toBe('sports_field');
-    expect(res.body.data.status).toBe('pending');
+    expect(res.body.data.status).toBe('active');
+    expect(res.body.data.city).toBe('Cali');
+    expect(res.body.data.services).toHaveLength(1);
     expect(res.body.data.depositPercentage).toBe(30);
   });
 
-  it('publishes a business and makes it visible in public search', async () => {
+  it('finds published businesses by city', async () => {
     const owner = await registerAndLogin(app, 'business_owner');
-    const businessId = await createActiveBusiness(app, owner.token, { city: 'Medellin-e2e' });
+    const businessId = await createActiveBusiness(app, owner.token, {
+      cityCode: '05001',
+    });
 
     const res = await request(app.getHttpServer())
       .get('/businesses')
-      .query({ city: 'Medellin-e2e' })
+      .query({ cityCode: '05001' })
       .expect(200);
 
-    expect(res.body.data.some((b: { id: string }) => b.id === businessId)).toBe(true);
+    expect(res.body.data.some((b: { id: string }) => b.id === businessId)).toBe(
+      true,
+    );
+    expect(
+      res.body.data.every((b: { city: string }) => b.city === 'Medellín'),
+    ).toBe(true);
   });
 
   it('does not expose a pending (unpublished) business via the public GET by id', async () => {
     const owner = await registerAndLogin(app, 'business_owner');
-    const createRes = await request(app.getHttpServer())
-      .post('/businesses')
-      .set('Authorization', `Bearer ${owner.token}`)
-      .send({ name: 'Sin publicar', address: 'Calle 2', city: 'Bogota' })
-      .expect(201);
+    const businessId = await createActiveBusiness(app, owner.token);
+    await app
+      .get<DataSource>(getDataSourceToken())
+      .query(`UPDATE businesses SET status = 'pending' WHERE id = $1`, [
+        businessId,
+      ]);
 
     await request(app.getHttpServer())
-      .get(`/businesses/${createRes.body.data.id}`)
+      .get(`/businesses/${businessId}`)
       .expect(404);
   });
 
@@ -80,7 +97,9 @@ describe('Businesses (e2e)', () => {
     const owner = await registerAndLogin(app, 'business_owner');
     const businessId = await createActiveBusiness(app, owner.token);
 
-    const otherOwner = await registerAndLogin(app, 'business_owner', { email: uniqueEmail('other-owner') });
+    const otherOwner = await registerAndLogin(app, 'business_owner', {
+      email: uniqueEmail('other-owner'),
+    });
 
     await request(app.getHttpServer())
       .patch(`/businesses/${businessId}`)

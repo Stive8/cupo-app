@@ -22,6 +22,9 @@ export enum BusinessStatus {
   SUSPENDED = 'suspended',
 }
 
+/** Minutos desde la medianoche; null si ese día no abre. */
+export type DayHours = { open: number; close: number } | null;
+
 @Entity('businesses')
 export class Business {
   @PrimaryGeneratedColumn('uuid')
@@ -48,6 +51,18 @@ export class Business {
 
   @Column()
   city: string;
+
+  /** Código DANE del municipio. Null solo en negocios anteriores a la lista. */
+  @Column({ name: 'city_code', type: 'varchar', length: 5, nullable: true })
+  cityCode: string | null;
+
+  /** Horario semanal: siete posiciones, 0 = domingo … 6 = sábado. */
+  @Column({ name: 'opening_hours', type: 'jsonb' })
+  openingHours: DayHours[];
+
+  /** Minuto del día desde el que se cobra precio de noche; null si es igual todo el día. */
+  @Column({ name: 'night_starts_at', type: 'int', nullable: true })
+  nightStartsAt: number | null;
 
   @Column({ type: 'float', nullable: true })
   lat: number | null;

@@ -6,10 +6,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, MoreThan, Raw, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { Booking, BookingStatus } from '../bookings/entities/booking.entity';
 import { Service } from '../services/entities/service.entity';
-import { AvailabilitySlot } from '../slots/entities/availability-slot.entity';
+import { findCity } from '../cities/cities';
+import { BusinessMember } from '../team/entities/business-member.entity';
 import {
   Business,
   BusinessStatus,
@@ -18,11 +19,11 @@ import {
 import { CreateBusinessDto } from './dto/create-business.dto';
 import { UpdateBusinessDto } from './dto/update-business.dto';
 
-const ACCENTS_FROM = 'áéíóúüñ';
-const ACCENTS_TO = 'aeiouun';
-
 /** Negocio con sus servicios, para pintar el listado con una sola consulta. */
 export type BusinessWithServices = Business & { services: Service[] };
+
+/** Negocio visto desde el panel. El encargado no es dueño: no ve las cuentas. */
+export type ManagedBusiness = Business & { isOwner: boolean };
 
 @Injectable()
 export class BusinessesService {
@@ -32,36 +33,52 @@ export class BusinessesService {
     private readonly businessesRepository: Repository<Business>,
   ) {}
 
-  create(ownerId: string, dto: CreateBusinessDto): Promise<Business> {
-    const business = this.businessesRepository.create({
-      ...dto,
-      ownerId,
-      vertical: BusinessVertical.SPORTS_FIELD,
-      status: BusinessStatus.PENDING,
+  /** Crea el negocio con sus canchas y lo publica. */
+  create(
+    ownerId: string,
+    { services, ...dto }: CreateBusinessDto,
+  ): Promise<BusinessWithServices> {
+    return this.dataSource.transaction(async (manager) => {
+      const business = await manager.save(
+        manager.create(Business, {
+          ...dto,
+          city: findCity(dto.cityCode)!.name,
+          ownerId,
+          vertical: BusinessVertical.SPORTS_FIELD,
+          status: BusinessStatus.ACTIVE,
+        }),
+      );
+      const saved = await manager.save(
+        services.map((service) =>
+          manager.create(Service, { ...service, businessId: business.id }),
+        ),
+      );
+      return { ...business, services: saved };
     });
-    return this.businessesRepository.save(business);
   }
 
-  findAllByOwner(ownerId: string): Promise<Business[]> {
-    return this.businessesRepository.find({ where: { ownerId } });
-  }
-
-  /** Busca por ciudad sin distinguir mayúsculas ni tildes ("bogota" encuentra "Bogotá D.C."). */
-  async findAllPublic(city?: string): Promise<BusinessWithServices[]> {
-    const term = city?.trim().replace(/[\\%_]/g, '\\$&');
+  /** Negocios propios y los que maneja como encargado. */
+  async findAllManaged(userId: string): Promise<ManagedBusiness[]> {
+    const memberships = await this.dataSource.manager.find(BusinessMember, {
+      where: { userId },
+    });
     const businesses = await this.businessesRepository.find({
-      where: {
-        status: BusinessStatus.ACTIVE,
-        ...(term
-          ? {
-              city: Raw(
-                (column) =>
-                  `translate(lower(${column}), :from, :to) LIKE translate(lower(:term), :from, :to)`,
-                { from: ACCENTS_FROM, to: ACCENTS_TO, term: `%${term}%` },
-              ),
-            }
-          : {}),
-      },
+      where: [
+        { ownerId: userId },
+        { id: In(memberships.map((member) => member.businessId)) },
+      ],
+      order: { createdAt: 'ASC' },
+    });
+    return businesses.map((business) => ({
+      ...business,
+      isOwner: business.ownerId === userId,
+    }));
+  }
+
+  /** Negocios publicados, todos o los de una ciudad. */
+  async findAllPublic(cityCode?: string): Promise<BusinessWithServices[]> {
+    const businesses = await this.businessesRepository.find({
+      where: { status: BusinessStatus.ACTIVE, ...(cityCode && { cityCode }) },
       order: { createdAt: 'ASC' },
     });
     const services = businesses.length
@@ -107,13 +124,27 @@ export class BusinessesService {
     return business;
   }
 
+  /** Deja pasar al dueño y a sus encargados. */
+  async findOneManaged(id: string, userId: string): Promise<Business> {
+    const business = await this.findById(id);
+    if (business.ownerId === userId) return business;
+    const isMember = await this.dataSource.manager.exists(BusinessMember, {
+      where: { businessId: id, userId },
+    });
+    if (!isMember) {
+      throw new ForbiddenException('No tienes acceso a este negocio');
+    }
+    return business;
+  }
+
   async update(
     id: string,
-    ownerId: string,
+    userId: string,
     dto: UpdateBusinessDto,
   ): Promise<Business> {
-    const business = await this.findOneOwned(id, ownerId);
+    const business = await this.findOneManaged(id, userId);
     Object.assign(business, dto);
+    if (dto.cityCode) business.city = findCity(dto.cityCode)!.name;
     return this.businessesRepository.save(business);
   }
 
@@ -122,17 +153,12 @@ export class BusinessesService {
     if (business.status === BusinessStatus.SUSPENDED) {
       throw new ForbiddenException('Este negocio está suspendido');
     }
-    const [hasService, hasSlot] = await Promise.all([
-      this.dataSource.manager.exists(Service, {
-        where: { businessId: id, isActive: true },
-      }),
-      this.dataSource.manager.exists(AvailabilitySlot, {
-        where: { businessId: id, startTime: MoreThan(new Date()) },
-      }),
-    ]);
-    if (!hasService || !hasSlot) {
+    const hasService = await this.dataSource.manager.exists(Service, {
+      where: { businessId: id, isActive: true },
+    });
+    if (!hasService) {
       throw new BadRequestException(
-        'Agrega al menos un servicio y un horario futuro antes de publicar',
+        'Agrega al menos una cancha antes de publicar',
       );
     }
     business.status = BusinessStatus.ACTIVE;
@@ -142,11 +168,11 @@ export class BusinessesService {
   async remove(id: string, ownerId: string): Promise<void> {
     const business = await this.findOneOwned(id, ownerId);
     await this.dataSource.transaction(async (manager) => {
-      // Bloquear los horarios evita que entre una reserva mientras se elimina.
-      await manager.find(AvailabilitySlot, {
-        where: { businessId: id, startTime: MoreThan(new Date()) },
+      // Bloquear las canchas evita que entre una reserva mientras se elimina.
+      await manager.find(Service, {
+        where: { businessId: id },
         order: { id: 'ASC' },
-        lock: { mode: 'pessimistic_write' },
+        lock: { mode: 'for_no_key_update' },
       });
       const hasBookings = await manager.exists(Booking, {
         where: {

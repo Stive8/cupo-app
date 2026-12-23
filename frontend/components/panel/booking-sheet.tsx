@@ -1,0 +1,307 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  cancelBooking,
+  collectPayment,
+  listMoveOptions,
+  moveBooking,
+  setNoShow,
+  undoCollect,
+} from '@/app/panel/actions';
+import { Action, actionClass, Chip, Detail, ErrorText, Note, Option } from '@/components/kit';
+import { Sheet } from '@/components/sheet';
+import {
+  dayKey,
+  formatCents,
+  formatDay,
+  formatPhone,
+  formatTime,
+  formatTimeRange,
+  minuteOf,
+} from '@/lib/format';
+import { groupBy } from '@/lib/utils';
+import type { BookingView, MoveOption } from '@/lib/types/api';
+import { bookingLook, describeBooking, whatsappUrl } from './booking-look';
+import { notify, useSubmit } from './use-submit';
+import { WeekStrip } from '@/components/week-strip';
+
+export type BookingMode = 'detail' | 'collect' | 'move' | 'cancel';
+
+interface BookingSheetProps {
+  booking: BookingView;
+  now: string;
+  mode?: BookingMode;
+  onClose: () => void;
+  onMoved?: (day: string) => void;
+}
+
+const nameOf = (booking: BookingView) => booking.customer?.fullName ?? 'Cliente';
+
+/** Todo lo que se puede hacer con una reserva. */
+export function BookingSheet({ mode: initial = 'detail', ...props }: BookingSheetProps) {
+  const [mode, setMode] = useState<BookingMode>(initial);
+  if (mode === 'collect') return <CollectSheet {...props} />;
+  if (mode === 'move') return <MoveSheet {...props} />;
+  return <DetailSheet {...props} mode={mode} onMode={setMode} />;
+}
+
+function DetailSheet({
+  booking,
+  now,
+  mode,
+  onMode,
+  onClose,
+}: BookingSheetProps & { mode: BookingMode; onMode: (mode: BookingMode) => void }) {
+  const { pending, error, submit } = useSubmit();
+  const name = nameOf(booking);
+  const phone = booking.customer?.phone;
+  const started = booking.startTime <= now;
+  const owes = booking.status !== 'pending' && booking.balanceCents > 0;
+  const canMove = !started && booking.status === 'confirmed';
+  // Lo que se apartó a mano también se puede soltar después, por si fue un error.
+  const canCancel = !booking.noShow && (!started || booking.userId === null);
+
+  return (
+    <Sheet
+      title={name}
+      description={`${booking.serviceName}, ${formatDay(dayKey(booking.startTime)).toLowerCase()}, ${formatTimeRange(booking)}`}
+      onClose={onClose}
+    >
+      <p className={`rounded-[10px] px-3.5 py-3 font-semibold ${bookingLook(booking).soft}`}>
+        {describeBooking(booking)}
+      </p>
+      <div className="flex flex-col gap-1.5">
+        <Detail label="Celular">{phone ? formatPhone(phone) : 'Sin registrar'}</Detail>
+        <Detail label="Precio">{formatCents(booking.totalCents)}</Detail>
+        {booking.notes && <Detail label="Nota">{booking.notes}</Detail>}
+      </div>
+      <ErrorText>{error}</ErrorText>
+      {mode === 'cancel' ? (
+        <div className="flex flex-col gap-3">
+          <p className="font-semibold">
+            {booking.paidCents > 0
+              ? `Avisaremos a ${name} y tendrás que devolverle ${formatCents(booking.paidCents)}.`
+              : 'El turno quedará libre para otros clientes.'}{' '}
+            No se puede deshacer.
+          </p>
+          <Action
+            variant="danger"
+            disabled={pending}
+            onClick={() =>
+              submit(
+                () => cancelBooking(booking.id),
+                () => {
+                  onClose();
+                  notify('Reserva cancelada');
+                },
+              )
+            }
+          >
+            Cancelar reserva
+          </Action>
+          <Action variant="secondary" disabled={pending} onClick={() => onMode('detail')}>
+            Conservar reserva
+          </Action>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {owes && (
+            <Action onClick={() => onMode('collect')}>
+              Cobrar {formatCents(booking.balanceCents)}
+            </Action>
+          )}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3">
+            {phone && (
+              <a
+                href={whatsappUrl(phone)}
+                target="_blank"
+                rel="noreferrer"
+                className={actionClass('secondary')}
+              >
+                WhatsApp
+              </a>
+            )}
+            {canMove && (
+              <Action variant="secondary" onClick={() => onMode('move')}>
+                Cambiar hora
+              </Action>
+            )}
+            {started && owes && (
+              <Action
+                variant="secondary"
+                disabled={pending}
+                onClick={() =>
+                  submit(
+                    () => setNoShow(booking.id, true),
+                    () => {
+                      onClose();
+                      notify('Anotado: no llegó', () => setNoShow(booking.id, false));
+                    },
+                  )
+                }
+              >
+                No llegó
+              </Action>
+            )}
+          </div>
+          {canCancel && (
+            <Action variant="link" className="text-destructive" onClick={() => onMode('cancel')}>
+              Cancelar reserva
+            </Action>
+          )}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function CollectSheet({ booking, onClose }: BookingSheetProps) {
+  const { pending, error, submit } = useSubmit();
+  const amount = formatCents(booking.balanceCents);
+
+  const collect = (provider: 'cash' | 'transfer') =>
+    submit(
+      () => collectPayment(booking.id, provider),
+      (payment) => {
+        onClose();
+        notify(`Cobraste ${amount}`, () => undoCollect(payment.id));
+      },
+    );
+
+  return (
+    <Sheet
+      title={`Cobrar ${amount}`}
+      description={`${nameOf(booking)}, ${booking.serviceName}, ${formatTime(booking.startTime)}`}
+      onClose={onClose}
+    >
+      <p className="font-semibold">¿Cómo te pagó?</p>
+      <ErrorText>{error}</ErrorText>
+      <div className="flex flex-col gap-3">
+        <Option disabled={pending} onClick={() => collect('cash')}>
+          <span className="block text-lg font-bold">Efectivo</span>
+        </Option>
+        <Option disabled={pending} onClick={() => collect('transfer')}>
+          <span className="block text-lg font-bold">Transferencia</span>
+          <span className="block text-muted-foreground">Nequi, Daviplata o banco</span>
+        </Option>
+      </div>
+    </Sheet>
+  );
+}
+
+const NEAREST = 6;
+
+function MoveSheet({ booking, now, onClose, onMoved }: BookingSheetProps) {
+  const { pending, error, setError, submit } = useSubmit();
+  const today = dayKey(now);
+  const [day, setDay] = useState(() => dayKey(booking.startTime));
+  const [loaded, setLoaded] = useState<{ day: string; options: MoveOption[]; error?: string }>();
+  const [choice, setChoice] = useState<MoveOption | null>(null);
+  const [showAll, setShowAll] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    listMoveOptions(booking.id, day)
+      .catch(() => ({ ok: false as const, error: 'No pudimos cargar las horas. Prueba de nuevo.' }))
+      .then((result) => {
+        if (!current) return;
+        setLoaded(
+          result.ok ? { day, options: result.data } : { day, options: [], error: result.error },
+        );
+      });
+    return () => {
+      current = false;
+    };
+  }, [booking.id, day]);
+
+  const options = loaded?.day === day ? loaded.options : null;
+  const courts = [...groupBy(options ?? [], (option) => option.serviceId).values()];
+  // Lo más cercano a la hora que ya tenía, aunque sea otro día.
+  const minuteOfDay = (iso: string) => minuteOf(iso, dayKey(iso));
+  const distance = (option: MoveOption) =>
+    Math.abs(minuteOfDay(option.startTime) - minuteOfDay(booking.startTime));
+  const nearest = (list: MoveOption[]) =>
+    showAll
+      ? list
+      : [...list]
+          .sort((a, b) => distance(a) - distance(b))
+          .slice(0, NEAREST)
+          .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+  function save() {
+    if (!choice) return setError('Elige la nueva hora.');
+    submit(
+      () => moveBooking(booking.id, { serviceId: choice.serviceId, startTime: choice.startTime }),
+      () => {
+        onClose();
+        onMoved?.(day);
+        notify(
+          booking.customer?.phone || booking.customer?.email
+            ? 'Hora cambiada. Le avisamos al cliente'
+            : 'Hora cambiada',
+        );
+      },
+    );
+  }
+
+  return (
+    <Sheet
+      title="Cambiar hora"
+      description={`${nameOf(booking)}. Ahora tiene ${booking.serviceName}, ${formatDay(dayKey(booking.startTime)).toLowerCase()}, ${formatTimeRange(booking)}`}
+      onClose={onClose}
+    >
+      <WeekStrip
+        day={day}
+        today={today}
+        onlyFuture
+        onChange={(next) => {
+          setDay(next);
+          setChoice(null);
+          setError('');
+        }}
+      />
+      {!options && <p className="text-muted-foreground">Buscando horas libres…</p>}
+      {loaded?.day === day && <ErrorText>{loaded.error}</ErrorText>}
+      {options?.length === 0 && !loaded?.error && (
+        <p>No hay espacio libre este día. Prueba con otro.</p>
+      )}
+      {courts.map((list) => (
+        <div key={list[0].serviceId}>
+          <p className="mb-1.5 font-semibold">{list[0].serviceName}</p>
+          <div className="flex flex-wrap gap-2">
+            {nearest(list).map((option) => (
+              <Chip
+                key={option.startTime}
+                selected={
+                  choice?.serviceId === option.serviceId && choice.startTime === option.startTime
+                }
+                onClick={() => {
+                  setChoice(option);
+                  setError('');
+                }}
+              >
+                {formatTime(option.startTime)}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      ))}
+      {!showAll && courts.some((list) => list.length > NEAREST) && (
+        <Action variant="link" className="self-start" onClick={() => setShowAll(true)}>
+          Ver todas las horas
+        </Action>
+      )}
+      {choice && choice.totalCents !== booking.totalCents && (
+        <Note>
+          El precio pasa de {formatCents(booking.totalCents)} a {formatCents(choice.totalCents)}. La
+          diferencia se arregla al llegar.
+        </Note>
+      )}
+      <ErrorText>{error}</ErrorText>
+      <Action disabled={pending} onClick={save}>
+        {pending ? 'Cambiando…' : 'Cambiar hora'}
+      </Action>
+    </Sheet>
+  );
+}

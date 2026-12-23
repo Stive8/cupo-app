@@ -1,9 +1,11 @@
 import 'server-only';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
+import { NextResponse } from 'next/server';
 import { redirect } from 'next/navigation';
 import { jwtVerify } from 'jose';
-import type { UserRole } from '../types/api';
+import type { LoginResult, UserRole } from '../types/api';
+import { apiFetch, ApiError } from './api';
 
 export const SESSION_COOKIE = 'cupo_session';
 
@@ -44,10 +46,39 @@ export async function requireSession(redirectTo = '/login'): Promise<Session> {
   return session;
 }
 
-export async function requireRole(role: UserRole, fallback = '/'): Promise<Session> {
+export async function requireRole(role: UserRole | UserRole[], fallback = '/'): Promise<Session> {
   const session = await requireSession();
-  if (session.role !== role) {
+  if (![role].flat().includes(session.role)) {
     redirect(fallback);
   }
   return session;
+}
+
+/** Deja pasar a quienes manejan un negocio: el dueño y sus encargados. */
+export function requirePanel(): Promise<Session> {
+  return requireRole(['business_owner', 'business_staff']);
+}
+
+/** Entra o crea la cuenta en el backend y deja la sesión en una cookie que el navegador no puede leer. */
+export async function openSession(path: string, body: unknown): Promise<NextResponse> {
+  try {
+    const result = await apiFetch<LoginResult>(path, { method: 'POST', body });
+    const response = NextResponse.json({ success: true, user: result.user });
+    response.cookies.set(SESSION_COOKIE, result.accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 24,
+    });
+    return response;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return NextResponse.json(
+        { success: false, message: error.message },
+        { status: error.status },
+      );
+    }
+    return NextResponse.json({ success: false, message: 'Error inesperado' }, { status: 500 });
+  }
 }

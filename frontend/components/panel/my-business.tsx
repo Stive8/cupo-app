@@ -1,0 +1,130 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { CourtImage, photoUrl } from '@/components/court-image';
+import { Action, actionClass, SectionTitle } from '@/components/kit';
+import { LogoutButton } from '@/components/nav/logout-button';
+import { draftFrom } from '@/components/wizard/draft';
+import type { EditableStep } from '@/components/wizard/editable';
+import { SummaryRow } from '@/components/wizard/steps';
+import { summarizeHours, summarizePrices } from '@/components/wizard/summary';
+import { courtKind } from '@/lib/courts';
+import { formatCents, formatDuration } from '@/lib/format';
+import type { ManagedBusiness, Service, TeamMember } from '@/lib/types/api';
+import { CourtSheet } from './court-sheet';
+import { Team } from './team';
+
+export function MyBusiness({
+  business,
+  courts,
+  team,
+}: {
+  business: ManagedBusiness;
+  courts: Service[];
+  /** Null para el encargado: solo el dueño decide quién entra. */
+  team: TeamMember[] | null;
+}) {
+  const [sheet, setSheet] = useState<{ court: Service | null } | null>(null);
+  const draft = draftFrom(business, courts, []);
+  const rows: [string, string, EditableStep][] = [
+    ['Nombre', business.name, 'nombre'],
+    ['Ubicación', `${business.address}, ${business.city}`, 'lugar'],
+    ['Horario', summarizeHours(business.openingHours), 'horario'],
+    ['Precio', summarizePrices(draft), 'precio'],
+    ['Anticipo', `${business.depositPercentage}% al reservar`, 'anticipo'],
+  ];
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-heading text-3xl leading-[1.15] font-semibold tracking-tight">
+          Mi negocio
+        </h1>
+        <div className="flex flex-wrap items-center gap-4">
+          {business.status === 'active' && (
+            <Link href={`/negocios/${business.id}`} className={actionClass('link')}>
+              Ver mi página
+            </Link>
+          )}
+          <Action onClick={() => setSheet({ court: null })}>Agregar cancha</Action>
+        </div>
+      </div>
+
+      <SectionTitle>Canchas</SectionTitle>
+      {courts.length === 0 && (
+        <p className="text-muted-foreground">
+          Agrega tu primera cancha para empezar a recibir reservas.
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-x-3.5 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
+        {courts.map((court) => (
+          <button
+            key={court.id}
+            type="button"
+            aria-label={`Editar ${court.name}`}
+            onClick={() => setSheet({ court })}
+            className="group flex cursor-pointer flex-col gap-2.5 rounded-[14px] text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+          >
+            <CourtImage
+              kind={court.kind}
+              photo={photoUrl(court)}
+              className="aspect-3/2 w-full rounded-[14px]"
+            />
+            <span className="block w-full">
+              <span className="block truncate text-lg font-bold group-hover:underline">
+                {court.name}
+              </span>
+              <span className="block text-muted-foreground">
+                {courtKind(court.kind).label}, {formatDuration(court.durationMinutes)}
+              </span>
+              <span className="block font-bold">{formatCents(court.priceCents)}</span>
+              <span className="block text-[15px] text-muted-foreground">
+                {business.nightStartsAt !== null && court.nightPriceCents
+                  ? `${formatCents(court.nightPriceCents)} en la noche`
+                  : 'por partido'}
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-3">
+        <SectionTitle>Datos y horario</SectionTitle>
+        <p className="pt-2.5 text-muted-foreground">
+          Los cambios aplican a los turnos libres. Las reservas hechas no se mueven.
+        </p>
+      </div>
+      <div className="max-w-[680px]">
+        {rows
+          .filter(([, , step]) => step !== 'precio' || courts.length > 0)
+          .map(([title, value, step]) => (
+            <SummaryRow key={step} title={title} value={value}>
+              <Link
+                href={`/panel/${business.id}/negocio/${step}`}
+                aria-label={`Cambiar ${title.toLowerCase()}`}
+                className={actionClass('link')}
+              >
+                Cambiar
+              </Link>
+            </SummaryRow>
+          ))}
+      </div>
+
+      {team && <Team businessId={business.id} businessName={business.name} members={team} />}
+
+      <div className="mt-3">
+        <LogoutButton />
+      </div>
+
+      {sheet && (
+        <CourtSheet
+          business={business}
+          courts={courts}
+          court={sheet.court}
+          onClose={() => setSheet(null)}
+        />
+      )}
+    </>
+  );
+}

@@ -9,6 +9,8 @@ import {
 export enum UserRole {
   CUSTOMER = 'customer',
   BUSINESS_OWNER = 'business_owner',
+  /** Encargado: maneja la agenda de un negocio ajeno, sin ver sus cuentas. */
+  BUSINESS_STAFF = 'business_staff',
   ADMIN = 'admin',
 }
 

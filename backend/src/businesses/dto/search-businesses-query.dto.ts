@@ -1,7 +1,8 @@
-import { IsOptional, IsString } from 'class-validator';
+import { IsOptional, Matches } from 'class-validator';
 
 export class SearchBusinessesQueryDto {
+  /** Código DANE del municipio. */
   @IsOptional()
-  @IsString()
-  city?: string;
+  @Matches(/^\d{5}$/, { message: 'La ciudad no es válida' })
+  cityCode?: string;
 }

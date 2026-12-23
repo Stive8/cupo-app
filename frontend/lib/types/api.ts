@@ -1,8 +1,7 @@
-export type UserRole = 'customer' | 'business_owner' | 'admin';
+export type UserRole = 'customer' | 'business_owner' | 'business_staff' | 'admin';
 
 export type BusinessVertical = 'sports_field' | 'barbershop' | 'beauty_center' | 'professional';
 export type BusinessStatus = 'pending' | 'active' | 'suspended';
-export type SlotStatus = 'available' | 'booked' | 'blocked';
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed';
 export type PaymentStatus = 'pending' | 'approved' | 'rejected' | 'refund_pending' | 'refunded';
 export type CancellationReason = 'customer' | 'business' | 'expired' | 'payment_rejected';
@@ -34,6 +33,16 @@ export interface LoginResult {
   };
 }
 
+/** Horario de un día en minutos desde la medianoche; null si no abre. */
+export type DayHours = { open: number; close: number } | null;
+
+export interface City {
+  /** Código DANE del municipio. */
+  code: string;
+  name: string;
+  department: string;
+}
+
 export interface Business {
   id: string;
   ownerId: string;
@@ -42,79 +51,135 @@ export interface Business {
   description: string | null;
   address: string;
   city: string;
-  lat: number | null;
-  lng: number | null;
-  metadata: Record<string, unknown> | null;
+  cityCode: string | null;
+  /** Siete días; el 0 es domingo. */
+  openingHours: DayHours[];
+  /** Minuto del día desde el que se cobra precio de noche; null si no aplica. */
+  nightStartsAt: number | null;
   status: BusinessStatus;
   depositPercentage: number;
   createdAt: string;
-  deletedAt: string | null;
+}
+
+/** Negocio visto desde el panel. El encargado no es dueño: no ve las cuentas. */
+export interface ManagedBusiness extends Business {
+  isOwner: boolean;
 }
 
 export interface Service {
   id: string;
   businessId: string;
   name: string;
+  kind: string | null;
   durationMinutes: number;
   priceCents: number;
-  currency: string;
-  isActive: boolean;
-  deletedAt: string | null;
+  nightPriceCents: number | null;
+  photoUpdatedAt: string | null;
 }
 
 export interface BusinessWithServices extends Business {
   services: Service[];
 }
 
-export interface AvailabilitySlot {
-  id: string;
-  businessId: string;
-  serviceId: string;
-  staffMemberId: string | null;
+export interface FreeTurn {
   startTime: string;
   endTime: string;
-  status: SlotStatus;
-  capacity: number;
-  bookedCount: number;
+  priceCents: number;
+}
+
+export interface BoardTurn extends FreeTurn {
+  status: 'free' | 'past' | 'closed';
+}
+
+export interface DayBoard {
+  day: string;
+  hours: DayHours;
+  services: { service: Service; turns: BoardTurn[] }[];
 }
 
 export interface Booking {
   id: string;
-  userId: string;
   businessId: string;
-  slotId: string;
   serviceId: string;
   status: BookingStatus;
   totalCents: number;
   depositCents: number;
-  notes: string | null;
-  createdAt: string;
-  cancelledAt: string | null;
 }
 
 export interface BookingView extends Booking {
+  /** Null si la apartó el negocio a mano. */
+  userId: string | null;
   cancellationReason: CancellationReason | null;
+  /** Lo que ya entró, por la app o cobrado en el sitio. */
+  paidCents: number;
+  /** Lo que falta por cobrar. */
+  balanceCents: number;
+  /** Lo que el negocio debe devolver. */
+  refundCents: number;
+  notes: string | null;
   expiresAt: string | null;
   startTime: string;
   endTime: string;
+  noShow: boolean;
   serviceName: string;
   businessName: string;
   businessCity: string;
   businessAddress: string;
   paymentStatus: PaymentStatus | null;
-  /** Solo llega en las consultas del dueño del negocio. */
-  customer?: { fullName: string; email: string; phone: string | null };
+  /** Solo llega en las consultas del negocio. */
+  customer?: { fullName: string; email: string | null; phone: string | null };
 }
 
-export interface BusinessStats {
-  pending: number;
-  confirmed: number;
-  completed: number;
-  cancelled: number;
-  today: number;
-  depositCents: number;
-  refundPendingCents: number;
-  upcoming: BookingView[];
+export interface BusinessTasks {
+  collect: BookingView[];
+  refund: BookingView[];
+}
+
+export interface CustomerSummary {
+  key: string;
+  fullName: string;
+  phone: string | null;
+  bookings: number;
+  noShows: number;
+  next: BookingView | null;
+}
+
+export interface MoveOption {
+  serviceId: string;
+  serviceName: string;
+  startTime: string;
+  endTime: string;
+  totalCents: number;
+}
+
+export type AccountsPeriod = 'day' | 'week' | 'month';
+export type ExpenseCategory = 'rent' | 'utilities' | 'maintenance' | 'staff' | 'other';
+
+export interface Movement {
+  id: string;
+  at: string;
+  kind: 'cash' | 'transfer' | 'wompi' | 'refund' | 'expense';
+  /** Lo que entra es positivo y lo que sale, negativo. */
+  amountCents: number;
+  customerName: string | null;
+  category: ExpenseCategory | null;
+}
+
+export interface AccountsSummary {
+  from: string;
+  to: string;
+  inCents: number;
+  outCents: number;
+  byProvider: { cash: number; transfer: number; wompi: number };
+  movements: Movement[];
+  days: { day: string; inCents: number; outCents: number }[];
+}
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  /** Null mientras no acepte la invitación. */
+  email: string | null;
 }
 
 export interface Payment {

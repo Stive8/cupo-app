@@ -8,9 +8,9 @@
 
 ## Naming conventions
 - Tablas y columnas: `snake_case` (ej. `business_id`, `created_at`).
-- Nombres de tabla en plural (`users`, `bookings`, `availability_slots`).
+- Nombres de tabla en plural (`users`, `bookings`, `business_members`).
 - Toda tabla usa `id UUID` como PK generado con `uuid` (nunca autoincremental).
-- Foreign keys nombradas como `<entidad>_id` (ej. `slot_id`, `service_id`).
+- Foreign keys nombradas como `<entidad>_id` (ej. `booking_id`, `service_id`).
 - Precios siempre como `<campo>_cents INT` (integer), nunca `decimal` ni `float`, para evitar errores de punto flotante.
 
 ## Soft deletes
@@ -19,5 +19,6 @@
 - Las queries por defecto deben excluir registros con `deleted_at IS NOT NULL` (comportamiento por defecto de TypeORM con `@DeleteDateColumn`).
 
 ## Integridad de datos críticos
-- Reservar un slot (`availability_slots`) y crear el `booking` correspondiente debe hacerse dentro de una transacción de base de datos para evitar doble reserva.
+- La restricción `EX_bookings_no_overlap` impide que dos reservas activas de la misma cancha se crucen. No quitarla ni reemplazarla por una validación en código.
+- Crear, mover o cerrar un rato de la agenda se hace dentro de una transacción.
 - El campo `metadata JSONB` en `businesses` es el único lugar para atributos específicos de cada vertical — no agregar columnas nuevas por vertical al esquema base.

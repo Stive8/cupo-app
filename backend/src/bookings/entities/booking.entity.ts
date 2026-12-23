@@ -2,13 +2,15 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Exclusion,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { Business } from '../../businesses/entities/business.entity';
-import { AvailabilitySlot } from '../../slots/entities/availability-slot.entity';
+import { StaffMember } from '../../businesses/entities/staff-member.entity';
 import { Service } from '../../services/entities/service.entity';
 
 export enum BookingStatus {
@@ -25,17 +27,34 @@ export enum CancellationReason {
   PAYMENT_REJECTED = 'payment_rejected',
 }
 
+/**
+ * La base de datos impide que dos reservas activas del mismo recurso se crucen
+ * (restricción "EX_bookings_no_overlap"). El recurso es la cancha o, en los
+ * verticales con empleados, la persona que atiende.
+ */
 @Entity('bookings')
+@Index('IDX_bookings_business_start', ['businessId', 'startTime'])
+@Exclusion(
+  'EX_bookings_no_overlap',
+  `USING gist ((COALESCE("staff_member_id", "service_id")) WITH =, tstzrange("start_time", "end_time") WITH &&) WHERE ("status" IN ('pending', 'confirmed'))`,
+)
 export class Booking {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ name: 'user_id', type: 'uuid' })
-  userId: string;
+  /** Null en las reservas que el negocio aparta para alguien sin cuenta. */
+  @Column({ name: 'user_id', type: 'uuid', nullable: true })
+  userId: string | null;
 
-  @ManyToOne(() => User)
+  @ManyToOne(() => User, { nullable: true })
   @JoinColumn({ name: 'user_id' })
-  user: User;
+  user: User | null;
+
+  @Column({ name: 'customer_name', type: 'varchar', nullable: true })
+  customerName: string | null;
+
+  @Column({ name: 'customer_phone', type: 'varchar', nullable: true })
+  customerPhone: string | null;
 
   @Column({ name: 'business_id', type: 'uuid' })
   businessId: string;
@@ -44,19 +63,26 @@ export class Booking {
   @JoinColumn({ name: 'business_id' })
   business: Business;
 
-  @Column({ name: 'slot_id', type: 'uuid' })
-  slotId: string;
-
-  @ManyToOne(() => AvailabilitySlot)
-  @JoinColumn({ name: 'slot_id' })
-  slot: AvailabilitySlot;
-
   @Column({ name: 'service_id', type: 'uuid' })
   serviceId: string;
 
   @ManyToOne(() => Service)
   @JoinColumn({ name: 'service_id' })
   service: Service;
+
+  /** Sin uso en canchas; obligatorio cuando llegue el vertical de barberías. */
+  @Column({ name: 'staff_member_id', type: 'uuid', nullable: true })
+  staffMemberId: string | null;
+
+  @ManyToOne(() => StaffMember, { nullable: true })
+  @JoinColumn({ name: 'staff_member_id' })
+  staffMember: StaffMember | null;
+
+  @Column({ name: 'start_time', type: 'timestamptz' })
+  startTime: Date;
+
+  @Column({ name: 'end_time', type: 'timestamptz' })
+  endTime: Date;
 
   @Column({ type: 'enum', enum: BookingStatus, default: BookingStatus.PENDING })
   status: BookingStatus;
@@ -83,4 +109,7 @@ export class Booking {
     nullable: true,
   })
   cancellationReason: CancellationReason | null;
+
+  @Column({ name: 'no_show_at', type: 'timestamptz', nullable: true })
+  noShowAt: Date | null;
 }

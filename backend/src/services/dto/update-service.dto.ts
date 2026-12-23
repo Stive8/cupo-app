@@ -1,7 +1,16 @@
-import { PartialType, OmitType } from '@nestjs/mapped-types';
-import { CreateServiceDto } from './create-service.dto';
+import {
+  IntersectionType,
+  OmitType,
+  PartialType,
+  PickType,
+} from '@nestjs/mapped-types';
+import { ServiceDataDto } from './create-service.dto';
 
-export class UpdateServiceDto extends PartialType(
-  OmitType(CreateServiceDto, ['businessId'] as const),
-  { skipNullProperties: false },
+const NULLABLE = ['kind', 'nightPriceCents'] as const;
+
+export class UpdateServiceDto extends IntersectionType(
+  PartialType(OmitType(ServiceDataDto, NULLABLE), {
+    skipNullProperties: false,
+  }),
+  PickType(ServiceDataDto, NULLABLE),
 ) {}

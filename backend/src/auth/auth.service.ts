@@ -1,6 +1,11 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
+import { UserRole } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -29,7 +34,12 @@ export class AuthService {
       role: dto.role,
     });
 
-    return this.buildAuthResponse(user.id, user.role, user.email, user.fullName);
+    return this.buildAuthResponse(
+      user.id,
+      user.role,
+      user.email,
+      user.fullName,
+    );
   }
 
   async login(dto: LoginDto) {
@@ -38,12 +48,37 @@ export class AuthService {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
-    const passwordMatches = await bcrypt.compare(dto.password, user.passwordHash);
+    const passwordMatches = await bcrypt.compare(
+      dto.password,
+      user.passwordHash,
+    );
     if (!passwordMatches) {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
-    return this.buildAuthResponse(user.id, user.role, user.email, user.fullName);
+    return this.buildAuthResponse(
+      user.id,
+      user.role,
+      user.email,
+      user.fullName,
+    );
+  }
+
+  /**
+   * Cuenta de un encargado invitado. Si ya es encargado de otro negocio, entra
+   * con su contraseña de siempre.
+   */
+  async registerOrLoginStaff(dto: LoginDto & { fullName: string }) {
+    const existing = await this.usersService.findByEmail(dto.email);
+    if (!existing) {
+      return this.register({ ...dto, role: UserRole.BUSINESS_STAFF });
+    }
+    if (existing.role !== UserRole.BUSINESS_STAFF) {
+      throw new ConflictException(
+        'Ese correo ya tiene otra cuenta en Cupo. Usa uno distinto',
+      );
+    }
+    return this.login(dto);
   }
 
   private buildAuthResponse(
