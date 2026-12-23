@@ -127,6 +127,12 @@ export class CorrectPhoneDto {
   customerPhone: string;
 }
 
+export class RepeatBookingDto {
+  /** Semanas que se apartan de una vez. */
+  @IsIn([4, 8, 12], { message: 'Elige 4, 8 o 12 semanas' })
+  weeks: number;
+}
+
 export class NoShowDto {
   @IsBoolean()
   noShow: boolean;

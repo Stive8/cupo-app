@@ -85,6 +85,33 @@ export interface ManagedBusiness extends Business {
   isOwner: boolean;
   /** Null si no lo recibe directo, y para el encargado. */
   directPayment: DirectPayment | null;
+  /** Hasta cuándo tiene Cupo Premium; null en el plan gratis. */
+  premiumUntil: string | null;
+}
+
+export type PremiumKind = 'trial' | 'paid' | 'founder' | 'courtesy';
+
+/** El plan de un negocio, como lo ve su dueño. */
+export interface PremiumStatus {
+  until: string | null;
+  kind: PremiumKind | null;
+  /** Todavía puede activar los días de prueba. */
+  canTry: boolean;
+  trialDays: number;
+  priceCents: number;
+}
+
+/** Un negocio en la lista de quien administra Cupo. */
+export interface PremiumBusiness {
+  id: string;
+  name: string;
+  city: string;
+  ownerName: string;
+  ownerEmail: string | null;
+  phone: string | null;
+  until: string | null;
+  kind: PremiumKind | null;
+  usedTrial: boolean;
 }
 
 export interface Service {
@@ -160,6 +187,8 @@ export interface BookingView {
   businessId: string;
   serviceId: string;
   staffMemberId: string | null;
+  /** Hora fija de cada semana a la que pertenece; null si es suelta. */
+  seriesId: string | null;
   status: BookingStatus;
   totalCents: number;
   depositCents: number;
@@ -303,6 +332,23 @@ export interface CustomerSummary {
   next: BookingView | null;
 }
 
+/** Un cliente frecuente que dejó de venir. */
+export interface LapsedCustomer {
+  key: string;
+  fullName: string;
+  phone: string;
+  visits: number;
+  last: string;
+  serviceName: string;
+}
+
+/** Cómo quedó una hora fija. */
+export interface RepeatResult {
+  booked: string[];
+  /** Semanas en las que esa hora no se podía. */
+  skipped: string[];
+}
+
 export interface MoveOption {
   serviceId: string;
   serviceName: string;
@@ -334,6 +380,33 @@ export interface AccountsSummary {
   byProvider: { cash: number; transfer: number; wompi: number; direct: number };
   movements: Movement[];
   days: { day: string; inCents: number; outCents: number }[];
+}
+
+interface Totals {
+  inCents: number;
+  outCents: number;
+}
+
+/** Lo atendido en el mes por un barbero o en una cancha. */
+export interface PlaceReport {
+  id: string;
+  name: string;
+  bookings: number;
+  /** Lo que valen, aunque falte cobrar alguna. */
+  soldCents: number;
+  /** Parte que le toca al barbero; null en canchas o si no se ha puesto. */
+  sharePercentage: number | null;
+  shareCents: number | null;
+}
+
+export interface MonthReport extends Totals {
+  /** YYYY-MM. */
+  month: string;
+  /** El mes anterior; si este va por la mitad, hasta la misma altura. */
+  previous: Totals & { month: string; isPartial: boolean };
+  isByStaff: boolean;
+  places: PlaceReport[];
+  movements: Movement[];
 }
 
 export interface TeamMember {

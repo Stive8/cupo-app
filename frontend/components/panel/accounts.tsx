@@ -4,9 +4,11 @@ import { useState, useTransition, type FormEvent } from 'react';
 import { PlusIcon } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { createExpense, removeExpense, undoCollect } from '@/app/panel/actions';
-import { Action, Chip, ErrorText, Segmented } from '@/components/kit';
+import { Action, actionClass, Chip, ErrorText, Segmented } from '@/components/kit';
+import { GoLink } from '@/components/nav/going';
 import { Sheet } from '@/components/sheet';
 import { PriceField } from '@/components/wizard/steps';
+import { CATEGORIES, KINDS, titleOf } from '@/lib/accounts';
 import { formatCents, formatMonth, formatRelativeDay } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type {
@@ -15,6 +17,7 @@ import type {
   ExpenseCategory,
   Movement,
 } from '@/lib/types/api';
+import { PremiumTag } from './premium';
 import { notify, useSubmit } from './use-submit';
 
 const PERIODS = [
@@ -27,26 +30,6 @@ const PERIOD_QUERY: Record<AccountsPeriod, string> = {
   week: '?periodo=semana',
   month: '?periodo=mes',
 };
-
-const KINDS: Record<Movement['kind'], string> = {
-  cash: 'Efectivo',
-  transfer: 'Transferencia',
-  wompi: 'Anticipo por la app',
-  direct: 'Anticipo a tu cuenta',
-  refund: 'Devolución',
-  expense: 'Gasto',
-};
-
-const CATEGORIES: [ExpenseCategory, string][] = [
-  ['rent', 'Arriendo'],
-  ['utilities', 'Servicios públicos'],
-  ['maintenance', 'Mantenimiento'],
-  ['staff', 'Personal'],
-  ['other', 'Otro'],
-];
-
-const titleOf = (movement: Movement) =>
-  movement.customerName ?? CATEGORIES.find(([id]) => id === movement.category)?.[1] ?? 'Otro';
 
 /** Lo anotado a mano se puede quitar; lo que pasó por la app, no. */
 const isManual = (movement: Movement) => ['cash', 'transfer', 'expense'].includes(movement.kind);
@@ -107,6 +90,12 @@ export function Accounts({
             Entraron <strong>{formatCents(summary.inCents)}</strong> y salieron{' '}
             <strong>{formatCents(summary.outCents)}</strong>.
           </p>
+          <GoLink
+            href={`/panel/${businessId}/cuentas/mes`}
+            className={actionClass('link', '-ml-1 gap-2')}
+          >
+            Comparar meses y descargar <PremiumTag />
+          </GoLink>
         </div>
 
         <div className="flex flex-wrap gap-x-14 gap-y-7">

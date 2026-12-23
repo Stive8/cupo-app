@@ -28,6 +28,17 @@ export function addDays(day: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** El mismo día y hora de Colombia unos meses después; si no existe, el último del mes. */
+export function addMonths(date: Date, months: number): Date {
+  const day = dayOf(date);
+  const minutes = minuteFrom(day, date);
+  const month = new Date(`${day.slice(0, 7)}-01T00:00:00Z`);
+  month.setUTCMonth(month.getUTCMonth() + months + 1, 0);
+  const last = month.toISOString().slice(0, 10);
+  const same = last.slice(0, 8) + day.slice(8);
+  return atMinute(same < last ? same : last, minutes);
+}
+
 /** Último día que un cliente puede reservar. */
 export const lastBookableDay = (): string =>
   addDays(dayOf(new Date()), MAX_ADVANCE_DAYS);

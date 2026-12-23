@@ -32,6 +32,7 @@ import {
 import { StaffMember } from './entities/staff-member.entity';
 import { hasOverlappingDays } from './schedule';
 import { rulesOf } from './verticals';
+import { findPremiumUntil } from '../premium/premium-until';
 import { CreateBusinessDto } from './dto/create-business.dto';
 import { UpdateBusinessDto } from './dto/update-business.dto';
 
@@ -44,6 +45,8 @@ export type ManagedBusiness = Business & {
   hasDirectPayment: boolean;
   /** A dónde le pagan el anticipo. Siempre null para el encargado. */
   directPayment: DirectPayment | null;
+  /** Hasta cuándo tiene Cupo Premium; null en el plan gratis. */
+  premiumUntil: Date | null;
 };
 
 @Injectable()
@@ -122,9 +125,9 @@ export class BusinessesService {
       ],
       order: { createdAt: 'ASC' },
     });
-    const payments = await this.findDirectPayments(
-      businesses.map(({ id }) => id),
-    );
+    const ids = businesses.map(({ id }) => id);
+    const payments = await this.findDirectPayments(ids);
+    const premium = await findPremiumUntil(this.dataSource.manager, ids);
     return businesses.map((business) => {
       const isOwner = business.ownerId === userId;
       const directPayment = payments.get(business.id) ?? null;
@@ -133,6 +136,7 @@ export class BusinessesService {
         isOwner,
         hasDirectPayment: directPayment !== null,
         directPayment: isOwner ? directPayment : null,
+        premiumUntil: premium.get(business.id) ?? null,
       };
     });
   }
@@ -225,8 +229,22 @@ export class BusinessesService {
     return business;
   }
 
-  async findOneOwned(id: string, ownerId: string): Promise<Business> {
-    const business = await this.findById(id);
+  /** Corta el paso a las funciones de Cupo Premium si el negocio no lo tiene. */
+  async assertPremium(
+    id: string,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<void> {
+    if (!(await findPremiumUntil(manager, [id])).has(id)) {
+      throw new ForbiddenException('Esto es de Cupo Premium. Actívalo primero');
+    }
+  }
+
+  async findOneOwned(
+    id: string,
+    ownerId: string,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<Business> {
+    const business = await this.findById(id, manager);
     if (business.ownerId !== ownerId) {
       throw new ForbiddenException('No tienes acceso a este negocio');
     }

@@ -44,6 +44,18 @@ export class StaffMember {
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 
+  /**
+   * Parte de cada servicio que le toca, de 0 a 100; null si no se ha puesto. No
+   * sale en las consultas: solo la ve el dueño.
+   */
+  @Column({
+    name: 'share_percentage',
+    type: 'int',
+    nullable: true,
+    select: false,
+  })
+  sharePercentage?: number | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 

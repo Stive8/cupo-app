@@ -2,15 +2,38 @@
 
 import { useState } from 'react';
 import { ChevronRightIcon } from 'lucide-react';
-import { Action, actionClass, Detail, TextField } from '@/components/kit';
+import { Action, actionClass, Detail, Segmented, TextField } from '@/components/kit';
 import { Sheet } from '@/components/sheet';
 import { formatDateTime, formatPhone, plainText, plural } from '@/lib/format';
-import type { BookingView, CustomerSummary } from '@/lib/types/api';
+import type {
+  BookingView,
+  CustomerSummary,
+  LapsedCustomer,
+  ManagedBusiness,
+} from '@/lib/types/api';
 import { whatsappUrl } from './booking-look';
 import { BookingSheet } from './booking-sheet';
+import { Lapsed } from './lapsed';
+
+const VIEWS = [
+  ['all', 'Todos'],
+  ['lapsed', 'Dejaron de venir'],
+] as const;
 
 /** Los clientes salen de las reservas; nadie los registra. */
-export function Customers({ customers, now }: { customers: CustomerSummary[]; now: string }) {
+export function Customers({
+  business,
+  customers,
+  lapsed,
+  now,
+}: {
+  business: ManagedBusiness;
+  customers: CustomerSummary[];
+  /** Los que dejaron de venir; null sin Cupo Premium. */
+  lapsed: LapsedCustomer[] | null;
+  now: string;
+}) {
+  const [view, setView] = useState<'all' | 'lapsed'>('all');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<CustomerSummary | null>(null);
   const [booking, setBooking] = useState<BookingView | null>(null);
@@ -31,6 +54,20 @@ export function Customers({ customers, now }: { customers: CustomerSummary[]; no
         </h1>
         <p className="text-muted-foreground">Se guardan solos con cada reserva.</p>
       </div>
+      {(lapsed || business.isOwner) && customers.length > 0 && (
+        <div>
+          <Segmented
+            label="Qué clientes ver"
+            value={view}
+            options={VIEWS}
+            onChange={setView}
+          />
+        </div>
+      )}
+      {view === 'lapsed' ? (
+        <Lapsed business={business} customers={lapsed} />
+      ) : (
+        <>
       <TextField
         label="Buscar cliente"
         hideLabel
@@ -73,6 +110,8 @@ export function Customers({ customers, now }: { customers: CustomerSummary[]; no
             ? 'Nadie con ese nombre o celular.'
             : 'Aún no hay clientes. Aparecen aquí con la primera reserva.'}
         </p>
+      )}
+        </>
       )}
 
       {selected && !booking && (

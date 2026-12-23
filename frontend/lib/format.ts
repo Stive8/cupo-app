@@ -81,6 +81,10 @@ export function isDay(value: string | undefined): value is string {
   return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value!);
 }
 
+export function isMonth(value: string | undefined): value is string {
+  return /^20\d{2}-(0[1-9]|1[0-2])$/.test(value ?? '');
+}
+
 /** "Martes 22"; con el mes si no es el actual. */
 export function formatDay(day: string, today = dayKey(new Date())): string {
   const at = startOfDay(day);
@@ -104,13 +108,35 @@ export function formatDayParts(day: string): { weekday: string; number: string }
   };
 }
 
+/** "jueves". */
+export function formatWeekday(iso: string): string {
+  return date(iso, { weekday: 'long' });
+}
+
 export function formatMonth(day: string): string {
   return date(startOfDay(day), { month: 'long' });
+}
+
+/** "Noviembre de 2026", a partir de "2026-11". */
+export function formatMonthYear(month: string): string {
+  return capitalize(`${formatMonth(`${month}-01`)} de ${month.slice(0, 4)}`);
+}
+
+/** Suma meses a un "YYYY-MM". */
+export function addMonths(month: string, count: number): string {
+  const date = new Date(`${month}-01T00:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth() + count);
+  return date.toISOString().slice(0, 7);
 }
 
 /** "viernes 25 a las 6 p. m.", para seguir una frase. */
 export function formatMoment(iso: string): string {
   return `${formatDay(dayKey(iso)).toLowerCase()} a las ${formatTime(iso)}`;
+}
+
+/** "22 de enero de 2027". */
+export function formatDate(iso: string): string {
+  return date(iso, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 export function formatDateTime(iso: string): string {

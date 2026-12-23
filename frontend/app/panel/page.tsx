@@ -1,13 +1,13 @@
 import { redirect } from 'next/navigation';
 import { LogoutButton } from '@/components/nav/logout-button';
 import { listManagedBusinesses } from '@/lib/server/businesses';
-import { requirePanel } from '@/lib/server/session';
+import { OWNER_ROLES, requirePanel } from '@/lib/server/session';
 
 export default async function PanelHomePage() {
   const session = await requirePanel();
   const [business] = await listManagedBusinesses(session.token);
   if (business) redirect(`/panel/${business.id}`);
-  if (session.role === 'business_owner') redirect('/panel/nuevo');
+  if (OWNER_ROLES.includes(session.role)) redirect('/panel/nuevo');
 
   return (
     <div className="mx-auto flex max-w-lg flex-col items-start gap-4 px-6 py-16">

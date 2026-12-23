@@ -18,6 +18,8 @@ export interface BookingView {
   businessId: string;
   serviceId: string;
   staffMemberId: string | null;
+  /** Hora fija de cada semana a la que pertenece; null si es suelta. */
+  seriesId: string | null;
   status: Booking['status'];
   cancellationReason: Booking['cancellationReason'];
   totalCents: number;
@@ -128,6 +130,25 @@ export interface CustomerSummary {
   bookings: number;
   noShows: number;
   next: BookingView | null;
+}
+
+/** Un cliente frecuente que dejó de venir. */
+export interface LapsedCustomer {
+  key: string;
+  fullName: string;
+  phone: string;
+  /** Las veces que vino. */
+  visits: number;
+  last: Date;
+  serviceName: string;
+}
+
+/** Cómo quedó una hora fija. */
+export interface RepeatResult {
+  /** Las que quedaron apartadas. */
+  booked: Date[];
+  /** Las que no se pudieron: la hora estaba ocupada o ese día no abre. */
+  skipped: Date[];
 }
 
 export interface MoveOption {

@@ -16,6 +16,7 @@ import { AccountsModule } from './accounts/accounts.module';
 import { StaffModule } from './staff/staff.module';
 import { TeamModule } from './team/team.module';
 import { CitiesController } from './cities/cities.controller';
+import { PremiumModule } from './premium/premium.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { PaymentsModule } from './payments/payments.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -69,6 +70,7 @@ if (process.env.NODE_ENV !== 'test') {
     StaffModule,
     AccountsModule,
     TeamModule,
+    PremiumModule,
     BookingsModule,
     PaymentsModule,
     NotificationsModule,

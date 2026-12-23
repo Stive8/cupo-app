@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react';
 import {
   answerPayment,
   cancelBooking,
+  cancelFollowing,
   collectPayment,
   listBookingEvents,
   listMoveOptions,
   moveBooking,
+  repeatBooking,
   setNoShow,
   undoCollect,
 } from '@/app/panel/actions';
@@ -22,17 +24,20 @@ import {
   formatPhone,
   formatTime,
   formatTimeRange,
+  formatWeekday,
   minuteOf,
+  plural,
 } from '@/lib/format';
 import { groupBy } from '@/lib/utils';
 import { SOURCES } from '@/lib/booking-history';
-import type { BookingEvent, BookingView, MoveOption } from '@/lib/types/api';
+import type { BookingEvent, BookingView, MoveOption, RepeatResult } from '@/lib/types/api';
 import { bookingLook, describeBooking, whatsappUrl } from './booking-look';
 import { EventList } from './event-list';
+import { PremiumTag, PremiumTeaser, usePremium } from './premium';
 import { notify, useSubmit } from './use-submit';
 import { WeekStrip } from '@/components/week-strip';
 
-export type BookingMode = 'detail' | 'collect' | 'move' | 'cancel';
+export type BookingMode = 'detail' | 'collect' | 'move' | 'repeat' | 'cancel';
 
 interface BookingSheetProps {
   booking: BookingView;
@@ -52,6 +57,7 @@ export function BookingSheet({ mode: initial = 'detail', ...props }: BookingShee
   const [mode, setMode] = useState<BookingMode>(initial);
   if (mode === 'collect') return <CollectSheet {...props} />;
   if (mode === 'move') return <MoveSheet {...props} />;
+  if (mode === 'repeat') return <RepeatSheet {...props} />;
   return <DetailSheet {...props} mode={mode} onMode={setMode} />;
 }
 
@@ -63,12 +69,18 @@ function DetailSheet({
   onClose,
 }: BookingSheetProps & { mode: BookingMode; onMode: (mode: BookingMode) => void }) {
   const { pending, error, submit } = useSubmit();
+  const { isPremium, isOwner } = usePremium();
   const tellsCustomer = useTellsCustomer(booking);
   const name = nameOf(booking);
   const phone = booking.customer.phone;
   const started = booking.startTime <= now;
   const owes = booking.status !== 'pending' && booking.balanceCents > 0;
   const canMove = !started && booking.status === 'confirmed';
+  // Quien no es dueño no puede activar Premium: no se le ofrece.
+  const canRepeat =
+    ['confirmed', 'completed'].includes(booking.status) &&
+    !booking.noShow &&
+    (isPremium || isOwner);
   // Lo que se apartó a mano también se puede soltar después, por si fue un error.
   const canCancel =
     ['pending', 'confirmed'].includes(booking.status) &&
@@ -89,6 +101,7 @@ function DetailSheet({
         <Detail label="Celular">{phone ? formatPhone(phone) : 'Sin registrar'}</Detail>
         <Detail label="Precio">{formatCents(booking.totalCents)}</Detail>
         {booking.source && <Detail label="Llegó">{SOURCES[booking.source]}</Detail>}
+        {booking.seriesId && <Detail label="Hora fija">Cada semana</Detail>}
         {booking.notes && <Detail label="Nota">{booking.notes}</Detail>}
       </div>
       <ErrorText>{error}</ErrorText>
@@ -101,6 +114,12 @@ function DetailSheet({
             {tellsCustomer ? 'Le avisaremos por WhatsApp.' : 'Avísale tú: no le llega ningún mensaje.'}{' '}
             No se puede deshacer.
           </p>
+          {booking.seriesId && (
+            <p>
+              Es una hora fija. Si cancelas también las que siguen y alguna ya está pagada, la
+              devolución queda en “Te falta”.
+            </p>
+          )}
           <Action
             variant="danger"
             disabled={pending}
@@ -114,8 +133,25 @@ function DetailSheet({
               )
             }
           >
-            Cancelar reserva
+            {booking.seriesId ? 'Cancelar solo esta' : 'Cancelar reserva'}
           </Action>
+          {booking.seriesId && (
+            <Action
+              variant="danger"
+              disabled={pending}
+              onClick={() =>
+                submit(
+                  () => cancelFollowing(booking.id),
+                  ({ cancelled }) => {
+                    onClose();
+                    notify(`${plural(cancelled, 'reserva cancelada', 'reservas canceladas')}`);
+                  },
+                )
+              }
+            >
+              Cancelar esta y las semanas que siguen
+            </Action>
+          )}
           <Action variant="secondary" disabled={pending} onClick={() => onMode('detail')}>
             Conservar reserva
           </Action>
@@ -166,6 +202,12 @@ function DetailSheet({
           </div>
           {canMove && booking.staffMemberId && (
             <OtherStaff booking={booking} now={now} onClose={onClose} />
+          )}
+          {canRepeat && (
+            <Action variant="link" className="gap-2" onClick={() => onMode('repeat')}>
+              {booking.seriesId ? 'Alargar la hora fija' : 'Repetir cada semana'}
+              <PremiumTag />
+            </Action>
           )}
           <History bookingId={booking.id} />
           {canCancel && (
@@ -350,6 +392,76 @@ function OtherStaff({ booking, onClose }: BookingSheetProps) {
       </div>
       <ErrorText>{error}</ErrorText>
     </div>
+  );
+}
+
+const WEEKS = [4, 8, 12];
+
+/** Hora fija: aparta lo mismo cada semana, de una sola vez. */
+function RepeatSheet({ booking, onClose }: BookingSheetProps) {
+  const { pending, error, submit } = useSubmit();
+  const { isPremium } = usePremium();
+  const [weeks, setWeeks] = useState(WEEKS[0]);
+  const [result, setResult] = useState<RepeatResult | null>(null);
+  const when = `${formatWeekday(booking.startTime)} a las ${formatTime(booking.startTime)}`;
+
+  if (result) {
+    return (
+      <Sheet title="Hora fija apartada" description={`${nameOf(booking)}, ${when}`} onClose={onClose}>
+        <p>
+          {result.booked.length === 1 ? 'Quedó' : 'Quedaron'}{' '}
+          <strong>{plural(result.booked.length, 'semana apartada', 'semanas apartadas')}</strong>,
+          hasta el {formatDay(dayKey(result.booked.at(-1)!)).toLowerCase()}.
+        </p>
+        {result.skipped.length > 0 && (
+          <Note>
+            No se pudo en {result.skipped.length === 1 ? 'esta fecha' : 'estas fechas'}, porque la
+            hora está ocupada o no abres:{' '}
+            {result.skipped.map((at) => formatDay(dayKey(at)).toLowerCase()).join(', ')}.
+          </Note>
+        )}
+        <Action onClick={onClose}>Listo</Action>
+      </Sheet>
+    );
+  }
+
+  return (
+    <Sheet
+      title="Repetir cada semana"
+      description={`${nameOf(booking)}, ${bookedName(booking)}, ${when}`}
+      onClose={onClose}
+    >
+      {isPremium ? (
+        <>
+          <div role="group" aria-label="¿Cuántas semanas?">
+            <p className="mb-1.5 font-semibold">¿Cuántas semanas más?</p>
+            <div className="flex flex-wrap gap-2">
+              {WEEKS.map((count) => (
+                <Chip key={count} selected={count === weeks} onClick={() => setWeeks(count)}>
+                  {count} semanas
+                </Chip>
+              ))}
+            </div>
+          </div>
+          <p className="text-muted-foreground">
+            Cada semana queda como una reserva aparte, con el precio de ese día y sin anticipo.
+            Puedes cobrar, mover o cancelar una sin tocar las demás.
+          </p>
+          <ErrorText>{error}</ErrorText>
+          <Action
+            disabled={pending}
+            onClick={() => submit(() => repeatBooking(booking.id, weeks), setResult)}
+          >
+            {pending ? 'Apartando…' : `Apartar ${weeks} semanas`}
+          </Action>
+        </>
+      ) : (
+        <PremiumTeaser>
+          Aparta la misma hora por 4, 8 o 12 semanas de una sola vez, para el grupo o el cliente que
+          siempre viene.
+        </PremiumTeaser>
+      )}
+    </Sheet>
   );
 }
 

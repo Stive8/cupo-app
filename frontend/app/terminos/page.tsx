@@ -72,8 +72,13 @@ export default function TermsPage() {
             con la verdad si te llegó.
           </li>
           <li>
-            Usa los datos de tus clientes solo para atender sus reservas. Si anotas a alguien a mano,
-            pídele permiso antes.
+            Usa los datos de tus clientes solo para atender sus reservas o para invitarlos a volver a
+            tu negocio. Si alguien te pide que no le escribas, no lo hagas más. Si anotas a alguien a
+            mano, pídele permiso antes.
+          </li>
+          <li>
+            Cupo Premium es opcional. Al terminar el tiempo que activaste vuelves al plan gratis: no
+            se cobra ni se renueva solo, y conservas tus datos y tus reservas.
           </li>
           <li>Respondes por lo que haga tu encargado en la agenda y por quienes atienden.</li>
           <li>Sube solo fotos que puedas usar.</li>

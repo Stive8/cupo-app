@@ -11,7 +11,7 @@ import type { EditableStep } from '@/components/wizard/editable';
 import { SummaryRow } from '@/components/wizard/steps';
 import { describeDeposit, summarizeHours, summarizePrices } from '@/components/wizard/summary';
 import { courtKind } from '@/lib/courts';
-import { formatCents, formatDuration, formatPhone } from '@/lib/format';
+import { formatCents, formatDate, formatDuration, formatPhone } from '@/lib/format';
 import type { ManagedBusiness, Service, StaffMember, TeamMember } from '@/lib/types/api';
 import { hasStaff, sortServices } from '@/lib/verticals';
 import { BarbershopCatalog } from './barbershop-catalog';
@@ -114,6 +114,20 @@ export function MyBusiness({
           </p>
           <GoLink href={`/panel/${business.id}/negocio/historial`} className={actionClass('link')}>
             Ver el historial
+          </GoLink>
+        </div>
+      )}
+
+      {business.isOwner && (
+        <div className="mt-3">
+          <SectionTitle>Tu plan</SectionTitle>
+          <p className="pt-2.5 text-muted-foreground">
+            {business.premiumUntil
+              ? `Tienes Cupo Premium hasta el ${formatDate(business.premiumUntil)}.`
+              : 'Estás en el plan gratis: recibes reservas sin límite.'}
+          </p>
+          <GoLink href={`/panel/${business.id}/premium`} className={actionClass('link')}>
+            {business.premiumUntil ? 'Ver mi plan' : 'Conocer Cupo Premium'}
           </GoLink>
         </div>
       )}
