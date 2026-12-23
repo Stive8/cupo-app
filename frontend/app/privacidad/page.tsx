@@ -44,7 +44,7 @@ export default function PrivacyPage() {
             versión cifrada que no podemos leer.
           </li>
           <li>
-            Los datos del negocio: nombre, dirección, horario, precios, fotos, gastos que anotes y
+            Los datos del negocio: nombre, dirección, celular de contacto, horario, precios, fotos, gastos que anotes y
             personas que invites.
           </li>
         </InfoList>
@@ -75,7 +75,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             Los demás visitantes solo ven que una hora está ocupada, no quién la tiene. Los datos de
-            un negocio publicado, como su nombre, dirección y precios, sí los ve todo el mundo.
+            un negocio publicado, como su nombre, dirección y precios, sí los ve todo el mundo. Su celular de contacto lo ve quien reserva ahí.
           </li>
           <li>
             Las empresas que hacen funcionar la página los reciben solo para eso: la que aloja la

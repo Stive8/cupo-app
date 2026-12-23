@@ -38,6 +38,10 @@ export default function CancellationsPage() {
           </div>
         ))}
       </dl>
+      <p>
+        Lo que se pierde es solo el anticipo. Si cancelas y ya le habías pagado al negocio el resto,
+        ese resto te lo devuelven siempre.
+      </p>
       <InfoSection title="Cómo cancelar">
         <p>
           Abre tu reserva desde su enlace o entra a <TextLink href="/entrar">Mis reservas</TextLink>{' '}
