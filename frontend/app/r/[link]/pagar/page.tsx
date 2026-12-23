@@ -1,0 +1,60 @@
+import { redirect } from 'next/navigation';
+import { WompiCheckoutButton } from '@/components/booking/wompi-checkout-button';
+import { Action, Note } from '@/components/kit';
+import { dayKey, formatCents, formatRelativeDay, formatTime, formatTimeRange } from '@/lib/format';
+import { apiFetch, ApiError } from '@/lib/server/api';
+import { getBookingByLink } from '@/lib/server/bookings';
+import type { InitiatePaymentResult } from '@/lib/types/api';
+import { simulatePayment } from '../actions';
+
+export default async function PayPage({ params }: { params: Promise<{ link: string }> }) {
+  const booking = await getBookingByLink((await params).link);
+  const { link } = booking;
+
+  let payment: InitiatePaymentResult;
+  try {
+    payment = await apiFetch<InitiatePaymentResult>(`/payments/link/${link}`, { method: 'POST' });
+  } catch (error) {
+    // Ya está pagada, venció o se canceló: la reserva lo explica.
+    if (error instanceof ApiError && error.status === 409) redirect(`/r/${link}`);
+    throw error;
+  }
+  const appUrl = process.env.APP_URL ?? 'http://localhost:3001';
+
+  return (
+    <div className="flex flex-col gap-5 pt-3">
+      <h1 className="font-heading text-3xl font-semibold tracking-tight">
+        Paga {formatCents(payment.amountCents)} para apartar
+      </h1>
+      <p>
+        {booking.businessName}, {booking.serviceName}. {formatRelativeDay(dayKey(booking.startTime))},{' '}
+        {formatTimeRange(booking)}
+      </p>
+      <p>Tienes hasta las {formatTime(booking.expiresAt!)} para pagar y no perder la hora.</p>
+      {payment.simulated ? (
+        <>
+          <Note>Modo de pruebas: elige el resultado del pago. No se cobra nada.</Note>
+          <form action={simulatePayment.bind(null, link, 'approved')} className="flex flex-col">
+            <Action type="submit">Pago aprobado</Action>
+          </form>
+          <form action={simulatePayment.bind(null, link, 'rejected')} className="flex flex-col">
+            <Action type="submit" variant="secondary">
+              Pago rechazado
+            </Action>
+          </form>
+        </>
+      ) : payment.publicKey ? (
+        <WompiCheckoutButton
+          publicKey={payment.publicKey}
+          currency={payment.currency}
+          amountInCents={payment.amountCents}
+          reference={payment.reference}
+          integritySignature={payment.integritySignature}
+          redirectUrl={`${appUrl}/r/${link}`}
+        />
+      ) : (
+        <Note>Este negocio todavía no puede recibir pagos por la app.</Note>
+      )}
+    </div>
+  );
+}

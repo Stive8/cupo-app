@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Action, ErrorText, TextField } from '@/components/kit';
+import { ForCustomers } from '@/components/nav/for-customers';
 import { goAfterAuth, homeFor, safeRedirect } from '@/lib/safe-redirect';
 
 export function LoginForm() {
@@ -41,7 +42,7 @@ export function LoginForm() {
 
   return (
     <div className="w-full max-w-md">
-      <h1 className="mb-6 font-heading text-3xl font-semibold tracking-tight">Inicia sesión</h1>
+      <h1 className="mb-6 font-heading text-3xl font-semibold tracking-tight">Entra a tu negocio</h1>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4.5">
         <TextField label="Correo" name="email" type="email" autoComplete="email" required />
         <TextField
@@ -65,6 +66,7 @@ export function LoginForm() {
           Regístrate
         </Link>
       </p>
+      <ForCustomers />
     </div>
   );
 }

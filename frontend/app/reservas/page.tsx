@@ -1,29 +1,66 @@
-import { requireRole } from '@/lib/server/session';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { actionClass, SectionTitle } from '@/components/kit';
+import { bookingTitle } from '@/lib/booking-text';
+import { dayKey, formatRelativeDay, formatTimeRange } from '@/lib/format';
 import { apiFetch } from '@/lib/server/api';
-import { FormError } from '@/components/form-error';
-import { TripsTabs } from '@/components/booking/trips-tabs';
-import type { BookingView } from '@/lib/types/api';
-import { cancelBookingAction } from './actions';
+import { getSession } from '@/lib/server/session';
+import type { OwnBooking } from '@/lib/types/api';
 
-export default async function MyBookingsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ error?: string }>;
-}) {
-  const { error } = await searchParams;
-  const session = await requireRole('customer');
-  const bookings = await apiFetch<BookingView[]>('/bookings/me', { token: session.token });
+export const metadata: Metadata = { title: 'Mis reservas | Cupo' };
+
+export default async function MyBookingsPage() {
+  const session = await getSession();
+  if (session?.role !== 'customer') redirect('/entrar');
+
+  const bookings = await apiFetch<OwnBooking[]>('/bookings/me', { token: session.token });
+  const isNext = ({ status }: OwnBooking) => status === 'pending' || status === 'confirmed';
+  const next = bookings.filter(isNext);
+  const past = bookings.filter((booking) => !isNext(booking)).reverse();
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-7">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-        Mis reservas
-      </h1>
-      <p className="mb-6 mt-1.5 text-[15px] text-muted-foreground">
-        Tus próximos partidos y los que ya jugaste.
-      </p>
-      <FormError message={error} />
-      <TripsTabs bookings={bookings} cancelBookingAction={cancelBookingAction} />
+    <div className="mx-auto flex max-w-2xl flex-col gap-5 px-5 py-8">
+      <h1 className="font-heading text-3xl font-semibold tracking-tight">Mis reservas</h1>
+      {next.length === 0 ? (
+        <>
+          <p className="text-muted-foreground">No tienes reservas próximas.</p>
+          <Link href="/" className={actionClass('primary')}>
+            Reservar
+          </Link>
+        </>
+      ) : (
+        next.map((booking) => <BookingCard key={booking.id} booking={booking} />)
+      )}
+      {past.length > 0 && (
+        <>
+          <div className="mt-4">
+            <SectionTitle>Anteriores</SectionTitle>
+          </div>
+          {past.map((booking) => (
+            <BookingCard key={booking.id} booking={booking} />
+          ))}
+        </>
+      )}
     </div>
+  );
+}
+
+function BookingCard({ booking }: { booking: OwnBooking }) {
+  return (
+    <Link
+      href={`/r/${booking.link}`}
+      className="rounded-[14px] border border-[#C9D2CB] p-4 outline-none hover:border-foreground focus-visible:ring-3 focus-visible:ring-ring/40"
+    >
+      <strong className="block font-heading text-xl leading-snug font-semibold">
+        {formatRelativeDay(dayKey(booking.startTime))}, {formatTimeRange(booking)}
+      </strong>
+      <span className="block">
+        {booking.businessName}, {booking.serviceName}
+      </span>
+      {booking.status !== 'confirmed' && (
+        <span className="text-muted-foreground">{bookingTitle(booking)}</span>
+      )}
+    </Link>
   );
 }

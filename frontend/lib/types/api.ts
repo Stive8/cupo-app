@@ -15,7 +15,7 @@ export interface ApiResponse<T> {
 
 export interface User {
   id: string;
-  email: string;
+  email: string | null;
   fullName: string;
   phone: string | null;
   role: UserRole;
@@ -27,7 +27,7 @@ export interface LoginResult {
   accessToken: string;
   user: {
     id: string;
-    email: string;
+    email: string | null;
     fullName: string;
     role: UserRole;
   };
@@ -97,18 +97,15 @@ export interface DayBoard {
   services: { service: Service; turns: BoardTurn[] }[];
 }
 
-export interface Booking {
+export interface BookingView {
   id: string;
   businessId: string;
   serviceId: string;
   status: BookingStatus;
   totalCents: number;
   depositCents: number;
-}
-
-export interface BookingView extends Booking {
-  /** Null si la apartó el negocio a mano. */
-  userId: string | null;
+  /** La apartó el negocio a mano. */
+  byBusiness: boolean;
   cancellationReason: CancellationReason | null;
   /** Lo que ya entró, por la app o cobrado en el sitio. */
   paidCents: number;
@@ -122,12 +119,31 @@ export interface BookingView extends Booking {
   endTime: string;
   noShow: boolean;
   serviceName: string;
+  serviceKind: string | null;
   businessName: string;
   businessCity: string;
   businessAddress: string;
   paymentStatus: PaymentStatus | null;
-  /** Solo llega en las consultas del negocio. */
-  customer?: { fullName: string; email: string | null; phone: string | null };
+  customer: { fullName: string; email: string | null; phone: string | null };
+}
+
+/** Reserva vista por quien la hizo, con lo que todavía puede hacer. */
+export interface OwnBooking extends BookingView {
+  /** Código de su enlace privado. */
+  link: string;
+  /** Hasta cuándo puede cambiar la hora, o cancelar y que le devuelvan. */
+  changeUntil: string;
+  canChange: boolean;
+  canCancel: boolean;
+  /** Lo que le devuelven si cancela ahora. */
+  cancelRefundCents: number;
+}
+
+/** Primeras horas libres de un negocio, para la lista. */
+export interface NextFree {
+  businessId: string;
+  kind: string | null;
+  turns: { serviceId: string; startTime: string }[];
 }
 
 export interface BusinessTasks {

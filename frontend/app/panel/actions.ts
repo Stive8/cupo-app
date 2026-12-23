@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { panelRequest, type ActionResult } from '@/lib/server/action';
 import type {
-  Booking,
+  BookingView,
   Business,
   BusinessWithServices,
   DayHours,
@@ -79,7 +79,7 @@ export const bookTurn = async (
     customerName: string;
     customerPhone?: string;
   },
-) => change<Booking>('POST', `/bookings/business/${businessId}`, body);
+) => change<BookingView>('POST', `/bookings/business/${businessId}`, body);
 
 export const closeTurns = async (businessId: string, range: TurnRange) =>
   change('POST', `/agenda/${businessId}/close`, range);

@@ -1,6 +1,7 @@
+import { minuteOf, dayKey } from './format';
 import type { FreeTurn } from './types/api';
 
-const MAX_TURNS = 3;
+export const MAX_TURNS = 3;
 
 export interface TurnLength {
   /** Cuántos turnos seguidos. */
@@ -26,4 +27,54 @@ export function lengthsFrom(first: FreeTurn, free: FreeTurn[]): TurnLength[] {
     next = free.find((turn) => turn.startTime === endTime);
   }
   return lengths;
+}
+
+/** Hora a la que se puede empezar, con las canchas que la tienen libre. */
+export interface Hour {
+  startTime: string;
+  endTime: string;
+  totalCents: number;
+  serviceIds: string[];
+}
+
+export type FreeByCourt = { serviceId: string; turns: FreeTurn[] }[];
+
+/** Cada hora sale una vez, aunque la tengan libre varias canchas. */
+export function hoursOf(free: FreeByCourt, courtIds: string[], turns: number): Hour[] {
+  const hours = new Map<string, Hour>();
+  for (const { serviceId, turns: own } of free) {
+    if (!courtIds.includes(serviceId)) continue;
+    for (const first of own) {
+      const length = lengthsFrom(first, own)[turns - 1];
+      if (!length) continue;
+      const { startTime, endTime, totalCents } = length;
+      const hour = hours.get(startTime) ?? { startTime, endTime, totalCents, serviceIds: [] };
+      hour.serviceIds.push(serviceId);
+      hours.set(startTime, hour);
+    }
+  }
+  return [...hours.values()].sort((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
+const PERIODS = [
+  ['Mañana', 0, 12],
+  ['Tarde', 12, 18],
+  ['Noche', 18, 24],
+] as const;
+
+/** Las horas de un día en mañana, tarde y noche. */
+export function byPeriod<T extends { startTime: string }>(hours: T[]) {
+  return PERIODS.map(([name, from, to]) => ({
+    name,
+    hours: hours.filter(({ startTime }) => {
+      const minute = minuteOf(startTime, dayKey(startTime));
+      return minute >= from * 60 && minute < to * 60;
+    }),
+  })).filter((period) => period.hours.length > 0);
+}
+
+/** El mismo redondeo a pesos que hace el servidor al crear la reserva. */
+export function depositOf(totalCents: number, percentage: number): number {
+  const pesos = Math.round((totalCents * percentage) / 100 / 100);
+  return Math.min(totalCents, Math.max(1, pesos) * 100);
 }

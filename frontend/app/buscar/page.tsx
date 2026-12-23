@@ -1,7 +1,7 @@
 import { BusinessGrid, citiesWithCourts } from '@/components/marketplace/business-grid';
 import { CitySelect } from '@/components/marketplace/city-select';
 import { apiFetch } from '@/lib/server/api';
-import type { BusinessWithServices } from '@/lib/types/api';
+import type { BusinessWithServices, NextFree } from '@/lib/types/api';
 
 export default async function SearchResultsPage({
   searchParams,
@@ -9,7 +9,10 @@ export default async function SearchResultsPage({
   searchParams: Promise<{ ciudad?: string }>;
 }) {
   const { ciudad } = await searchParams;
-  const all = await apiFetch<BusinessWithServices[]>('/businesses');
+  const [all, nextFree] = await Promise.all([
+    apiFetch<BusinessWithServices[]>('/businesses'),
+    apiFetch<NextFree[]>('/agenda/next'),
+  ]);
   const cities = citiesWithCourts(all);
   const city = cities.find(({ code }) => code === ciudad);
   const businesses = city ? all.filter(({ cityCode }) => cityCode === city.code) : all;
@@ -22,7 +25,7 @@ export default async function SearchResultsPage({
       <div className="max-w-sm">
         <CitySelect key={city?.code} cities={cities} selected={city?.code} />
       </div>
-      <BusinessGrid businesses={businesses} />
+      <BusinessGrid businesses={businesses} nextFree={nextFree} />
     </div>
   );
 }

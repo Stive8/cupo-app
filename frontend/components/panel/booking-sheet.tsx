@@ -36,7 +36,7 @@ interface BookingSheetProps {
   onMoved?: (day: string) => void;
 }
 
-const nameOf = (booking: BookingView) => booking.customer?.fullName ?? 'Cliente';
+const nameOf = (booking: BookingView) => booking.customer.fullName ?? 'Cliente';
 
 /** Todo lo que se puede hacer con una reserva. */
 export function BookingSheet({ mode: initial = 'detail', ...props }: BookingSheetProps) {
@@ -55,12 +55,12 @@ function DetailSheet({
 }: BookingSheetProps & { mode: BookingMode; onMode: (mode: BookingMode) => void }) {
   const { pending, error, submit } = useSubmit();
   const name = nameOf(booking);
-  const phone = booking.customer?.phone;
+  const phone = booking.customer.phone;
   const started = booking.startTime <= now;
   const owes = booking.status !== 'pending' && booking.balanceCents > 0;
   const canMove = !started && booking.status === 'confirmed';
   // Lo que se apartó a mano también se puede soltar después, por si fue un error.
-  const canCancel = !booking.noShow && (!started || booking.userId === null);
+  const canCancel = !booking.noShow && (!started || booking.byBusiness);
 
   return (
     <Sheet
@@ -237,7 +237,7 @@ function MoveSheet({ booking, now, onClose, onMoved }: BookingSheetProps) {
         onClose();
         onMoved?.(day);
         notify(
-          booking.customer?.phone || booking.customer?.email
+          booking.customer.phone || booking.customer.email
             ? 'Hora cambiada. Le avisamos al cliente'
             : 'Hora cambiada',
         );
