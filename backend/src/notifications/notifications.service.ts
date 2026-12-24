@@ -9,7 +9,6 @@ import {
   Not,
   Repository,
 } from 'typeorm';
-import { Twilio } from 'twilio';
 import { APP_TIME_ZONE, DEFAULT_APP_URL } from '../common/constants';
 import { bookingLink } from '../bookings/booking-link';
 import {
@@ -25,6 +24,8 @@ import {
 } from '../payments/entities/payment.entity';
 import { User } from '../users/entities/user.entity';
 import { EmailService } from './email.service';
+import { renderTemplate, type TemplateMessage } from './whatsapp-templates';
+import { WhatsAppService } from './whatsapp.service';
 import {
   Notification,
   NotificationChannel,
@@ -46,9 +47,6 @@ const RETRY_BACKOFF_MS = [60 * 1000, 5 * 60 * 1000];
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
-  private readonly twilioClient: Twilio | null;
-  /** En la prueba gratis de Twilio solo se le puede escribir a estos celulares. */
-  private readonly testPhones: string[];
   private dispatching = false;
 
   constructor(
@@ -60,16 +58,8 @@ export class NotificationsService {
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
     private readonly emailService: EmailService,
-  ) {
-    const twilioSid = this.config.get<string>('TWILIO_ACCOUNT_SID');
-    const twilioToken = this.config.get<string>('TWILIO_AUTH_TOKEN');
-    this.twilioClient =
-      twilioSid && twilioToken ? new Twilio(twilioSid, twilioToken) : null;
-    this.testPhones = (this.config.get<string>('WHATSAPP_TEST_PHONES') ?? '')
-      .split(',')
-      .map((phone) => phone.trim())
-      .filter(Boolean);
-  }
+    private readonly whatsApp: WhatsAppService,
+  ) {}
 
   /** Avisa al cliente (con recordatorios) y al dueño del negocio. */
   async scheduleBookingConfirmed(
@@ -143,32 +133,6 @@ export class NotificationsService {
     );
   }
 
-  /**
-   * Si a ese celular le llegan mensajes; sin celular, si le llegan a cualquiera.
-   * Durante la prueba gratis no se le promete nada a quien no está en ella.
-   */
-  canSendWhatsApp(phone?: string): boolean {
-    if (!this.twilioClient) return false;
-    if (this.testPhones.length === 0) return true;
-    return phone !== undefined && this.testPhones.includes(phone);
-  }
-
-  async sendWhatsApp(phone: string, body: string): Promise<void> {
-    if (!this.twilioClient) {
-      throw new Error(
-        'Twilio no está configurado (TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN)',
-      );
-    }
-    if (!this.canSendWhatsApp(phone)) {
-      throw new Error('Ese celular no está en la prueba de WhatsApp');
-    }
-    await this.twilioClient.messages.create({
-      from: `whatsapp:${this.config.get<string>('TWILIO_WHATSAPP_FROM')}`,
-      to: `whatsapp:${phone}`,
-      body,
-    });
-  }
-
   /** Anula los avisos que aún no salen, por ejemplo recordatorios de una reserva cancelada. */
   async cancelPending(
     bookingId: string,
@@ -191,7 +155,7 @@ export class NotificationsService {
     );
   }
 
-  /** A quien reservó sin cuenta se le escribe solo por WhatsApp, si dejó el celular. */
+  /** A quien reservó sin cuenta se le escribe al celular y al correo que dejó. */
   private async createForCustomer(
     booking: Booking,
     entries: { type: NotificationType; scheduledAt: Date }[],
@@ -199,19 +163,19 @@ export class NotificationsService {
   ): Promise<void> {
     if (booking.userId) {
       await this.createForUser(booking.userId, booking.id, entries, manager);
-    } else if (booking.customerPhone) {
-      await manager.save(
-        entries.map((entry) =>
-          this.build(
-            null,
-            booking.id,
-            NotificationChannel.WHATSAPP,
-            entry,
-            manager,
-          ),
-        ),
-      );
+      return;
     }
+    const channels = [
+      booking.customerPhone && NotificationChannel.WHATSAPP,
+      booking.customerEmail && NotificationChannel.EMAIL,
+    ].filter((channel) => !!channel);
+    await manager.save(
+      entries.flatMap((entry) =>
+        channels.map((channel) =>
+          this.build(null, booking.id, channel, entry, manager),
+        ),
+      ),
+    );
   }
 
   /** Por WhatsApp y por correo. */
@@ -341,15 +305,16 @@ export class NotificationsService {
         if (!phone) {
           throw new Error('El destinatario no tiene teléfono registrado');
         }
-        await this.sendWhatsApp(phone, message);
+        await this.whatsApp.sendTemplate(phone, message, notification.id);
       } else {
-        if (!recipient?.email) {
+        const email = recipient ? recipient.email : booking.customerEmail;
+        if (!email) {
           throw new Error('El destinatario no tiene correo');
         }
         await this.emailService.send({
-          to: recipient.email,
+          to: email,
           subject: this.buildSubject(notification.type, forOwner),
-          text: message,
+          text: renderTemplate(message),
         });
       }
 
@@ -388,7 +353,9 @@ export class NotificationsService {
       case NotificationType.REMINDER_1H:
         return 'Recordatorio de tu reserva';
       case NotificationType.CANCELLATION:
-        return 'Una reserva fue cancelada';
+        return forOwner
+          ? 'Una reserva fue cancelada'
+          : 'Tu reserva fue cancelada';
       case NotificationType.RESCHEDULED:
         return forOwner
           ? 'Una reserva cambió de hora'
@@ -404,9 +371,9 @@ export class NotificationsService {
     forOwner: boolean,
     refundCents: number,
     isDirect: boolean,
-  ): string {
-    const businessName = booking.business.name;
-    const serviceName = booking.staffMember
+  ): TemplateMessage {
+    const business = booking.business.name;
+    const service = booking.staffMember
       ? `${booking.service.name} con ${booking.staffMember.name}`
       : booking.service.name;
     const startTime = booking.startTime.toLocaleString('es-CO', {
@@ -420,43 +387,78 @@ export class NotificationsService {
     ]
       .filter(Boolean)
       .join(', ');
-    // Lo que apartó el negocio a mano se arregla con el negocio, no con un enlace.
-    const link = booking.byBusiness
-      ? ''
-      : ` Para verla, cambiarla o cancelarla: ${this.linkTo(booking)}`;
+    const link = this.linkTo(booking);
 
     switch (type) {
       case NotificationType.CONFIRMATION:
-        if (forOwner) {
-          return `Nueva reserva de "${serviceName}" en ${businessName} para el ${startTime}. Cliente: ${contact}.`;
-        }
-        return `Tu reserva de "${serviceName}" en ${businessName} para el ${startTime} fue confirmada.${link}`;
+        return forOwner
+          ? {
+              template: 'cupo_negocio_nueva_reserva',
+              params: [startTime, service, business, contact],
+            }
+          : {
+              template: 'cupo_reserva_confirmada',
+              params: [service, business, startTime, link],
+            };
       case NotificationType.REMINDER_24H:
-        return `Recordatorio: tu reserva de "${serviceName}" en ${businessName} es el ${startTime}.${link}`;
       case NotificationType.REMINDER_1H:
-        return `Recordatorio: tu reserva de "${serviceName}" en ${businessName} es el ${startTime}.${link}`;
+        return {
+          template: 'cupo_recordatorio',
+          params: [
+            startTime,
+            service,
+            business,
+            // Lo que apartó el negocio a mano se arregla con él, no con un enlace.
+            booking.byBusiness ? 'escríbele al negocio' : `entra a ${link}`,
+          ],
+        };
       case NotificationType.CANCELLATION:
-        return [
-          `${forOwner ? 'La' : 'Tu'} reserva de "${serviceName}" en ${businessName} para el ${startTime} fue cancelada${this.whyCancelled(booking, isDirect)}.`,
-          refundCents > 0 &&
-            (forOwner
-              ? `Debes devolverle ${formatCents(refundCents)} a ${contact}.`
-              : `El negocio te debe devolver ${formatCents(refundCents)}.`),
-          isDirect &&
-            booking.cancellationReason === CancellationReason.EXPIRED &&
-            refundCents === 0 &&
-            (forOwner
-              ? 'Si sí te llegó, dilo en tu agenda: si la hora sigue libre, la reserva se recupera.'
-              : 'Si sí pagaste, mándale el comprobante al negocio.'),
-        ]
-          .filter(Boolean)
-          .join(' ');
+        return {
+          template: forOwner
+            ? 'cupo_negocio_cancelada'
+            : 'cupo_reserva_cancelada',
+          params: [
+            service,
+            business,
+            startTime,
+            [
+              `${this.whyCancelled(booking, isDirect)}.`,
+              refundCents > 0 &&
+                (forOwner
+                  ? `Debes devolverle ${formatCents(refundCents)} a ${contact}.`
+                  : `El negocio te debe devolver ${formatCents(refundCents)}.`),
+              isDirect &&
+                booking.cancellationReason === CancellationReason.EXPIRED &&
+                refundCents === 0 &&
+                (forOwner
+                  ? 'Si sí te llegó, dilo en tu agenda: si la hora sigue libre, la reserva se recupera.'
+                  : 'Si sí pagaste, mándale el comprobante al negocio.'),
+            ]
+              .filter(Boolean)
+              .join(' '),
+          ],
+        };
       case NotificationType.RESCHEDULED:
         return forOwner
-          ? `Cambió una reserva en ${businessName}: ahora es "${serviceName}" el ${startTime}. Cliente: ${contact}.`
-          : `Tu reserva en ${businessName} cambió: ahora es "${serviceName}" el ${startTime}.${link}`;
+          ? {
+              template: 'cupo_negocio_cambiada',
+              params: [business, startTime, service, contact],
+            }
+          : {
+              template: 'cupo_reserva_cambiada',
+              params: [business, startTime, service, link],
+            };
       case NotificationType.PAYMENT_REPORTED:
-        return `Nueva reserva de "${serviceName}" en ${businessName} para el ${startTime}. Cliente: ${contact}. Debe pagarte un anticipo de ${formatCents(booking.depositCents)}: cuando te llegue, confírmalo en tu agenda para que la reserva quede aprobada.`;
+        return {
+          template: 'cupo_negocio_anticipo',
+          params: [
+            startTime,
+            service,
+            business,
+            contact,
+            formatCents(booking.depositCents),
+          ],
+        };
     }
   }
 
@@ -464,18 +466,18 @@ export class NotificationsService {
     switch (booking.cancellationReason) {
       case CancellationReason.EXPIRED:
         return isDirect
-          ? ' porque el negocio no confirmó el pago a tiempo'
-          : ' porque el pago no llegó a tiempo';
+          ? 'el negocio no confirmó el pago a tiempo'
+          : 'el pago no llegó a tiempo';
       case CancellationReason.PAYMENT_REJECTED:
         return isDirect
-          ? ' porque el negocio no encontró el pago'
-          : ' porque el pago fue rechazado';
+          ? 'el negocio no encontró el pago'
+          : 'el pago fue rechazado';
       case CancellationReason.CUSTOMER:
-        return ' por quien reservó';
+        return 'la canceló quien reservó';
       case CancellationReason.BUSINESS:
-        return ' por el negocio';
+        return 'la canceló el negocio';
       default:
-        return '';
+        return 'no quedó anotado';
     }
   }
 

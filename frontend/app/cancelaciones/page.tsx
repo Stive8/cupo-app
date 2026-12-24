@@ -48,7 +48,7 @@ export default function CancellationsPage() {
       <InfoSection title="Cómo cancelar">
         <p>
           Abre tu reserva desde su enlace o entra a <TextLink href="/entrar">Mis reservas</TextLink>{' '}
-          con tu celular, y toca “Cancelar la reserva”. Antes de confirmar, la página te dice cuánto
+          con tu correo, y toca “Cancelar la reserva”. Antes de confirmar, la página te dice cuánto
           te devuelven. Si ya pagaste y el negocio no lo ha confirmado, escríbele a él primero.
         </p>
       </InfoSection>

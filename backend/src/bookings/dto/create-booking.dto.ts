@@ -19,6 +19,7 @@ import { IsCode } from '../../auth/dto/phone.dto';
 import { HAS_OFFSET, OFFSET_MESSAGE } from '../../agenda/dto/agenda.dto';
 import { MAX_TURNS } from '../../common/constants';
 import { IsDay } from '../../common/decorators/is-day.decorator';
+import { IsBookingEmail } from '../../common/decorators/is-booking-email.decorator';
 import { IsMobile } from '../../common/decorators/is-mobile.decorator';
 import { OptionalNotNull } from '../../common/decorators/optional-not-null.decorator';
 import { Trim } from '../../common/transforms';
@@ -61,7 +62,7 @@ class NewBookingDto extends StartDto {
   customerName: string;
 }
 
-/** Reserva desde la app: basta el nombre y el celular. */
+/** Reserva desde la app, sin cuenta. */
 export class CreateBookingDto extends NewBookingDto {
   /** Canchas que le sirven, iguales entre sí: se asigna la primera libre. En barberías, el servicio. */
   @IsArray()
@@ -75,13 +76,18 @@ export class CreateBookingDto extends NewBookingDto {
   @IsUUID()
   staffMemberId?: string;
 
-  /** El que se envió al celular. Hace falta si el negocio no pide anticipo. */
+  /** El que se envió al correo, o al celular si van por WhatsApp. Hace falta si el negocio no pide anticipo. */
   @OptionalNotNull()
   @IsCode()
   code?: string;
 
   @IsMobile()
   customerPhone: string;
+
+  /** Hace falta para el código si llega al correo; con anticipo, solo para los avisos. */
+  @OptionalNotNull()
+  @IsBookingEmail()
+  customerEmail?: string;
 
   /** Lo que la pantalla dijo que vale; si ya cambió, no se reserva sin avisar. */
   @OptionalNotNull()
@@ -125,6 +131,11 @@ export class CancelBookingDto {
 export class CorrectPhoneDto {
   @IsMobile()
   customerPhone: string;
+}
+
+export class CorrectEmailDto {
+  @IsBookingEmail()
+  customerEmail: string;
 }
 
 export class RepeatBookingDto {

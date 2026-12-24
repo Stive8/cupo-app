@@ -14,7 +14,7 @@ export async function createTestApp({
     imports: [AppModule],
   }).compile();
 
-  const app = moduleFixture.createNestApplication();
+  const app = moduleFixture.createNestApplication({ rawBody: true });
   configureApp(app);
   await app.init();
   if (approvesBusinesses) {

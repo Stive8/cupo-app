@@ -34,11 +34,11 @@ export default function TermsPage() {
       <InfoSection title="Al reservar">
         <InfoList>
           <li>Reserva solo si eres mayor de edad. Si no lo eres, pídele a un adulto que reserve.</li>
-          <li>Usa tu nombre y tu propio celular.</li>
+          <li>Usa tu nombre, tu propio celular y tu propio correo.</li>
           <li>Ves el precio total y el anticipo antes de confirmar.</li>
           <li>
             Si el negocio pide anticipo, tu hora queda en firme cuando se aprueba el pago. Si no lo
-            pide, queda en firme al confirmar tu celular con un código.
+            pide, queda en firme al confirmarla con el código que llega a tu correo.
           </li>
           <li>
             Algunos negocios reciben el anticipo directo en su cuenta. Ese dinero no pasa por Reservanza:

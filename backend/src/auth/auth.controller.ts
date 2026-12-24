@@ -5,8 +5,10 @@ import { Public } from '../common/decorators/public.decorator';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { EmailDto, VerifyEmailDto } from './dto/email.dto';
 import { PhoneDto, VerifyPhoneDto } from './dto/phone.dto';
 import { ForgotPasswordDto, ResetPasswordDto } from './dto/password.dto';
+import { EmailAuthService } from './email-auth.service';
 import { PasswordResetService } from './password-reset.service';
 import { PhoneAuthService } from './phone-auth.service';
 
@@ -16,6 +18,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly phoneAuthService: PhoneAuthService,
+    private readonly emailAuthService: EmailAuthService,
     private readonly passwordResetService: PasswordResetService,
   ) {}
 
@@ -56,7 +59,10 @@ export class AuthController {
     summary: 'Envía por WhatsApp un código para entrar con el celular',
   })
   @ApiResponse({ status: 429, description: 'Pidió muchos códigos seguidos' })
-  @ApiResponse({ status: 503, description: 'WhatsApp no está configurado' })
+  @ApiResponse({
+    status: 503,
+    description: 'WhatsApp no está configurado, o los códigos van al correo',
+  })
   sendCode(@Body() { phone }: PhoneDto) {
     return this.phoneAuthService.sendCode(phone);
   }
@@ -69,6 +75,30 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Código incorrecto o vencido' })
   verifyPhone(@Body() dto: VerifyPhoneDto) {
     return this.phoneAuthService.verify(dto);
+  }
+
+  @Public()
+  // Le escribe a cualquier correo y los envíos del día se acaban.
+  @Throttle({ default: { limit: 10, ttl: 10 * 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('email/code')
+  @ApiOperation({
+    summary: 'Envía por correo un código a quien reserva',
+  })
+  @ApiResponse({ status: 429, description: 'Pidió muchos códigos seguidos' })
+  @ApiResponse({ status: 503, description: 'El correo no se pudo enviar' })
+  sendEmailCode(@Body() { email }: EmailDto) {
+    return this.emailAuthService.sendCode(email);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('email/verify')
+  @ApiOperation({ summary: 'Entra con el correo y el código recibido' })
+  @ApiResponse({ status: 401, description: 'Código incorrecto o vencido' })
+  verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.emailAuthService.verify(dto);
   }
 
   @Public()

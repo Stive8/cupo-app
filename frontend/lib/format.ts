@@ -181,3 +181,9 @@ export function plainText(text: string): string {
     .toLowerCase()
     .trim();
 }
+
+/** Solo evita errores de escritura; que sea suyo se comprueba con el código. */
+export const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
+
+export const PHONE_PROBLEM = 'Escribe un celular de 10 dígitos que empiece por 3';
+export const EMAIL_PROBLEM = 'Escribe un correo válido, como nombre@correo.com';

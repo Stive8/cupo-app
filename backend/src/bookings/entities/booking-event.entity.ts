@@ -20,6 +20,7 @@ export enum BookingEventType {
   PAYMENT_REPORTED = 'payment_reported',
   MOVED = 'moved',
   PHONE_CORRECTED = 'phone_corrected',
+  EMAIL_CORRECTED = 'email_corrected',
   COLLECTED = 'collected',
   COLLECT_UNDONE = 'collect_undone',
   NO_SHOW = 'no_show',

@@ -36,6 +36,8 @@ export function describeEvent({ type, actor, details }: BookingEvent): string {
       return 'Cambió la reserva';
     case 'phone_corrected':
       return 'Corrigió su celular';
+    case 'email_corrected':
+      return 'Corrigió su correo';
     case 'collected':
       return `Cobró ${amount} ${provider === 'cash' ? 'en efectivo' : 'por transferencia'}`;
     case 'collect_undone':

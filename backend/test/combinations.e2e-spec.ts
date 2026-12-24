@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import { workdayOf } from '../src/businesses/schedule';
 import { atMinute } from '../src/common/time';
 import { NotificationsService } from '../src/notifications/notifications.service';
+import { WhatsAppService } from '../src/notifications/whatsapp.service';
 import { createTestApp } from './utils/test-app';
 import {
   at,
@@ -295,7 +296,9 @@ describe('Rules that meet each other (e2e)', () => {
   it('writes to the phone of the business when the owner left none', async () => {
     const { serviceId } = await open({ phone: '+573009998877' });
     const service = app.get(NotificationsService);
-    const send = jest.spyOn(service, 'sendWhatsApp').mockResolvedValue();
+    const send = jest
+      .spyOn(app.get(WhatsAppService), 'sendTemplate')
+      .mockResolvedValue();
     const booking = await createBooking(
       app,
       newCustomer(),

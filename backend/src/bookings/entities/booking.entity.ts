@@ -45,6 +45,7 @@ export enum BookingSource {
 @Entity('bookings')
 @Index('IDX_bookings_business_start', ['businessId', 'startTime'])
 @Index('IDX_bookings_customer_phone', ['customerPhone'])
+@Index('IDX_bookings_customer_email', ['customerEmail'])
 @Exclusion(
   'EX_bookings_no_overlap',
   `USING gist ((COALESCE("staff_member_id", "service_id")) WITH =, tstzrange("start_time", "end_time") WITH &&) WHERE ("status" IN ('pending', 'confirmed'))`,
@@ -74,6 +75,10 @@ export class Booking {
 
   @Column({ name: 'customer_phone', type: 'varchar', nullable: true })
   customerPhone: string | null;
+
+  /** A dónde le llegan los avisos y el código. Null en las viejas y en las que anota el negocio. */
+  @Column({ name: 'customer_email', type: 'varchar', nullable: true })
+  customerEmail: string | null;
 
   @Column({ name: 'business_id', type: 'uuid' })
   businessId: string;

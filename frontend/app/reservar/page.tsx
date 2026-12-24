@@ -16,7 +16,7 @@ import {
 } from '@/lib/format';
 import { apiFetch, ApiError } from '@/lib/server/api';
 import { listCourts } from '@/lib/server/businesses';
-import { sendsWhatsApp } from '@/lib/server/channels';
+import { getChannels } from '@/lib/server/channels';
 import { heldAt } from '@/lib/server/last-booking';
 import { getSession } from '@/lib/server/session';
 import { IS_TRIAL } from '@/lib/server/site';
@@ -37,16 +37,16 @@ export const metadata: Metadata = { title: 'Revisa y reserva | Reservanza' };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Quien entró con su celular no vuelve a escribir sus datos. */
+/** Quien entró a sus reservas no vuelve a escribir sus datos. */
 async function knownCustomer() {
   const session = await getSession();
-  if (session?.role !== 'customer') return { name: '', phone: '' };
+  if (session?.role !== 'customer') return { name: '', phone: '', email: '' };
   // Es solo una ayuda: con la sesión vencida se puede reservar igual.
   const bookings = await apiFetch<OwnBooking[]>('/bookings/me', { token: session.token }).catch(
     () => [],
   );
   const last = bookings.at(-1)?.customer;
-  return { name: last?.fullName ?? '', phone: last?.phone ?? '' };
+  return { name: last?.fullName ?? '', phone: last?.phone ?? '', email: last?.email ?? '' };
 }
 
 interface Search {
@@ -132,7 +132,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   const turns = Math.min(MAX_TURNS, Math.max(1, Math.floor(Number(asked)) || 1));
 
   const loadedBusiness = apiFetch<Business>(`/businesses/${negocio}`);
-  const [business, services, free, known, whatsapp] = await Promise.all([
+  const [business, services, free, known, channels] = await Promise.all([
     loadedBusiness,
     listCourts(negocio),
     // Una hora de madrugada es de la jornada anterior, y eso lo dice el horario.
@@ -142,7 +142,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
       }),
     ),
     knownCustomer(),
-    sendsWhatsApp(),
+    getChannels(),
   ]).catch((error: unknown) => {
     // El negocio ya no está, o el enlace quedó mal copiado.
     if (error instanceof ApiError && [400, 404].includes(error.status)) notFound();
@@ -235,7 +235,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
             totalCents={hour.totalCents}
             policy={policy}
             known={known}
-            sendsWhatsApp={whatsapp}
+            channels={channels}
             isDirect={business.hasDirectPayment}
             isTrial={IS_TRIAL}
           >

@@ -32,6 +32,7 @@ import {
   resourceOf,
 } from '../agenda/availability.service';
 import { quote, quoteAppointment } from '../agenda/turns';
+import { EmailCode } from '../auth/entities/email-code.entity';
 import { PhoneCode } from '../auth/entities/phone-code.entity';
 import {
   OneTimeCodesService,
@@ -53,6 +54,7 @@ import {
 import { StaffMember } from '../businesses/entities/staff-member.entity';
 import { workdayOf, workdayRange } from '../businesses/schedule';
 import { rulesOf } from '../businesses/verticals';
+import { codeChannel } from '../common/code-channel';
 import { lockContact } from '../common/lock-contact';
 import { dayOf, lastBookableDay, MINUTE_MS, Range } from '../common/time';
 import { formatCents } from '../common/money';
@@ -98,6 +100,7 @@ import {
 } from './dto/booking-view.dto';
 import {
   CancelBookingDto,
+  CorrectEmailDto,
   CorrectPhoneDto,
   CreateBookingDto,
   CreateManualBookingDto,
@@ -122,6 +125,15 @@ interface Claim {
 const startsWithin = ({ startTime, endTime }: Range) =>
   And(MoreThanOrEqual(startTime), LessThan(endTime));
 
+/** Las de una misma persona: coincide el celular o el correo. */
+const sameCustomer = (
+  customerPhone: string,
+  customerEmail: string | null,
+): FindOptionsWhere<Booking>[] => [
+  { customerPhone },
+  ...(customerEmail ? [{ customerEmail }] : []),
+];
+
 const isSameKind = (a: Service, b: Service) =>
   a.kind === b.kind && a.durationMinutes === b.durationMinutes;
 
@@ -145,32 +157,36 @@ export class BookingsService implements OnApplicationBootstrap {
    * Reserva desde la app, sin cuenta. Entre las canchas que le sirven, o entre
    * quienes hacen el servicio, asigna una libre, y devuelve el código de su
    * enlace privado. Si el negocio no pide anticipo queda en firme de una vez,
-   * con el código que comprueba el celular.
+   * con el código que comprueba el correo o el celular.
    */
   async create(dto: CreateBookingDto): Promise<Booking & { link: string }> {
     this.assertWithinAdvance(new Date(dto.startTime));
     const serviceIds = [...new Set(dto.serviceIds)].sort();
-    const { customerPhone } = dto;
+    const { customerPhone, customerEmail = null } = dto;
     // No depender del cron: una reserva vencida no debe frenar a otro cliente.
     await this.expirePending([
       ...(await this.sameBusiness(serviceIds)),
-      { customerPhone, byBusiness: false },
+      ...sameCustomer(customerPhone, customerEmail).map((customer) => ({
+        ...customer,
+        byBusiness: false,
+      })),
     ]);
 
     const booking = await this.dataSource.transaction(async (manager) => {
-      // Poner en fila las reservas de un celular hace exacto el límite.
+      // Poner en fila las reservas de una persona hace exacto el límite.
       await lockContact(manager, customerPhone);
+      if (customerEmail) await lockContact(manager, customerEmail);
       const pending = await manager.count(Booking, {
-        where: {
-          customerPhone,
+        where: sameCustomer(customerPhone, customerEmail).map((customer) => ({
+          ...customer,
           status: BookingStatus.PENDING,
           // Si el negocio nunca respondió por una que ya pasó, no lo frena.
           endTime: MoreThan(new Date()),
-        },
+        })),
       });
       if (pending >= MAX_PENDING_BOOKINGS) {
         throw new ConflictException(
-          `Ese celular tiene ${pending} reservas sin pagar o por confirmar. Paga una, espera a que venza o a que el negocio la confirme`,
+          `Ya tienes ${pending} reservas sin pagar o por confirmar. Paga una, espera a que venza o a que el negocio la confirme`,
         );
       }
 
@@ -191,19 +207,28 @@ export class BookingsService implements OnApplicationBootstrap {
           manager,
         )) !== null;
       if (isFirm) {
-        await this.assertFewUnpaid(manager, business.id, customerPhone);
+        await this.assertFewUnpaid(
+          manager,
+          business.id,
+          sameCustomer(customerPhone, customerEmail),
+        );
+        const byEmail = codeChannel(this.config) === 'email';
+        if (byEmail && !customerEmail) {
+          throw new BadRequestException(
+            'Escribe tu correo: ahí te llega el código para confirmar',
+          );
+        }
         if (!dto.code) {
           throw new BadRequestException(
-            'Este negocio no pide anticipo: confirma tu celular con el código que te enviamos',
+            'Este negocio no pide anticipo: confirma con el código que te enviamos',
           );
         }
         // Devolver en vez de lanzar deja guardado el intento fallido; si la hora
         // ya no está libre, en cambio, todo se deshace y el código sigue sirviendo.
-        if (
-          !(await this.codes.use(manager, PhoneCode, customerPhone, dto.code))
-        ) {
-          return null;
-        }
+        const isRight = byEmail
+          ? await this.codes.use(manager, EmailCode, customerEmail!, dto.code)
+          : await this.codes.use(manager, PhoneCode, customerPhone, dto.code);
+        if (!isRight) return null;
       }
 
       const saved = await this.availability.saveBooking(
@@ -214,6 +239,7 @@ export class BookingsService implements OnApplicationBootstrap {
           source: dto.source ?? BookingSource.LINK,
           customerName: dto.customerName,
           customerPhone,
+          customerEmail,
           businessId: business.id,
           serviceId: service.id,
           staffMemberId: staffMember?.id ?? null,
@@ -277,21 +303,21 @@ export class BookingsService implements OnApplicationBootstrap {
       : [];
   }
 
-  /** Sin anticipo de por medio, un solo celular podría llenar la agenda. */
+  /** Sin anticipo de por medio, una sola persona podría llenar la agenda. */
   private async assertFewUnpaid(
     manager: EntityManager,
     businessId: string,
-    customerPhone: string,
+    customers: FindOptionsWhere<Booking>[],
   ): Promise<void> {
     const unpaid = await manager.count(Booking, {
-      where: {
+      where: customers.map((customer) => ({
+        ...customer,
         businessId,
-        customerPhone,
         byBusiness: false,
         depositCents: 0,
         status: BookingStatus.CONFIRMED,
         startTime: MoreThan(new Date()),
-      },
+      })),
     });
     if (unpaid >= MAX_UNPAID_BOOKINGS) {
       throw new ConflictException(
@@ -950,7 +976,7 @@ export class BookingsService implements OnApplicationBootstrap {
     return booking;
   }
 
-  /** Las hechas con ese celular, si lo comprobó con un código, y las viejas con cuenta. */
+  /** Las hechas con el celular o el correo que comprobó con un código, y las viejas con cuenta. */
   async findAllByUser(userId: string): Promise<OwnBookingView[]> {
     const user = await this.dataSource.manager.findOneByOrFail(User, {
       id: userId,
@@ -959,6 +985,9 @@ export class BookingsService implements OnApplicationBootstrap {
       { userId },
       ...(user.phone && user.phoneVerifiedAt
         ? [{ customerPhone: user.phone, byBusiness: false }]
+        : []),
+      ...(user.bookingEmail
+        ? [{ customerEmail: user.bookingEmail, byBusiness: false }]
         : []),
     ]);
     return views.map((view) => this.asOwn(view));
@@ -986,7 +1015,7 @@ export class BookingsService implements OnApplicationBootstrap {
 
   async lockByLink(manager: EntityManager, link: string): Promise<Booking> {
     const { id } = await this.findByLink(link, manager);
-    // El celular pudo corregirse mientras esperaba el bloqueo.
+    // El celular o el correo pudo corregirse mientras esperaba el bloqueo.
     return this.checkLink(link, await this.lockBooking(manager, id));
   }
 
@@ -1001,7 +1030,9 @@ export class BookingsService implements OnApplicationBootstrap {
     return booking;
   }
 
-  private linkOf(booking: Pick<Booking, 'id' | 'customerPhone'>): string {
+  private linkOf(
+    booking: Pick<Booking, 'id' | 'customerPhone' | 'customerEmail'>,
+  ): string {
     return bookingLink(booking, this.secret);
   }
 
@@ -1010,21 +1041,28 @@ export class BookingsService implements OnApplicationBootstrap {
   }
 
   private asOwn(view: BookingView): OwnBookingView {
-    // En las viejas, hechas con cuenta, el celular es de la cuenta y no de la reserva.
-    const customerPhone = view.userId ? null : view.customer.phone;
+    // En las viejas, hechas con cuenta, los datos son de la cuenta y no de la reserva.
+    const { phone, email } = view.userId
+      ? { phone: null, email: null }
+      : view.customer;
     const changeUntil = this.changeUntil(view);
     const inTime = changeUntil > new Date();
     const isConfirmed = view.status === BookingStatus.CONFIRMED;
     const cancelKeptCents = isConfirmed && !inTime ? view.depositPaidCents : 0;
     return {
       ...view,
-      link: this.linkOf({ id: view.id, customerPhone }),
+      link: this.linkOf({
+        id: view.id,
+        customerPhone: phone,
+        customerEmail: email,
+      }),
       changeUntil,
       canChange: isConfirmed && inTime,
       canCancel:
         view.status === BookingStatus.PENDING ||
         (isConfirmed && view.startTime > new Date()),
       canCorrectPhone: this.canCorrectPhone(view),
+      canCorrectEmail: email !== null && this.canCorrectEmail(view),
       cancelRefundCents: isConfirmed ? view.paidCents - cancelKeptCents : 0,
       cancelKeptCents,
     };
@@ -1334,6 +1372,50 @@ export class BookingsService implements OnApplicationBootstrap {
       }
       return { link: this.linkOf(booking) };
     });
+  }
+
+  /**
+   * Corrige el correo, también mientras el negocio confirma el pago. Sin anticipo no
+   * se puede: ese correo ya se comprobó con un código.
+   */
+  correctEmail(
+    link: string,
+    { customerEmail }: CorrectEmailDto,
+  ): Promise<{ link: string }> {
+    return this.dataSource.transaction(async (manager) => {
+      const booking = await this.lockByLink(manager, link);
+      if (!booking.customerEmail || !this.canCorrectEmail(booking)) {
+        throw new ConflictException(
+          'Ya no se puede cambiar el correo de esta reserva',
+        );
+      }
+      if (booking.customerEmail !== customerEmail) {
+        booking.customerEmail = customerEmail;
+        await manager.save(booking);
+        await this.events.record(
+          manager,
+          booking.id,
+          BookingEventType.EMAIL_CORRECTED,
+          CUSTOMER,
+        );
+        if (booking.status === BookingStatus.CONFIRMED) {
+          await this.notificationsService.notifyCustomer(
+            booking,
+            NotificationType.CONFIRMATION,
+            manager,
+          );
+        }
+      }
+      return { link: this.linkOf(booking) };
+    });
+  }
+
+  private canCorrectEmail({
+    status,
+    userId,
+    depositCents,
+  }: Pick<Booking, 'status' | 'userId' | 'depositCents'>): boolean {
+    return BUSY.includes(status) && !userId && depositCents > 0;
   }
 
   private canCorrectPhone({
@@ -1778,7 +1860,7 @@ export class BookingsService implements OnApplicationBootstrap {
           : (own.at(-1)?.status ?? null),
         customer: {
           fullName: b.user?.fullName ?? b.customerName ?? 'Sin nombre',
-          email: b.user?.email ?? null,
+          email: b.user?.email ?? b.customerEmail,
           phone: b.user?.phone ?? b.customerPhone,
         },
       };

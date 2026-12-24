@@ -67,7 +67,7 @@ export function Browse({
                 </p>
               )}
               <p className="mt-2 max-w-md text-lg leading-snug text-on-primary-muted sm:text-xl">
-                Mira las horas libres y aparta con tu nombre y tu celular. Sin crear cuenta.
+                Mira las horas libres y aparta con tu nombre, tu celular y tu correo. Sin crear cuenta.
               </p>
             </div>
             <div className="rounded-l-2xl bg-cupo py-3 pr-[max(1.25rem,calc(50vw-36rem+1.75rem))] pl-3 text-foreground md:py-5 md:pl-5">
