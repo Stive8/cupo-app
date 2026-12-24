@@ -28,10 +28,10 @@ const planOf = ({ until, kind, usedTrial }: AdminBusiness) =>
 
 const VIEWS = [
   ['revisar', 'Revisar negocios'],
-  ['premium', 'Cupo Premium'],
+  ['premium', 'Reservanza Premium'],
 ] as const;
 
-/** Lo que hace a mano quien administra Cupo: comprobar negocios y activar Premium. */
+/** Lo que hace a mano quien administra Reservanza: comprobar negocios y activar Premium. */
 export function Admin({ businesses }: { businesses: AdminBusiness[] }) {
   const [view, setView] = useState<(typeof VIEWS)[number][0]>('revisar');
   const [search, setSearch] = useState('');
@@ -58,7 +58,7 @@ export function Admin({ businesses }: { businesses: AdminBusiness[] }) {
         ))}
       </div>
       <div>
-        <h1 className="letrero-1">{isReview ? 'Revisar negocios' : 'Cupo Premium'}</h1>
+        <h1 className="titulo-1">{isReview ? 'Revisar negocios' : 'Reservanza Premium'}</h1>
         <p className="text-muted-foreground">
           {!isReview
             ? `${active} de ${plural(businesses.length, 'negocio lo tiene', 'negocios lo tienen')} activo.`

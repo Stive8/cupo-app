@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { getChannels } from '@/lib/server/channels';
 import { CodeLogin } from './code-login';
 
-export const metadata: Metadata = { title: 'Entra a tus reservas | Cupo' };
+export const metadata: Metadata = { title: 'Entra a tus reservas | Reservanza' };
 
 export default async function CodeLoginPage() {
   const { codes } = await getChannels();

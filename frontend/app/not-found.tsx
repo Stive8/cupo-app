@@ -2,12 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { actionClass } from '@/components/kit';
 
-export const metadata: Metadata = { title: 'Página no encontrada | Cupo' };
+export const metadata: Metadata = { title: 'Página no encontrada | Reservanza' };
 
 export default function NotFound() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col items-start gap-4 px-5 py-10">
-      <h1 className="letrero-1">
+      <h1 className="titulo-1">
         No encontramos esta página
       </h1>
       <p>Puede que el enlace esté incompleto o que el negocio ya no esté publicado.</p>

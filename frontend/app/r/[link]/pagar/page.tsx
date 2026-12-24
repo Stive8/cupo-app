@@ -28,8 +28,8 @@ export default async function PayPage({ params }: { params: Promise<{ link: stri
   const appUrl = process.env.APP_URL ?? 'http://localhost:3001';
 
   return (
-    <div className="flex flex-col gap-5 pt-3">
-      <h1 className="letrero-1">
+    <div className="mx-auto flex max-w-2xl flex-col gap-5 px-5 pt-7 pb-10">
+      <h1 className="titulo-1">
         Paga {formatCents(payment.amountCents)} para apartar
       </h1>
       <p>
@@ -48,7 +48,7 @@ export default async function PayPage({ params }: { params: Promise<{ link: stri
         <>
           <Note>
             <strong className="block">Esto es un ensayo: no se cobra nada.</strong>
-            Cuando Cupo abra, aquí pagarás el anticipo de verdad. Por ahora no te pedimos tarjeta ni
+            Cuando Reservanza abra, aquí pagarás el anticipo de verdad. Por ahora no te pedimos tarjeta ni
             cuenta: tú decides cómo sale el pago para ver qué pasa.
           </Note>
           <form action={simulatePayment.bind(null, link, 'approved')} className="flex flex-col">

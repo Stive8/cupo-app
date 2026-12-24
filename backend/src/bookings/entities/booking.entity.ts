@@ -29,7 +29,7 @@ export enum CancellationReason {
 
 /** Por dónde llegó la reserva. */
 export enum BookingSource {
-  /** Encontró el negocio en la portada de Cupo. */
+  /** Encontró el negocio en la portada de Reservanza. */
   MARKETPLACE = 'marketplace',
   /** Entró directo a la página del negocio, por su enlace. */
   LINK = 'link',

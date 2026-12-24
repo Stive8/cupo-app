@@ -3,8 +3,8 @@ import { actionClass } from '@/components/kit';
 
 export default function BookingNotFound() {
   return (
-    <div className="flex flex-col items-start gap-4 py-7">
-      <h1 className="letrero-1">
+    <div className="mx-auto flex max-w-2xl flex-col items-start gap-4 px-5 py-10">
+      <h1 className="titulo-1">
         No encontramos esta reserva
       </h1>
       <p>

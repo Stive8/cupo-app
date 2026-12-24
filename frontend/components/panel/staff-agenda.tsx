@@ -136,18 +136,13 @@ function RangeCell({
       className={cn(
         CELL,
         isFree
-          ? 'border-cupo-edge bg-cupo-soft text-muted-foreground transition-colors hover:border-foreground hover:bg-[#FFEDB3]'
-          : 'bg-closed text-muted-foreground',
+          ? 'bg-cupo-soft text-foreground transition-colors hover:bg-cupo-soft-hover'
+          : 'rayado text-foreground',
         style.height <= TWO_LINES_PX && 'py-0.5',
       )}
     >
       {style.height > ONE_LINE_PX && (
-        <span
-          className={cn(
-            'flex w-full items-center justify-between font-bold',
-            isFree && 'text-primary',
-          )}
-        >
+        <span className="flex w-full items-center justify-between font-semibold">
           {label}
           {isFree && <PlusIcon className="size-4 shrink-0" aria-hidden="true" />}
         </span>

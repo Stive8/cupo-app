@@ -1,7 +1,7 @@
 import 'server-only';
 
 /**
- * Mientras sea true, las páginas avisan que Cupo está en pruebas y que no se
+ * Mientras sea true, las páginas avisan que Reservanza está en pruebas y que no se
  * cobra nada. Antes de recibir pagos reales: pasarlo a false y volver a revisar
  * privacidad, términos y cancelaciones.
  */
@@ -11,7 +11,7 @@ export const IS_TRIAL = true;
 export const LEGAL_SINCE = '23 de diciembre de 2026';
 
 export interface Contact {
-  /** Quién responde por Cupo y por los datos. */
+  /** Quién responde por Reservanza y por los datos. */
   name: string | null;
   city: string | null;
   email: string | null;
@@ -24,7 +24,7 @@ export interface Contact {
 const EXAMPLE: Contact = {
   name: null,
   city: null,
-  email: 'contacto@cupo.com',
+  email: 'contacto@ejemplo.com',
   whatsapp: '3000000000',
   isExample: true,
 };

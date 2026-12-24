@@ -14,7 +14,7 @@ export function StartTrial({ businessId, days }: { businessId: string; days: num
         onClick={() =>
           submit(
             () => startPremiumTrial(businessId),
-            () => notify(`Listo: tienes Cupo Premium por ${days} días`),
+            () => notify(`Listo: tienes Reservanza Premium por ${days} días`),
           )
         }
       >

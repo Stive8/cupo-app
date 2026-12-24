@@ -83,7 +83,7 @@ export class CreateBusinessDto {
   @Max(100)
   depositPercentage?: number;
 
-  /** A dónde le pagan el anticipo por fuera de Cupo; null para no recibirlo así. */
+  /** A dónde le pagan el anticipo por fuera de Reservanza; null para no recibirlo así. */
   @IsOptional()
   @ValidateNested()
   @Type(() => DirectPaymentDto)

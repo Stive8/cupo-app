@@ -13,9 +13,9 @@ async function bootstrap() {
   // sin autenticación en un ambiente real.
   if ((process.env.NODE_ENV ?? 'development') === 'development') {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('Cupo API')
+      .setTitle('Reservanza API')
       .setDescription(
-        'API del backend de Cupo — marketplace de reservas (MVP canchas deportivas)',
+        'API del backend de Reservanza — marketplace de reservas (MVP canchas deportivas)',
       )
       .setVersion('1.0')
       .addBearerAuth()

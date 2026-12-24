@@ -19,7 +19,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const WEEK = 7 * DAY;
 const PRICE = 5_000_000;
 
-describe('Cupo Premium (e2e)', () => {
+describe('Reservanza Premium (e2e)', () => {
   let app: INestApplication;
   let db: DataSource;
   let owner: TestUser;

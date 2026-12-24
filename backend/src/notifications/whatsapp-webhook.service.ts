@@ -44,7 +44,7 @@ export interface WhatsAppEvent {
   }[];
 }
 
-/** Lo que Meta le cuenta a Cupo: avisos que no se entregaron y personas que contestan. */
+/** Lo que Meta le cuenta a Reservanza: avisos que no se entregaron y personas que contestan. */
 @Injectable()
 export class WhatsAppWebhookService {
   private readonly logger = new Logger(WhatsAppWebhookService.name);
@@ -127,7 +127,7 @@ export class WhatsAppWebhookService {
   private async replyFor(phone: string): Promise<string> {
     const appUrl = this.config.get<string>('APP_URL') || DEFAULT_APP_URL;
     const intro =
-      'Este número solo envía avisos de Cupo y nadie lee las respuestas.';
+      'Este número solo envía avisos de Reservanza y nadie lee las respuestas.';
     const booking = await this.bookingsRepository.findOne({
       where: {
         customerPhone: phone,

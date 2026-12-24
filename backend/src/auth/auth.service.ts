@@ -78,7 +78,7 @@ export class AuthService {
     }
     if (existing.role !== UserRole.BUSINESS_STAFF) {
       throw new ConflictException(
-        'Ese correo ya tiene otra cuenta en Cupo. Usa uno distinto',
+        'Ese correo ya tiene otra cuenta en Reservanza. Usa uno distinto',
       );
     }
     return this.login(dto, manager);

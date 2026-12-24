@@ -13,8 +13,9 @@ import {
   formatCents,
   formatDuration,
   formatRelativeDay,
-  formatTimeRange,
+  formatShortRange,
 } from '@/lib/format';
+import { startsOf, type Schedule } from '@/lib/schedule';
 import { hoursOf, MAX_ADVANCE_DAYS, MAX_TURNS, type FreeByCourt } from '@/lib/turns';
 import { cn } from '@/lib/utils';
 
@@ -27,14 +28,14 @@ export interface Choice {
 
 /** Cuánto tiempo, en qué cancha, qué día y a qué hora. */
 export function TurnPicker({
-  businessId,
+  business,
   group,
   day: loadedDay,
   today,
   free,
   initial,
 }: {
-  businessId: string;
+  business: Schedule & { id: string };
   group: CourtGroup;
   day: string;
   today: string;
@@ -65,17 +66,22 @@ export function TurnPicker({
     startLoading(() => {
       selectDay(next);
       setChoice((choice) => ({ ...choice, startTime: null }));
-      router.push(linkWith(`/negocios/${businessId}`, { dia: next }), { scroll: false });
+      router.push(linkWith(`/negocios/${business.id}`, { dia: next }), { scroll: false });
     });
   }
 
   return (
     <div className="flex flex-col gap-5">
-      <div role="group" aria-label="¿Cuánto tiempo?" className="grid grid-cols-3 gap-2">
+      <div
+        role="group"
+        aria-label="¿Cuánto tiempo?"
+        className="grid grid-cols-3 gap-0.5 rounded-boton bg-muted p-1"
+      >
         {Array.from({ length: MAX_TURNS }, (_, i) => i + 1).map((count) => (
           <Chip
             key={count}
             selected={count === turns}
+            className="rounded-hora border-2 border-transparent hover:border-line aria-pressed:border-primary aria-pressed:bg-background aria-pressed:text-primary"
             onClick={() => setChoice((choice) => ({ ...choice, turns: count }))}
           >
             {formatDuration(count * group.durationMinutes)}
@@ -109,10 +115,14 @@ export function TurnPicker({
         className={cn('flex flex-col gap-5 transition-opacity', loading && 'opacity-50')}
         aria-busy={loading}
       >
-        <h2 className="letrero-2">{formatRelativeDay(day, today)}</h2>
+        <h2 className="titulo-2">{formatRelativeDay(day, today)}</h2>
         <HourGrid
           day={loadedDay}
           hours={hours}
+          allStarts={startsOf(business, loadedDay, {
+            every: group.durationMinutes,
+            lasts: group.durationMinutes * turns,
+          })}
           selected={startTime}
           onNextDay={
             day < addDays(today, MAX_ADVANCE_DAYS) ? () => changeDay(addDays(day, 1)) : undefined
@@ -123,12 +133,12 @@ export function TurnPicker({
 
       {chosen && !loading && (
         <BottomBar
-          title={formatTimeRange(chosen)}
+          title={formatShortRange(chosen)}
           detail={[formatCents(chosen.totalCents), court?.name].filter(Boolean).join('. ')}
         >
           <GoLink
             way="seguir"
-            href={linkWith('/reservar', { negocio: businessId, inicio: chosen.startTime })}
+            href={linkWith('/reservar', { negocio: business.id, inicio: chosen.startTime })}
             className={actionClass('primary')}
           >
             Continuar

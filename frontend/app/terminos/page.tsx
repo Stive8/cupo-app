@@ -4,8 +4,8 @@ import { InfoList, InfoPage, InfoSection, TextLink } from '@/components/info';
 import { getContact, IS_TRIAL, LEGAL_SINCE } from '@/lib/server/site';
 
 export const metadata: Metadata = {
-  title: 'Términos de uso | Cupo',
-  description: 'Las reglas para reservar y para publicar tu negocio en Cupo.',
+  title: 'Términos de uso | Reservanza',
+  description: 'Las reglas para reservar y para publicar tu negocio en Reservanza.',
 };
 
 export default function TermsPage() {
@@ -13,21 +13,21 @@ export default function TermsPage() {
     <InfoPage
       title="Términos de uso"
       since={LEGAL_SINCE}
-      intro="Estas son las reglas para usar Cupo. Al reservar o al crear la cuenta de tu negocio, las aceptas."
+      intro="Estas son las reglas para usar Reservanza. Al reservar o al crear la cuenta de tu negocio, las aceptas."
     >
       {IS_TRIAL && (
-        <InfoSection title="Cupo está en pruebas">
+        <InfoSection title="Reservanza está en pruebas">
           <p>
-            Cupo no cobra ni devuelve dinero. Si un negocio pide anticipo, te da su Nequi o su llave
+            Reservanza no cobra ni devuelve dinero. Si un negocio pide anticipo, te da su Nequi o su llave
             Bre-B, le pagas a él y ese pago es de verdad. Puede haber
             fallas, y los negocios publicados pueden ser de ejemplo. Antes de ir, confirma
             con el negocio.
           </p>
         </InfoSection>
       )}
-      <InfoSection title="Qué hace Cupo y qué hace el negocio">
+      <InfoSection title="Qué hace Reservanza y qué hace el negocio">
         <p>
-          Cupo muestra las horas libres y registra tu reserva. El servicio lo presta el negocio que elegiste:
+          Reservanza muestra las horas libres y registra tu reserva. El servicio lo presta el negocio que elegiste:
           él pone los precios, el horario y el anticipo, te atiende y responde por el servicio.
         </p>
       </InfoSection>
@@ -41,7 +41,7 @@ export default function TermsPage() {
             pide, queda en firme al confirmarla con el código que llega a tu correo.
           </li>
           <li>
-            Algunos negocios reciben el anticipo directo en su cuenta. Ese dinero no pasa por Cupo:
+            Algunos negocios reciben el anticipo directo en su cuenta. Ese dinero no pasa por Reservanza:
             le mandas el comprobante y él confirma si le llegó. Mientras tanto la hora se guarda
             máximo 12 horas, y nunca después de la hora de la reserva. Si no confirma, queda libre.
           </li>
@@ -81,7 +81,7 @@ export default function TermsPage() {
             mano, pídele permiso antes.
           </li>
           <li>
-            Cupo Premium es opcional. Al terminar el tiempo que activaste vuelves al plan gratis: no
+            Reservanza Premium es opcional. Al terminar el tiempo que activaste vuelves al plan gratis: no
             se cobra ni se renueva solo, y conservas tus datos y tus reservas.
           </li>
           <li>Respondes por lo que haga tu encargado en la agenda y por quienes atienden.</li>
@@ -106,7 +106,7 @@ export default function TermsPage() {
           ya hecha le aplican los términos que había cuando la hiciste. Rigen las leyes de Colombia.
         </p>
       </InfoSection>
-      <InfoSection title="Quién responde por Cupo">
+      <InfoSection title="Quién responde por Reservanza">
         <ContactDetails contact={getContact()} />
       </InfoSection>
     </InfoPage>

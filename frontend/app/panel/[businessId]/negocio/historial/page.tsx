@@ -11,7 +11,7 @@ import { getManagedBusiness } from '@/lib/server/businesses';
 import { requirePanel } from '@/lib/server/session';
 import type { BookingSource, BusinessHistory } from '@/lib/types/api';
 
-export const metadata: Metadata = { title: 'Historial | Cupo' };
+export const metadata: Metadata = { title: 'Historial | Reservanza' };
 
 export default async function HistoryPage({
   params,
@@ -33,7 +33,7 @@ export default async function HistoryPage({
         <GoLink href={`/panel/${businessId}/negocio`} className={actionClass('link', '-ml-1')}>
           Volver a Mi negocio
         </GoLink>
-        <h1 className="letrero-1">Historial</h1>
+        <h1 className="titulo-1">Historial</h1>
         <p className="text-muted-foreground">
           Quién reservó, cambió, cobró o canceló, y cuándo. Solo lo ves tú.
         </p>

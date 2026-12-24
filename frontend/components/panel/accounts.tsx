@@ -64,7 +64,7 @@ export function Accounts({
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="letrero-1">
+        <h1 className="titulo-1">
           Cuentas
         </h1>
         <Segmented
@@ -83,7 +83,7 @@ export function Accounts({
       >
         <div>
           <p className="text-muted-foreground">{heading}</p>
-          <p className="letrero text-[60px] leading-none">
+          <p className="titulo text-[clamp(38px,11vw,52px)] leading-[1.1] tracking-[-0.045em]">
             {formatCents(left)}
           </p>
           <p className="mt-1">
@@ -100,7 +100,7 @@ export function Accounts({
 
         <div className="flex flex-wrap gap-x-14 gap-y-7">
           <section className="flex-1 basis-70">
-            <h2 className="flex min-h-12 items-center border-b border-foreground letrero-3">
+            <h2 className="flex min-h-12 items-center border-b border-foreground titulo-3">
               Cómo te pagaron
             </h2>
             {(['cash', 'transfer', 'direct', 'wompi'] as const).map((kind) => (
@@ -118,7 +118,7 @@ export function Accounts({
 
           <section className="flex-1 basis-80">
             <div className="flex items-center justify-between border-b border-foreground">
-              <h2 className="letrero-3">
+              <h2 className="titulo-3">
                 {period === 'day' ? 'Movimientos' : 'Día por día'}
               </h2>
               <Action variant="link" className="gap-1" onClick={() => setAddingExpense(true)}>

@@ -48,7 +48,7 @@ interface BookingSheetProps {
   onMoved?: (day: string) => void;
 }
 
-/** Por dónde le avisa Cupo a quien reservó; null si lo tiene que avisar el negocio. */
+/** Por dónde le avisa Reservanza a quien reservó; null si lo tiene que avisar el negocio. */
 const useNotice = (booking: BookingView) => noticeOf(useChannels(), booking);
 
 const noticeText = (notice: string | null) =>
@@ -102,7 +102,7 @@ function DetailSheet({
       description={`${bookedName(booking)}, ${formatDay(dayKey(booking.startTime)).toLowerCase()}, ${formatTimeRange(booking)}`}
       onClose={onClose}
     >
-      <p className={`rounded-[10px] px-3.5 py-3 font-semibold ${bookingLook(booking).soft}`}>
+      <p className={`rounded-boton px-3.5 py-3 font-semibold ${bookingLook(booking).soft}`}>
         {describeBooking(booking)}
       </p>
       <div className="flex flex-col gap-1.5">
@@ -244,7 +244,7 @@ function DetailSheet({
   );
 }
 
-/** Quedó en firme. Si Cupo no le escribe, el negocio le avisa con un toque. */
+/** Quedó en firme. Si Reservanza no le escribe, el negocio le avisa con un toque. */
 function ApprovedSheet({ booking, onClose }: BookingSheetProps) {
   return (
     <Sheet

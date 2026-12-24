@@ -1,4 +1,4 @@
-# Cupo — Marketplace de reservas multi-vertical
+# Reservanza — Marketplace de reservas multi-vertical
 
 ## Stack
 - Backend: NestJS + TypeScript (Node 22)
@@ -67,8 +67,8 @@ backend/src/
 - Un negocio puede cerrar después de medianoche, hasta las 5 a. m. Esas horas son de la jornada en que abrió: la 1 a. m. del sábado sale en el viernes, con su horario, su precio y su agenda. Para saber de qué día es una hora se usa `workdayOf` (`businesses/schedule.ts`, `frontend/lib/schedule.ts`), nunca la fecha sola. Las cuentas van igual: cada pago y gasto cuenta en su jornada
 - Cambiar horario o precio no toca las reservas hechas
 - El negocio puede apartar para alguien sin cuenta: queda confirmada de una vez y sin anticipo
-- Cupo Premium es por negocio y trae tres cosas: horas fijas, cuentas del mes (comparar, lo de cada barbero o cancha, Excel) y clientes que dejaron de venir. Nada de lo que era gratis se quitó. Lo que es de Premium se corta en el backend con `BusinessesService.assertPremium`; en la web solo se muestra qué se gana
-- El dueño lo prueba 30 días, una sola vez por negocio. Lo pagado, lo de fundadores y las cortesías los activa a mano quien administra Cupo en `/admin`; los meses se suman a lo que quede. Nada se cobra ni se renueva solo. Se avisa 7 días antes de vencer
+- Reservanza Premium es por negocio y trae tres cosas: horas fijas, cuentas del mes (comparar, lo de cada barbero o cancha, Excel) y clientes que dejaron de venir. Nada de lo que era gratis se quitó. Lo que es de Premium se corta en el backend con `BusinessesService.assertPremium`; en la web solo se muestra qué se gana
+- El dueño lo prueba 30 días, una sola vez por negocio. Lo pagado, lo de fundadores y las cortesías los activa a mano quien administra Reservanza en `/admin`; los meses se suman a lo que quede. Nada se cobra ni se renueva solo. Se avisa 7 días antes de vencer
 - `/admin` es para el rol `admin`, que se pone en la base (nadie se registra así) y también sirve para tener negocios propios. No da acceso a los negocios de otros. Al entrar abre `/admin`, y sin negocio propio no se le pide crear uno
 - Hora fija (`bookings.series_id`): repite una reserva 4, 8 o 12 semanas. Son reservas sueltas, en firme y sin anticipo, con el precio de cada día; la semana ocupada o cerrada se salta y se dice cuál. Al alargarla no se vuelve a llenar una semana que ya tuvo la suya, aunque se haya movido. Siguen en pie si se vence Premium, y soltarlas no lo pide
 - Dejó de venir: vino dos veces o más, la última hace más de 30 días, y no tiene nada apartado. El negocio le escribe a mano por WhatsApp
@@ -99,8 +99,8 @@ backend/src/
 - La portada recuerda la última reserva hecha en ese navegador (`lib/server/last-booking.ts`): guarda el enlace privado en una cookie que el código de la página no puede leer, y se borra con "Quitar de aquí" o al cerrar sesión
 - Las ayudas de la primera vez (`components/guide.tsx`) son de tres pasos, se cierran y no vuelven. La del negocio se va sola con la primera reserva
 - Con correo y contraseña solo se registran los negocios. Su sesión dura 30 días, también la del encargado; la de quien reserva y la de quien administra, lo que diga `JWT_EXPIRES_IN` (24 h)
-- Un negocio nuevo queda en revisión (`pending`): su equipo usa la agenda, pero nadie más lo ve ni le reserva hasta que quien administra Cupo compruebe a mano que existe y lo apruebe en `/admin`. Ahí también se le dice qué le falta, o se suspende con una razón que ve el dueño; las reservas hechas siguen en pie. Los correos salen de `BusinessReviewsService`
-- Si cambia de nombre, celular, dirección o ciudad pierde el "Negocio revisado por Cupo" (`reviewed_at`) y vuelve a salir por revisar, sin dejar de recibir reservas
+- Un negocio nuevo queda en revisión (`pending`): su equipo usa la agenda, pero nadie más lo ve ni le reserva hasta que quien administra Reservanza compruebe a mano que existe y lo apruebe en `/admin`. Ahí también se le dice qué le falta, o se suspende con una razón que ve el dueño; las reservas hechas siguen en pie. Los correos salen de `BusinessReviewsService`
+- Si cambia de nombre, celular, dirección o ciudad pierde el "Negocio revisado" (`reviewed_at`) y vuelve a salir por revisar, sin dejar de recibir reservas
 - El tipo de cancha puede ser fútbol de 2 a 15 (`football_7`) o uno propio con nombre (`custom:Vóley playa`): `KIND_PATTERN` en el backend y `kindFrom` en `frontend/lib/courts.ts`
 - `WHATSAPP_TEST_PHONES`: con el número de prueba de Meta (máximo 5 celulares), la app solo les escribe a esos y a los demás no les promete mensajes
 - WhatsApp solo deja escribir primero con plantillas aprobadas: están en `notifications/whatsapp-templates.ts` y el backend crea al arrancar las que falten. Para cambiar un texto se le pone otro nombre a la plantilla. El correo usa el mismo texto
@@ -112,7 +112,7 @@ backend/src/
 - Las reservas confirmadas pasan a 'completed' cuando pasa la hora de fin
 - Todas las horas se guardan con zona (timestamptz) y se muestran en America/Bogota
 - Las páginas de información (`/privacidad`, `/terminos`, `/cancelaciones`, `/ayuda`, `/contacto`, `/quienes-somos`) explican estas reglas: si una cambia, se cambia también ahí. Los datos de contacto salen de `CONTACT_*` en `frontend/.env.local`, nunca del código. Antes de cobrar de verdad, `IS_TRIAL` pasa a false en `frontend/lib/server/site.ts`
-- El negocio elige entre tres formas de anticipo (decidido por Brayhan el 2026-12-23): sin anticipo, y no se le pide ninguna cuenta; manual, con su Nequi o su llave Bre-B obligatoria; o que Cupo se encargue (Wompi), que hoy sale como "Próximamente". Un negocio nuevo empieza sin anticipo
+- El negocio elige entre tres formas de anticipo (decidido por Brayhan el 2026-12-23): sin anticipo, y no se le pide ninguna cuenta; manual, con su Nequi o su llave Bre-B obligatoria; o que Reservanza se encargue (Wompi), que hoy sale como "Próximamente". Un negocio nuevo empieza sin anticipo
 - Anticipo manual o directo (`businesses.direct_payment`): el cliente le paga al negocio sin pasar por la app y le manda el comprobante por WhatsApp. No hay botón de "Ya pagué": al reservar se crea el pago `direct` en `pending`, y el negocio responde si le llegó. Si dice que sí queda aprobada; si no, se cancela (`payment_rejected`). Mientras tanto el cliente puede soltarla, y el negocio no puede cancelarla sin responder. Si vence sin respuesta se les avisa a los dos y la pregunta sigue en "Te falta": con un sí se recupera si la hora sigue libre; si no, queda por devolver. Si al cliente no le llega ningún aviso, al aprobar se le ofrece al negocio avisarle por WhatsApp con el mensaje escrito
 - La cuenta la cambia y la ve solo el dueño, y quien tiene una reserva por pagar; el encargado solo responde si llegó. Nunca sale en rutas públicas (`select: false`): ahí solo va `hasDirectPayment`. No se quita mientras haya un anticipo por responder (409)
 - El anticipo directo es plata de verdad aunque `IS_TRIAL` sea true, y cuenta como anticipo al cancelar (`DEPOSIT_PROVIDERS`). Sin cuenta puesta y sin Wompi conectado (`WOMPI_PUBLIC_KEY` y `WOMPI_INTEGRITY_SECRET`) no se pide anticipo, aunque haya quedado un porcentaje: `BusinessesService.findDeposit`. Al conectar Wompi hay que ofrecer la tercera opción del anticipo y cambiar los textos que dicen que no se pide
@@ -134,10 +134,11 @@ Todos los endpoints retornan:
 }
 
 ## Identidad visual
-- La idea es el letrero de "Hay cupo". Amarillo (`cupo`) = hay cupo; ciruela (`primary`) = lo elegido y lo que se toca. No usar el amarillo para avisos: para eso está `notice`
-- El sitio de quien reserva lleva el encabezado amarillo, y el panel del negocio, ciruela
-- Títulos y horas en Londrina Solid (`letrero-1`, `-2`, `-3`, `tablita` en `globals.css`), que tiene un solo grosor; el resto en Asap
-- Cada negocio se muestra con su fachada (`components/storefront.tsx`): el nombre pintado sobre su cancha o junto al poste
+- Azul y ámbar (aprobada por Brayhan el 2026-12-23). El nombre es Reservanza (elegido por Brayhan el 2026-12-23, porque Cupo ya estaba registrado; antes se llamaba así y queda en nombres internos: el color `cupo`, las cookies, las plantillas de WhatsApp, el repositorio). El logo es un chulo con un bloque ámbar, la hora libre que queda apartada (`lib/logo.ts`). Lema: "Reserva con confianza". Ámbar (`cupo`) = hora libre; azul (`primary`) = lo elegido y lo que se toca. No usar el ámbar para avisos: para eso está `notice`
+- El sitio de quien reserva lleva el encabezado azul, y el panel del negocio, azul noche (`foreground`): arriba en el celular, al lado izquierdo en el computador
+- Títulos y horas en Lexend 600 (`titulo-1`, `-2`, `-3`, `hora` en `globals.css`); el resto en Source Sans 3. Esquinas: `rounded-hora`, `rounded-boton` y `rounded-tarjeta`
+- En la portada cada negocio muestra la franja del día (`components/marketplace/day-strip.tsx`): qué horas están libres y cuáles ocupadas, con lo que devuelve `/agenda/next` en `day`. Foto solo si el negocio la subió: nunca dibujos ni fotos inventadas
+- Al elegir la hora, las ocupadas se ven tachadas, no se esconden
 - Para pasar de pantalla se usa `GoLink` (avisa que está abriendo) y, en un recorrido, `Step` con `way="seguir"` o `"volver"`. El movimiento solo explica qué cambió, y se apaga con "reducir movimiento"
 
 ## Alcance — canchas y barberías
@@ -159,16 +160,16 @@ Todos los endpoints retornan:
 
 ## Roadmap post-MVP
 - **V2 — más categorías:** maquillaje y veterinarias, sobre la agenda por persona que ya usan las barberías. Sin reviews ni comisión todavía.
-- **V3 — monetización:** reseñas (solo si `booking.status = 'completed'`), Cupo Premium primero, y después comisión por cliente nuevo y boost de visibilidad.
+- **V3 — monetización:** reseñas (solo si `booking.status = 'completed'`), Reservanza Premium primero, y después comisión por cliente nuevo y boost de visibilidad.
 - **V4 — premium B2B / tercer vertical:** reportes avanzados y multi-sede para negocios; posible tercer vertical (`beauty_center` o `professional`).
 - Backlog sin fecha: app móvil nativa, facturación DIAN, IA de precios dinámicos, pago del total de la reserva (vs. depósito).
 
 ## Modelo de negocio
 - Freemium: negocios entran gratis sin fricción
 - Recibir reservas es gratis siempre y sin límite
-- Primer cobro (decidido por Brayhan el 2026-12-23): Cupo Premium, $19.900 al mes, opcional y por negocio, con funciones que ahorran tiempo o dan control. Al vencer vuelve a gratis sin perder datos ni dejar de recibir reservas
+- Primer cobro (decidido por Brayhan el 2026-12-23): Reservanza Premium, $19.900 al mes, opcional y por negocio, con funciones que ahorran tiempo o dan control. Al vencer vuelve a gratis sin perder datos ni dejar de recibir reservas
 - Las reservas que se paguen dentro de la app llevarán una tarifa de servicio aparte, que cubra lo que cobra Wompi. Falta decidir cuánto y quién la paga; pagarle directo al negocio no la tiene
-- Comisión: va después de Premium, cuando haya pagos en línea, y solo por clientes nuevos que trajo Cupo
+- Comisión: va después de Premium, cuando haya pagos en línea, y solo por clientes nuevos que trajo Reservanza
 - Boost de visibilidad: negocios pagan para aparecer primero en búsquedas (V3)
 - Reportes avanzados y multi-sede van en Premium
 - La suscripción nunca es obligatoria para publicar ni para recibir reservas
@@ -303,7 +304,7 @@ rating INT CHECK(1-5), comment TEXT, created_at
 ## Flujos principales del MVP
 
 ### Onboarding negocio
-registro → tipo de negocio → nombre y ubicación → canchas (duración, horario, precio) o barbería (servicios con precio, barberos, horario) → anticipo → revisión de Cupo → publicado
+registro → tipo de negocio → nombre y ubicación → canchas (duración, horario, precio) o barbería (servicios con precio, barberos, horario) → anticipo → revisión de Reservanza → publicado
 
 ### Reserva de usuario
 portada por ciudad y categoría → qué (tipo de cancha o servicio) → cuándo (duración o barbero, día, hora) → nombre, celular y correo → pagar depósito, o código si no hay anticipo → reserva lista, con enlace privado

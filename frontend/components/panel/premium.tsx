@@ -37,12 +37,12 @@ export function PremiumTag() {
 export function PremiumTeaser({ children, className }: { children: ReactNode; className?: string }) {
   const { businessId, isOwner } = usePremium();
   return (
-    <div className={cn('flex max-w-[680px] flex-col items-start gap-3 rounded-[14px] bg-accent p-5', className)}>
+    <div className={cn('flex max-w-[680px] flex-col items-start gap-3 rounded-tarjeta bg-accent p-5', className)}>
       <PremiumTag />
       <p className="text-[17px]">{children}</p>
       {isOwner && (
         <GoLink href={`/panel/${businessId}/premium`} className={actionClass('primary')}>
-          Conocer Cupo Premium
+          Conocer Reservanza Premium
         </GoLink>
       )}
     </div>
@@ -63,8 +63,8 @@ export function PremiumNotice({
   if (days > NOTICE_DAYS) return null;
   const left = days < 1 ? 'hoy' : days === 1 ? 'mañana' : `en ${plural(days, 'día', 'días')}`;
   return (
-    <p className="rounded-[10px] bg-notice px-4 py-3 text-notice-foreground">
-      Tu Cupo Premium termina {left}, el {formatDate(until)}. Tus reservas y tus datos siguen igual.{' '}
+    <p className="rounded-boton bg-notice px-4 py-3 text-notice-foreground">
+      Tu Reservanza Premium termina {left}, el {formatDate(until)}. Tus reservas y tus datos siguen igual.{' '}
       <GoLink
         href={`/panel/${businessId}/premium`}
         className="font-semibold underline underline-offset-[3px]"

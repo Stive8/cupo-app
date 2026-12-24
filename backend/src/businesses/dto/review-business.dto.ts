@@ -2,7 +2,7 @@ import { IsEnum, IsNotEmpty, MaxLength, ValidateIf } from 'class-validator';
 import { Trim } from '../../common/transforms';
 import { BusinessStatus } from '../entities/business.entity';
 
-/** Lo que decide quien administra Cupo después de revisar un negocio. */
+/** Lo que decide quien administra Reservanza después de revisar un negocio. */
 export class ReviewBusinessDto {
   @IsEnum(BusinessStatus, { message: 'Elige qué hacer con el negocio' })
   status: BusinessStatus;

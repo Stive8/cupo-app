@@ -56,7 +56,7 @@ export function CodeLogin({ channel }: { channel: Channels['codes'] }) {
   if (!sent) {
     return (
       <form onSubmit={send} className="flex flex-col gap-5" noValidate>
-        <h1 className="letrero-1">{byEmail ? 'Entra con tu correo' : 'Entra con tu celular'}</h1>
+        <h1 className="titulo-1">{byEmail ? 'Entra con tu correo' : 'Entra con tu celular'}</h1>
         {expired && <Note>Tu sesión terminó. Entra otra vez.</Note>}
         <p>
           Usa el mismo {byEmail ? 'correo' : 'número'} con el que reservas. Te enviamos un código, sin

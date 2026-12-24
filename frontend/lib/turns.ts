@@ -74,6 +74,9 @@ export function hoursOf(free: FreeByCourt, courtIds: string[], turns: number): H
   return [...hours.values()].sort((a, b) => a.startTime.localeCompare(b.startTime));
 }
 
+/** Cada cuánto puede empezar una cita. */
+export const APPOINTMENT_STEP_MINUTES = 30;
+
 const PERIODS = [
   ['Mañana', 0, 12],
   ['Tarde', 12, 18],

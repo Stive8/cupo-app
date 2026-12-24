@@ -5,7 +5,7 @@ import { getManagedBusiness } from '@/lib/server/businesses';
 import { requirePanel } from '@/lib/server/session';
 import type { CustomerSummary, LapsedCustomer } from '@/lib/types/api';
 
-export const metadata: Metadata = { title: 'Clientes | Cupo' };
+export const metadata: Metadata = { title: 'Clientes | Reservanza' };
 
 export default async function CustomersPage({
   params,

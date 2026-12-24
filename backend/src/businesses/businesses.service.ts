@@ -46,7 +46,7 @@ export type ManagedBusiness = Business & {
   hasDirectPayment: boolean;
   /** A dónde le pagan el anticipo. Siempre null para el encargado. */
   directPayment: DirectPayment | null;
-  /** Hasta cuándo tiene Cupo Premium; null en el plan gratis. */
+  /** Hasta cuándo tiene Reservanza Premium; null en el plan gratis. */
   premiumUntil: Date | null;
   /** Lo que le falta para aprobarlo, o por qué se suspendió. */
   reviewNote: string | null;
@@ -64,7 +64,7 @@ export class BusinessesService {
     private readonly config: ConfigService,
   ) {}
 
-  /** Crea el negocio con sus canchas, o servicios y equipo. Sale cuando Cupo lo revise. */
+  /** Crea el negocio con sus canchas, o servicios y equipo. Sale cuando Reservanza lo revise. */
   async create(
     ownerId: string,
     { services, staff = [], ...dto }: CreateBusinessDto,
@@ -256,7 +256,7 @@ export class BusinessesService {
     return new Map(businesses.map((each) => [each.id, each.directPayment!]));
   }
 
-  /** Lo que les dijo Cupo al revisarlos. */
+  /** Lo que les dijo Reservanza al revisarlos. */
   async findReviewNotes(ids: string[]): Promise<Map<string, string>> {
     const businesses = await this.businessesRepository.find({
       where: { id: In(ids), reviewNote: Not(IsNull()) },
@@ -276,13 +276,15 @@ export class BusinessesService {
     return business;
   }
 
-  /** Corta el paso a las funciones de Cupo Premium si el negocio no lo tiene. */
+  /** Corta el paso a las funciones de Reservanza Premium si el negocio no lo tiene. */
   async assertPremium(
     id: string,
     manager: EntityManager = this.dataSource.manager,
   ): Promise<void> {
     if (!(await findPremiumUntil(manager, [id])).has(id)) {
-      throw new ForbiddenException('Esto es de Cupo Premium. Actívalo primero');
+      throw new ForbiddenException(
+        'Esto es de Reservanza Premium. Actívalo primero',
+      );
     }
   }
 

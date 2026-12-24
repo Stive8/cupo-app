@@ -7,7 +7,7 @@ import { requirePanel } from '@/lib/server/session';
 import type { StaffMember, TeamMember } from '@/lib/types/api';
 import { hasStaff } from '@/lib/verticals';
 
-export const metadata: Metadata = { title: 'Mi negocio | Cupo' };
+export const metadata: Metadata = { title: 'Mi negocio | Reservanza' };
 
 export default async function MyBusinessPage({
   params,

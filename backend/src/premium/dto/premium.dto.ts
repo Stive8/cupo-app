@@ -28,7 +28,7 @@ export interface PremiumStatus {
   priceCents: number;
 }
 
-/** Un negocio en la lista de quien administra Cupo. */
+/** Un negocio en la lista de quien administra Reservanza. */
 export interface AdminBusiness {
   id: string;
   name: string;

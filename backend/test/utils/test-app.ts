@@ -6,7 +6,7 @@ import { BusinessesService } from '../../src/businesses/businesses.service';
 import { BusinessStatus } from '../../src/businesses/entities/business.entity';
 import { configureApp } from '../../src/common/configure-app';
 
-/** Casi todas las pruebas necesitan negocios ya aprobados por Cupo. */
+/** Casi todas las pruebas necesitan negocios ya aprobados por Reservanza. */
 export async function createTestApp({
   approvesBusinesses = true,
 } = {}): Promise<INestApplication> {

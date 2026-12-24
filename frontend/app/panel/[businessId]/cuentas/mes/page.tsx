@@ -12,7 +12,7 @@ import { requirePanel } from '@/lib/server/session';
 import type { MonthReport as Report } from '@/lib/types/api';
 import { hasStaff } from '@/lib/verticals';
 
-export const metadata: Metadata = { title: 'Cuentas del mes | Cupo' };
+export const metadata: Metadata = { title: 'Cuentas del mes | Reservanza' };
 
 export default async function MonthPage({
   params,
@@ -37,7 +37,7 @@ export default async function MonthPage({
         <GoLink href={`/panel/${businessId}/cuentas`} className={actionClass('link', '-ml-1')}>
           Volver a Cuentas
         </GoLink>
-        <h1 className="letrero-1">Mes completo</h1>
+        <h1 className="titulo-1">Mes completo</h1>
       </div>
       {business.premiumUntil ? (
         <MonthReport

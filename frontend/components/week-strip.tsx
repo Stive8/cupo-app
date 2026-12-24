@@ -57,7 +57,7 @@ export function WeekStrip({
           </RoundButton>
         </div>
       </div>
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="grid grid-cols-7 gap-0.5">
         {days.map((each) => {
           const { weekday, number } = formatDayParts(each);
           const dayHoliday = holidayOf(each);
@@ -69,14 +69,14 @@ export function WeekStrip({
               aria-pressed={each === day}
               aria-label={[formatDay(each, today), dayHoliday && 'festivo'].filter(Boolean).join(', ')}
               onClick={() => onChange(each)}
-              className="min-h-16 cursor-pointer rounded-[10px] bg-muted pt-2 pb-1.5 text-center transition-[background-color,scale] duration-150 outline-none hover:bg-closed focus-visible:ring-3 focus-visible:ring-ring/40 active:scale-95 disabled:cursor-default disabled:opacity-35 aria-pressed:bg-primary aria-pressed:text-cupo"
+              className="relative min-h-17 cursor-pointer rounded-xl pt-1.5 pb-3 text-center transition-[background-color,scale] duration-150 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40 active:scale-95 disabled:cursor-default disabled:opacity-35 aria-pressed:bg-primary aria-pressed:text-white"
             >
-              <span className="block text-[13px] leading-tight">{weekday}</span>
-              <span className="letrero block text-[26px] leading-none">{number}</span>
+              <span className="block text-[15px] leading-tight">{weekday}</span>
+              <span className="titulo mt-0.5 block text-[19px] leading-tight tracking-normal">{number}</span>
               {dayHoliday && (
                 <span
                   aria-hidden="true"
-                  className="mx-auto mt-0.5 block size-1.5 rounded-full bg-current"
+                  className="absolute bottom-1.5 left-1/2 block size-1.5 -translate-x-1/2 rounded-full bg-current"
                 />
               )}
             </button>

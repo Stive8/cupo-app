@@ -4,7 +4,7 @@ import { requireRole } from '@/lib/server/session';
 import type { AdminBusiness } from '@/lib/types/api';
 import { Admin } from './admin';
 
-export const metadata: Metadata = { title: 'Administrar | Cupo', robots: { index: false } };
+export const metadata: Metadata = { title: 'Administrar | Reservanza', robots: { index: false } };
 
 export default async function AdminPage() {
   const { token } = await requireRole('admin');

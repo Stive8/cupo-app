@@ -53,7 +53,7 @@ export class PremiumService {
     });
   }
 
-  /** Todos los negocios, para quien administra Cupo. */
+  /** Todos los negocios, para quien administra Reservanza. */
   async findAll(): Promise<AdminBusiness[]> {
     const { manager } = this.dataSource;
     const businesses = await manager.find(Business, {

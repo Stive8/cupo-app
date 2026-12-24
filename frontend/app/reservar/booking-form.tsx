@@ -44,7 +44,7 @@ export function BookingForm({
   channels: Channels;
   /** El anticipo se le paga al negocio, sin pasar por la app. */
   isDirect: boolean;
-  /** Cupo está en pruebas: el pago por la app es un ensayo. */
+  /** Reservanza está en pruebas: el pago por la app es un ensayo. */
   isTrial: boolean;
   /** Lo que se está reservando, encima de los datos. */
   children: ReactNode;
@@ -179,7 +179,7 @@ export function BookingForm({
           </Note>
         )}
         {isTrial && !isDirect && depositCents > 0 && (
-          <Note>Cupo está en pruebas: el pago es un ensayo y no se te cobra nada.</Note>
+          <Note>Reservanza está en pruebas: el pago es un ensayo y no se te cobra nada.</Note>
         )}
         <AcceptTerms when="Al reservar" />
         <ErrorText>{error}</ErrorText>

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { RecoverForm } from './recover-form';
 
-export const metadata: Metadata = { title: 'Cambia tu contraseña | Cupo' };
+export const metadata: Metadata = { title: 'Cambia tu contraseña | Reservanza' };
 
 export default function RecoverPage() {
   return (

@@ -145,7 +145,7 @@ export function CourtSheet({
               kind={court.kind}
               photo={photoUrl(court)}
               alt={court.name}
-              className="aspect-5/2 rounded-[14px]"
+              className="aspect-5/2 rounded-tarjeta"
             />
             <PhotoInput
               label={

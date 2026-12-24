@@ -54,7 +54,7 @@ export async function requireRole(role: UserRole | UserRole[], fallback = '/'): 
   return session;
 }
 
-/** Quien administra Cupo también puede tener negocios propios. */
+/** Quien administra Reservanza también puede tener negocios propios. */
 export const OWNER_ROLES: UserRole[] = ['business_owner', 'admin'];
 const PANEL_ROLES: UserRole[] = [...OWNER_ROLES, 'business_staff'];
 

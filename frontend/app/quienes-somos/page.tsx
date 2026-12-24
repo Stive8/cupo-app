@@ -5,15 +5,15 @@ import { actionClass } from '@/components/kit';
 import { IS_TRIAL } from '@/lib/server/site';
 
 export const metadata: Metadata = {
-  title: 'Quiénes somos | Cupo',
-  description: 'Cupo es una página para reservar canchas y barberías en Colombia sin llamar ni crear cuenta.',
+  title: 'Quiénes somos | Reservanza',
+  description: 'Reservanza es una página para reservar canchas y barberías en Colombia sin llamar ni crear cuenta.',
 };
 
 export default function AboutPage() {
   return (
     <InfoPage
       title="Quiénes somos"
-      intro="Cupo es una página colombiana que muestra dónde hay cupo. Quien busca ve las horas libres de verdad y aparta la suya en un minuto, y cualquier negocio que atienda gente puede empezar a llenar las que le sobran."
+      intro="Reservanza es una página colombiana que muestra qué horas tienen libres los negocios. Quien busca las ve como están en la agenda y aparta la suya en un minuto, y cualquier negocio que atienda gente puede empezar a llenar las que le sobran."
     >
       <InfoSection title="Para quien reserva">
         <InfoList>
@@ -45,7 +45,7 @@ export default function AboutPage() {
         </p>
         {IS_TRIAL && (
           <p>
-            Hoy Cupo es un proyecto en pruebas y no cobra nada. Si un negocio pide anticipo, se lo
+            Hoy Reservanza es un proyecto en pruebas y no cobra nada. Si un negocio pide anticipo, se lo
             pagas directo a él y es plata de verdad. Si algo no funciona o no se entiende,{' '}
             <TextLink href="/contacto">cuéntanos</TextLink>.
           </p>

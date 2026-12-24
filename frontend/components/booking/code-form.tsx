@@ -46,7 +46,7 @@ export function CodeForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
-      <h1 className="letrero-1">{title}</h1>
+      <h1 className="titulo-1">{title}</h1>
       {testCode ? (
         <Note>
           Modo de pruebas: el código no se envió. Es <strong>{testCode}</strong>.

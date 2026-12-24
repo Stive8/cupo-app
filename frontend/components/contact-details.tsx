@@ -18,7 +18,7 @@ export function ContactDetails({ contact }: { contact: Contact }) {
     ['Correo', email && link(`mailto:${email}`, email)],
   ] as const;
   const details = (
-    <dl className="flex flex-col gap-2 rounded-[14px] bg-accent p-4">
+    <dl className="flex flex-col gap-2 rounded-tarjeta bg-accent p-4">
       {rows.map(
         ([label, value]) =>
           value && (
@@ -34,7 +34,9 @@ export function ContactDetails({ contact }: { contact: Contact }) {
   return (
     <div className="flex flex-col gap-3">
       {details}
-      <Note>Son datos de ejemplo mientras Cupo está en pruebas: todavía no reciben mensajes.</Note>
+      <Note>
+        Son datos de ejemplo mientras Reservanza está en pruebas: todavía no reciben mensajes.
+      </Note>
     </div>
   );
 }

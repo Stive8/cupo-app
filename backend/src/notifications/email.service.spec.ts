@@ -34,7 +34,7 @@ describe('EmailService', () => {
     expect(url).toBe('https://api.brevo.com/v3/smtp/email');
     expect(init.headers).toMatchObject({ 'api-key': 'clave' });
     expect(JSON.parse(init.body as string)).toEqual({
-      sender: { name: 'Cupo', email: 'cupo@ejemplo.com' },
+      sender: { name: 'Reservanza', email: 'cupo@ejemplo.com' },
       to: [{ email: 'ana@ejemplo.com' }],
       subject: 'Hola',
       htmlContent: '<p>Hola, &lt;Ana&gt;.</p><p>Tu código es 123456.</p>',
