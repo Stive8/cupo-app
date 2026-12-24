@@ -57,7 +57,7 @@ function ReviewSection({
       <div className="flex flex-col gap-3">
         <p>
           {suspends
-            ? 'Deja de salir en Cupo y nadie más puede reservar. Las reservas hechas siguen en pie.'
+            ? 'Deja de salir en Reservanza y nadie más puede reservar. Las reservas hechas siguen en pie.'
             : 'No se publica todavía. El dueño lo corrige y te lo vuelve a enviar.'}
         </p>
         <TextField
@@ -128,7 +128,7 @@ function ReviewSection({
           <a
             href={whatsappUrl(
               phone,
-              `Hola. Te escribo de Cupo para confirmar los datos de ${name} antes de publicarlo.`,
+              `Hola. Te escribo de Reservanza para confirmar los datos de ${name} antes de publicarlo.`,
             )}
             target="_blank"
             rel="noreferrer"

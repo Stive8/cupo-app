@@ -10,7 +10,7 @@ export function SiteFooter() {
           <InfoLinks />
           {IS_TRIAL && (
             <p className="mt-2 text-[15px] text-muted-foreground">
-              Cupo está en pruebas y no cobra nada. Si un negocio pide anticipo, se lo pagas directo a
+              Reservanza está en pruebas y no cobra nada. Si un negocio pide anticipo, se lo pagas directo a
               él y es plata de verdad.
             </p>
           )}

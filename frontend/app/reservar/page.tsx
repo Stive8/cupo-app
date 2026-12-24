@@ -33,7 +33,7 @@ import type { Business, OwnBooking, Service, StaffMember } from '@/lib/types/api
 import { doesService, hasStaff } from '@/lib/verticals';
 import { BookingForm } from './booking-form';
 
-export const metadata: Metadata = { title: 'Revisa y reserva | Cupo' };
+export const metadata: Metadata = { title: 'Revisa y reserva | Reservanza' };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

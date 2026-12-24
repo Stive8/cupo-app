@@ -55,7 +55,7 @@ export default async function HomePage({
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 px-5 py-9 sm:px-7">
             <div className="max-w-2xl">
               <h2 className="titulo-1">
-                <span className="block">¿Tienes un negocio?</span> Que se sepa que hay cupo
+                <span className="block">¿Tienes un negocio?</span> Que se vean tus horas libres
               </h2>
               <p className="mt-1.5 text-pretty text-on-primary-muted">
                 Aunque hoy anotes en un cuaderno, por WhatsApp o atiendas a quien va llegando.

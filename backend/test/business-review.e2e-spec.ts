@@ -150,7 +150,7 @@ describe('Checking that a business is real (e2e)', () => {
     expect(await reviewedAt()).toBeNull();
   });
 
-  it('is decided only by whoever runs Cupo, and the reason stays private', async () => {
+  it('is decided only by whoever runs Reservanza, and the reason stays private', async () => {
     await review({ status: 'active' }, owner.token).expect(403);
     await review({ status: 'active' }).expect(201);
     for (const path of ['/businesses', `/businesses/${id}`]) {

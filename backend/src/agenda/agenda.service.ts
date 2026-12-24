@@ -47,7 +47,7 @@ export interface NextFree {
   day: DayOutline;
 }
 
-/** Una jornada hora por hora, desde que abre: si ya pasó, si está llena o si hay cupo. */
+/** Una jornada hora por hora, desde que abre: si ya pasó, si está llena o si está libre. */
 export interface DayOutline {
   startTime: Date;
   hours: ('past' | 'busy' | 'free')[];

@@ -4,8 +4,8 @@ import { InfoList, InfoPage, InfoSection, TextLink } from '@/components/info';
 import { getContact } from '@/lib/server/site';
 
 export const metadata: Metadata = {
-  title: 'Contacto | Cupo',
-  description: 'Cómo escribirle a Cupo y qué puedes resolver sin esperar respuesta.',
+  title: 'Contacto | Reservanza',
+  description: 'Cómo escribirle a Reservanza y qué puedes resolver sin esperar respuesta.',
 };
 
 export default function ContactPage() {

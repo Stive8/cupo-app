@@ -12,9 +12,9 @@ const sourceSans = Source_Sans_3({ variable: "--font-sans", subsets: ["latin"] }
 const lexend = Lexend({ variable: "--font-heading", weight: "600", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Cupo",
+  title: "Reservanza",
   description:
-    "Mira dónde hay cupo y aparta tu hora, sin llamar ni crear cuenta. ¿Tienes un negocio? Empieza gratis.",
+    "Mira las horas libres y aparta la tuya, sin llamar ni crear cuenta. ¿Tienes un negocio? Empieza gratis.",
   // Los negocios de la prueba no son reales: que no salgan en Google.
   robots: IS_TRIAL ? { index: false, follow: false } : undefined,
 };

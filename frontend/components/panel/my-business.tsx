@@ -123,11 +123,11 @@ export function MyBusiness({
           <SectionTitle>Tu plan</SectionTitle>
           <p className="pt-2.5 text-muted-foreground">
             {business.premiumUntil
-              ? `Tienes Cupo Premium hasta el ${formatDate(business.premiumUntil)}.`
+              ? `Tienes Reservanza Premium hasta el ${formatDate(business.premiumUntil)}.`
               : 'Estás en el plan gratis: recibes reservas sin límite.'}
           </p>
           <GoLink href={`/panel/${business.id}/premium`} className={actionClass('link')}>
-            {business.premiumUntil ? 'Ver mi plan' : 'Conocer Cupo Premium'}
+            {business.premiumUntil ? 'Ver mi plan' : 'Conocer Reservanza Premium'}
           </GoLink>
         </div>
       )}

@@ -78,7 +78,7 @@ export class EmailService {
         Accept: 'application/json',
       },
       body: JSON.stringify({
-        sender: { name: 'Cupo', email: this.brevoFrom },
+        sender: { name: 'Reservanza', email: this.brevoFrom },
         to: [{ email: to }],
         subject,
         htmlContent: toHtml(text),

@@ -9,7 +9,7 @@ import { requirePanel } from '@/lib/server/session';
 import type { City } from '@/lib/types/api';
 import { hasStaff, sortServices } from '@/lib/verticals';
 
-export const metadata: Metadata = { title: 'Mi negocio | Cupo' };
+export const metadata: Metadata = { title: 'Mi negocio | Reservanza' };
 
 export default async function EditBusinessPage({
   params,

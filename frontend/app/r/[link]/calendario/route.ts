@@ -10,9 +10,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ link: stri
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Cupo//Reservas//ES',
+    'PRODID:-//Reservanza//Reservas//ES',
     'BEGIN:VEVENT',
-    `UID:${booking.id}@cupo`,
+    `UID:${booking.id}@reservanza`,
     `DTSTAMP:${stamp(new Date().toISOString())}`,
     `DTSTART:${stamp(booking.startTime)}`,
     `DTEND:${stamp(booking.endTime)}`,

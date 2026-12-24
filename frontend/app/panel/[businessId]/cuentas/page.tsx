@@ -7,7 +7,7 @@ import { getManagedBusiness } from '@/lib/server/businesses';
 import { requirePanel } from '@/lib/server/session';
 import type { AccountsPeriod, AccountsSummary, BookingView } from '@/lib/types/api';
 
-export const metadata: Metadata = { title: 'Cuentas | Cupo' };
+export const metadata: Metadata = { title: 'Cuentas | Reservanza' };
 
 const PERIODS: Record<string, AccountsPeriod> = { dia: 'day', semana: 'week', mes: 'month' };
 

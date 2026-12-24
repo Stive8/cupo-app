@@ -4,7 +4,7 @@ import { Note } from '@/components/kit';
 import { IS_TRIAL } from '@/lib/server/site';
 
 export const metadata: Metadata = {
-  title: 'Cancelaciones y devoluciones | Cupo',
+  title: 'Cancelaciones y devoluciones | Reservanza',
   description: 'Cuándo te devuelven el anticipo y cómo cambiar o cancelar una reserva.',
 };
 
@@ -29,7 +29,7 @@ export default function CancellationsPage() {
     >
       {IS_TRIAL && (
         <Note>
-          Cupo está en pruebas y no cobra nada. El anticipo se lo pagas directo al negocio: es plata
+          Reservanza está en pruebas y no cobra nada. El anticipo se lo pagas directo al negocio: es plata
           de verdad y él te la devuelve según estas reglas.
         </Note>
       )}
@@ -54,7 +54,7 @@ export default function CancellationsPage() {
       </InfoSection>
       <InfoSection title="Cómo te llega la devolución">
         <p>
-          La hace el negocio directamente, por fuera de Cupo, y la marca como hecha en su agenda. En
+          La hace el negocio directamente, por fuera de Reservanza, y la marca como hecha en su agenda. En
           tu reserva puedes ver si todavía te la debe o si ya la hizo.
         </p>
       </InfoSection>

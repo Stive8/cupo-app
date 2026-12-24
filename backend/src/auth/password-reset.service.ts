@@ -71,10 +71,10 @@ export class PasswordResetService {
     try {
       await this.emailService.send({
         to: email,
-        subject: 'Tu código para cambiar la contraseña de Cupo',
+        subject: 'Tu código para cambiar la contraseña de Reservanza',
         text: [
           `Hola, ${user.fullName}.`,
-          `Tu código para cambiar la contraseña de Cupo es ${code}. Vence en ${CODE_MINUTES} minutos.`,
+          `Tu código para cambiar la contraseña de Reservanza es ${code}. Vence en ${CODE_MINUTES} minutos.`,
           'No lo compartas con nadie. Si no lo pediste, ignora este correo: tu contraseña sigue igual.',
         ].join('\n\n'),
       });

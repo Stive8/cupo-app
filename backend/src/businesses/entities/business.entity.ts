@@ -17,7 +17,7 @@ export enum BusinessVertical {
 }
 
 export enum BusinessStatus {
-  /** Cupo lo está revisando: usa su agenda, pero nadie más lo ve. */
+  /** Reservanza lo está revisando: usa su agenda, pero nadie más lo ve. */
   PENDING = 'pending',
   ACTIVE = 'active',
   SUSPENDED = 'suspended',
@@ -29,7 +29,7 @@ export enum BusinessStatus {
  */
 export type DayHours = { open: number; close: number } | null;
 
-/** A dónde le pagan el anticipo, sin pasar por Cupo. Trae al menos uno de los dos. */
+/** A dónde le pagan el anticipo, sin pasar por Reservanza. Trae al menos uno de los dos. */
 export interface DirectPayment {
   /** A nombre de quién está la cuenta, para que quien paga lo compruebe. */
   holder: string;
@@ -105,7 +105,7 @@ export class Business {
   })
   status: BusinessStatus;
 
-  /** Cuándo comprobó Cupo que existe; null si nadie lo ha revisado. */
+  /** Cuándo comprobó Reservanza que existe; null si nadie lo ha revisado. */
   @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true })
   reviewedAt: Date | null;
 

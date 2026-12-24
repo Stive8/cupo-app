@@ -107,7 +107,7 @@ function NextHours({
   return (
     <div className="mt-3">
       <p className="mb-2 font-semibold">
-        {today ? 'Hoy' : 'Mañana'} hay cupo para {what.toLowerCase()}
+        {today ? 'Hoy' : 'Mañana'} hay espacio para {what.toLowerCase()}
       </p>
       {day && <DayStrip day={day} />}
       <div className="mt-3 flex gap-1.5">

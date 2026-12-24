@@ -50,7 +50,7 @@
 }
 
 :root {
-  /* Ámbar: aquí hay cupo. Azul: lo elegido y lo que se puede tocar. Noche: el texto y el panel. */
+  /* Ámbar: hora libre. Azul: lo elegido y lo que se puede tocar. Noche: el texto y el panel. */
   --cupo: #FFB733;
   --cupo-hover: #FFA60A;
   --cupo-soft: #FFF0D2;
@@ -114,7 +114,7 @@
   @apply titulo text-[19px] leading-[1.2];
 }
 
-/* Una hora: bloque ámbar si hay cupo, azul si es la elegida. */
+/* Una hora: bloque ámbar si está libre, azul si es la elegida. */
 @utility hora {
   @apply inline-flex min-h-13 cursor-pointer flex-col items-center justify-center rounded-hora bg-cupo px-2 text-center whitespace-nowrap text-foreground transition-[background-color,color,scale] duration-150 outline-none hover:bg-cupo-hover focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-95;
   font-family: var(--font-heading);
@@ -136,7 +136,7 @@
   );
 }
 
-/* Al confirmar, el cupo ocupa su lugar en el día. */
+/* Al confirmar, la hora ocupa su lugar en el día. */
 @keyframes llenar {
   from {
     transform: scaleX(0);

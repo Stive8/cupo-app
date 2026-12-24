@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { PhoneForm } from './phone-form';
 
-export const metadata: Metadata = { title: 'Entra con tu celular | Cupo' };
+export const metadata: Metadata = { title: 'Entra con tu celular | Reservanza' };
 
 export default function PhoneLoginPage() {
   return (

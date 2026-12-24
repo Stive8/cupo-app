@@ -15,13 +15,13 @@ export enum PremiumKind {
   /** Los días de prueba, que activa el dueño una sola vez. */
   TRIAL = 'trial',
   PAID = 'paid',
-  /** De los primeros negocios de Cupo. */
+  /** De los primeros negocios de Reservanza. */
   FOUNDER = 'founder',
   COURTESY = 'courtesy',
 }
 
 /**
- * Un tiempo de Cupo Premium. Cada uno empieza donde termina el anterior, así
+ * Un tiempo de Reservanza Premium. Cada uno empieza donde termina el anterior, así
  * que el negocio es Premium mientras no haya pasado el último `ends_at`.
  */
 @Entity('premium_grants')

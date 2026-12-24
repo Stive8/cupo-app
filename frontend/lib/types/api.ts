@@ -65,7 +65,7 @@ export interface Business {
   /** Minuto del día desde el que se cobra precio de noche; null si no aplica. */
   nightStartsAt: number | null;
   status: BusinessStatus;
-  /** Cuándo comprobó Cupo que existe; null si nadie lo ha revisado. */
+  /** Cuándo comprobó Reservanza que existe; null si nadie lo ha revisado. */
   reviewedAt: string | null;
   depositPercentage: number;
   /** El anticipo le llega directo a su cuenta, sin pasar por la app. */
@@ -87,7 +87,7 @@ export interface ManagedBusiness extends Business {
   isOwner: boolean;
   /** Null si no lo recibe directo, y para el encargado. */
   directPayment: DirectPayment | null;
-  /** Hasta cuándo tiene Cupo Premium; null en el plan gratis. */
+  /** Hasta cuándo tiene Reservanza Premium; null en el plan gratis. */
   premiumUntil: string | null;
   /** Lo que le falta para aprobarlo, o por qué se suspendió. */
   reviewNote: string | null;
@@ -105,7 +105,7 @@ export interface PremiumStatus {
   priceCents: number;
 }
 
-/** Un negocio en la lista de quien administra Cupo. */
+/** Un negocio en la lista de quien administra Reservanza. */
 export interface AdminBusiness {
   id: string;
   name: string;
@@ -328,7 +328,7 @@ export interface NextFree {
   day?: DayOutline;
 }
 
-/** Una jornada hora por hora: si ya pasó, si está llena o si hay cupo. */
+/** Una jornada hora por hora: si ya pasó, si está llena o si está libre. */
 export interface DayOutline {
   startTime: string;
   hours: ('past' | 'busy' | 'free')[];

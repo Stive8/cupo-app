@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { actionClass } from '@/components/kit';
 
-export const metadata: Metadata = { title: 'Página no encontrada | Cupo' };
+export const metadata: Metadata = { title: 'Página no encontrada | Reservanza' };
 
 export default function NotFound() {
   return (

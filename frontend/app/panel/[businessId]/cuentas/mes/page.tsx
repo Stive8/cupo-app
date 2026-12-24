@@ -12,7 +12,7 @@ import { requirePanel } from '@/lib/server/session';
 import type { MonthReport as Report } from '@/lib/types/api';
 import { hasStaff } from '@/lib/verticals';
 
-export const metadata: Metadata = { title: 'Cuentas del mes | Cupo' };
+export const metadata: Metadata = { title: 'Cuentas del mes | Reservanza' };
 
 export default async function MonthPage({
   params,

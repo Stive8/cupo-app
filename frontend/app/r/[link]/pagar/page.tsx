@@ -47,7 +47,7 @@ export default async function PayPage({ params }: { params: Promise<{ link: stri
         <>
           <Note>
             <strong className="block">Esto es un ensayo: no se cobra nada.</strong>
-            Cuando Cupo abra, aquí pagarás el anticipo de verdad. Por ahora no te pedimos tarjeta ni
+            Cuando Reservanza abra, aquí pagarás el anticipo de verdad. Por ahora no te pedimos tarjeta ni
             cuenta: tú decides cómo sale el pago para ver qué pasa.
           </Note>
           <form action={simulatePayment.bind(null, link, 'approved')} className="flex flex-col">

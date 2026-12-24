@@ -13,7 +13,7 @@ import { hasStaff } from '@/lib/verticals';
 import { Barbershop } from './barbershop';
 import { About, BusinessStep } from './place';
 
-export const metadata: Metadata = { title: 'Reserva tu hora | Cupo' };
+export const metadata: Metadata = { title: 'Reserva tu hora | Reservanza' };
 
 const STEPS = [{ name: 'Qué' }, { name: 'Cuándo' }, { name: 'Datos' }];
 

@@ -28,7 +28,7 @@ export function DirectPay({
       </div>
       <p>
         Paga desde la app de tu banco o de Nequi y revisa el nombre antes de enviar. La plata le
-        llega al negocio, no a Cupo. Después mándale el comprobante.
+        llega al negocio, no a Reservanza. Después mándale el comprobante.
       </p>
     </>
   );

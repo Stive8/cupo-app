@@ -21,7 +21,7 @@ export function Lapsed({
   customers,
 }: {
   business: ManagedBusiness;
-  /** Null sin Cupo Premium. */
+  /** Null sin Reservanza Premium. */
   customers: LapsedCustomer[] | null;
 }) {
   if (!customers) {

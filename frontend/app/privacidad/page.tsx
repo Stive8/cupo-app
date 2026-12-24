@@ -4,8 +4,8 @@ import { InfoList, InfoPage, InfoSection, TextLink } from '@/components/info';
 import { getContact, IS_TRIAL, LEGAL_SINCE } from '@/lib/server/site';
 
 export const metadata: Metadata = {
-  title: 'Política de datos personales | Cupo',
-  description: 'Qué datos guarda Cupo, para qué, quién los ve y cómo pedir que se borren.',
+  title: 'Política de datos personales | Reservanza',
+  description: 'Qué datos guarda Reservanza, para qué, quién los ve y cómo pedir que se borren.',
 };
 
 export default function PrivacyPage() {
@@ -77,7 +77,7 @@ export default function PrivacyPage() {
           <li>Mostrarle al negocio qué clientes suyos no han vuelto hace más de un mes, para que te
             escriba si quiere invitarte a volver. Dile que no lo haga y debe dejar de escribirte.</li>
         </InfoList>
-        <p>No vendemos tus datos y Cupo no te manda publicidad.</p>
+        <p>No vendemos tus datos y Reservanza no te manda publicidad.</p>
       </InfoSection>
 
       <InfoSection title="Quién los ve">
@@ -172,7 +172,7 @@ export default function PrivacyPage() {
 
       <InfoSection title="Menores de edad">
         <p>
-          Cupo es para mayores de edad. Si crees que un menor nos dio sus datos, escríbenos y los
+          Reservanza es para mayores de edad. Si crees que un menor nos dio sus datos, escríbenos y los
           borramos.
         </p>
       </InfoSection>

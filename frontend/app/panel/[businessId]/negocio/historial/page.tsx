@@ -11,7 +11,7 @@ import { getManagedBusiness } from '@/lib/server/businesses';
 import { requirePanel } from '@/lib/server/session';
 import type { BookingSource, BusinessHistory } from '@/lib/types/api';
 
-export const metadata: Metadata = { title: 'Historial | Cupo' };
+export const metadata: Metadata = { title: 'Historial | Reservanza' };
 
 export default async function HistoryPage({
   params,

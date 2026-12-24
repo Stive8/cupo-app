@@ -1,7 +1,7 @@
 import { ShieldCheckIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-/** Cupo comprobó que el negocio existe. */
+/** Reservanza comprobó que el negocio existe. */
 export function Reviewed({ className }: { className?: string }) {
   return (
     <span
@@ -11,7 +11,7 @@ export function Reviewed({ className }: { className?: string }) {
       )}
     >
       <ShieldCheckIcon className="size-4.5" aria-hidden="true" />
-      Revisado por Cupo
+      Negocio revisado
     </span>
   );
 }

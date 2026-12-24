@@ -8,7 +8,7 @@ import type { DayOutline } from '@/lib/types/api';
 import { OPEN_VERTICALS, VERTICALS } from '@/lib/verticals';
 
 export const metadata: Metadata = {
-  title: 'Trae tu negocio | Cupo',
+  title: 'Trae tu negocio | Reservanza',
   description:
     'Empieza gratis, aunque hoy anotes en un cuaderno, por WhatsApp o atiendas a quien va llegando.',
 };
@@ -35,10 +35,10 @@ export default function ForBusinessesPage() {
         <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-8 px-5 pt-6 pb-10 sm:px-7 sm:py-14 md:grid-cols-2 md:gap-14">
           <div>
             <h1 className="titulo text-[clamp(38px,11vw,68px)] leading-[1.05] tracking-[-0.045em]">
-              Que se sepa que hay cupo
+              Que se vean tus horas libres
             </h1>
             <p className="mt-4 max-w-lg text-lg leading-snug text-on-primary-muted sm:text-xl">
-              Trae tu negocio a Cupo. La gente ve qué horas tienes libres y aparta sola. No
+              Trae tu negocio a Reservanza. La gente ve qué horas tienes libres y aparta sola. No
               necesitas manejar reservas desde antes: empiezas aquí, y es gratis.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -109,7 +109,7 @@ function Example() {
     <figure className="rounded-tarjeta bg-background p-5 text-foreground">
       <p className="titulo text-xl leading-tight tracking-[-0.02em]">Aquí va tu nombre</p>
       <p className="mt-1 mb-3 text-muted-foreground">Tu ciudad. Barbería</p>
-      <p className="mb-2 font-semibold">Hoy hay cupo para corte</p>
+      <p className="mb-2 font-semibold">Hoy hay espacio para corte</p>
       <DayStrip day={EXAMPLE_DAY} />
       {/* No son botones: solo muestran cómo se ven las horas. */}
       <div className="mt-3 flex gap-1.5">

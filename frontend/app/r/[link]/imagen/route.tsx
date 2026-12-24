@@ -4,13 +4,13 @@ import { notFound } from 'next/navigation';
 import { ImageResponse } from 'next/og';
 import { fullDay, placeOf, whatOf } from '@/lib/booking-text';
 import { formatShortRange } from '@/lib/format';
-import { BLOCK, RING, WORD } from '@/lib/logo';
+import { BLOCK, CHECK, LOGO_BOX, WORD } from '@/lib/logo';
 import { getBookingByLink } from '@/lib/server/bookings';
 
 const WIDTH = 1080;
 const HEIGHT = 1350;
 const BLUE = '#1B35C7';
-const RING_BLUE = '#3A54DE';
+const CHECK_BLUE = '#3A54DE';
 const AMBER = '#FFB733';
 
 const font = (file: string) => readFile(join(process.cwd(), 'assets/fonts', file));
@@ -48,14 +48,14 @@ export async function GET(_: Request, { params }: { params: Promise<{ link: stri
         fontSize: 42,
       }}
     >
-      {/* El símbolo de Cupo, cortado por el borde. */}
+      {/* El símbolo de Reservanza, cortado por el borde. */}
       <svg
         width={860}
         height={860}
-        viewBox="0 0 56 56"
+        viewBox="-1 -1 58 58"
         style={{ position: 'absolute', top: -330, right: -190 }}
       >
-        <path d={RING} fill="none" stroke={RING_BLUE} strokeWidth="13" />
+        <path {...CHECK} stroke={CHECK_BLUE} />
       </svg>
       <div
         style={{
@@ -94,10 +94,10 @@ export async function GET(_: Request, { params }: { params: Promise<{ link: stri
             {plain(placeOf(booking))}
           </div>
         </div>
-        <svg width={264} height={78} viewBox="0 0 237 70">
-          <path d={RING} fill="none" stroke="#fff" strokeWidth="13" />
+        <svg width={357} height={64} viewBox={LOGO_BOX}>
+          <path {...CHECK} stroke="#fff" />
           <rect {...BLOCK} fill={AMBER} />
-          <path d={WORD} transform="translate(69 -0.3) scale(0.884)" fill="#fff" />
+          <path {...WORD} fill="#fff" />
         </svg>
       </div>
     </div>,

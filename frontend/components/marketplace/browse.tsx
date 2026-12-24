@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { plural } from '@/lib/format';
+import { CHECK } from '@/lib/logo';
 import { isToday } from '@/lib/schedule';
 import { OPEN_VERTICALS, verticalBySlug, VERTICALS, type OpenVertical } from '@/lib/verticals';
 import type { BusinessWithServices, NextFree } from '@/lib/types/api';
@@ -45,17 +46,24 @@ export function Browse({
 
   return (
     <>
-      <section className="overflow-hidden bg-primary text-white">
-        <div className="mx-auto max-w-6xl px-5 pt-3 pb-8 sm:px-7 sm:pt-6 sm:pb-14">
-          {/* El símbolo de Cupo en grande: el anillo sigue hasta el borde y el buscador lo llena. */}
-          <div className="mr-[calc(50%-50vw)] grid items-center gap-6 rounded-l-[58px] border-24 border-r-0 border-primary-hover py-6 pl-5 md:grid-cols-[1.1fr_1fr] md:gap-10 md:rounded-l-[110px] md:border-40 md:border-r-0 md:py-14 md:pl-12">
+      <section className="relative overflow-hidden bg-primary text-white">
+        {/* El chulo del logo en grande, detrás de todo: el buscador es su bloque ámbar. */}
+        <svg
+          viewBox="0 0 56 56"
+          aria-hidden="true"
+          className="absolute top-[-4%] left-1/2 h-[120%] -translate-x-[38%] overflow-visible text-primary-hover/45 md:-translate-x-[46%]"
+        >
+          <path {...CHECK} stroke="currentColor" />
+        </svg>
+        <div className="relative mx-auto max-w-6xl px-5 pt-5 pb-9 sm:px-7 md:py-20">
+          <div className="mr-[calc(50%-50vw)] grid items-center gap-6 md:grid-cols-[1.1fr_1fr] md:gap-10">
             <div className="pr-4">
-              <h1 className="titulo text-[clamp(38px,12vw,47px)] leading-[1.05] tracking-[-0.045em] whitespace-nowrap md:text-[clamp(56px,7vw,80px)]">
-                ¿Hay cupo?
+              <h1 className="titulo text-[clamp(38px,12vw,47px)] leading-[1.05] tracking-[-0.045em] md:text-[clamp(52px,6.4vw,76px)]">
+                Reserva con confianza
               </h1>
               {openToday > 0 && (
-                <p className="mt-2 text-lg font-semibold text-cupo sm:text-xl">
-                  Sí, hoy en {plural(openToday, 'negocio', 'negocios')}
+                <p className="mt-3 text-lg font-semibold text-cupo sm:text-xl">
+                  Hoy hay horas libres en {plural(openToday, 'negocio', 'negocios')}
                 </p>
               )}
               <p className="mt-2 max-w-md text-lg leading-snug text-on-primary-muted sm:text-xl">

@@ -9,9 +9,9 @@ import { ReviewBusinessDto } from './dto/review-business.dto';
 import { Business, BusinessStatus } from './entities/business.entity';
 
 const SUBJECTS: Record<BusinessStatus, string> = {
-  [BusinessStatus.ACTIVE]: 'Tu negocio ya está publicado en Cupo',
-  [BusinessStatus.PENDING]: 'Falta algo para publicar tu negocio en Cupo',
-  [BusinessStatus.SUSPENDED]: 'Suspendimos tu negocio en Cupo',
+  [BusinessStatus.ACTIVE]: 'Tu negocio ya está publicado en Reservanza',
+  [BusinessStatus.PENDING]: 'Falta algo para publicar tu negocio en Reservanza',
+  [BusinessStatus.SUSPENDED]: 'Suspendimos tu negocio en Reservanza',
 };
 
 /** Comprobar a mano que un negocio existe antes de que alguien pueda reservarle. */
@@ -47,14 +47,14 @@ export class BusinessReviewsService {
     await this.tellOwner(business, status, note);
   }
 
-  /** Avisa a quienes administran Cupo que hay uno por revisar. */
+  /** Avisa a quienes administran Reservanza que hay uno por revisar. */
   async announce({ name, city }: Business): Promise<void> {
     const admins = await this.dataSource.manager.find(User, {
       where: { role: UserRole.ADMIN, email: Not(IsNull()) },
     });
     for (const { email } of admins) {
       await this.send(email!, `Negocio por revisar: ${name}`, [
-        `${name}, de ${city}, quiere aparecer en Cupo.`,
+        `${name}, de ${city}, quiere aparecer en Reservanza.`,
         `Comprueba que existe y apruébalo aquí: ${this.urlOf('/admin')}`,
       ]);
     }
@@ -78,7 +78,7 @@ export class BusinessReviewsService {
         `Corrígelo y envíalo otra vez desde tu panel: ${panel}`,
       ],
       [BusinessStatus.SUSPENDED]: [
-        `${name} dejó de salir en Cupo. La razón: ${note}`,
+        `${name} dejó de salir en Reservanza. La razón: ${note}`,
         `Las reservas que ya tenías siguen en tu agenda: ${panel}`,
       ],
     };

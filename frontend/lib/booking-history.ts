@@ -3,7 +3,7 @@ import { dayKey, formatCents, formatDateTime, formatDay, formatTimeRange } from 
 import type { BookingEvent, BookingPlace, BookingSource } from './types/api';
 
 export const SOURCES: Record<BookingSource, string> = {
-  marketplace: 'Por la portada de Cupo',
+  marketplace: 'Por la portada de Reservanza',
   link: 'Por el enlace del negocio',
   business: 'La anotó el negocio',
 };

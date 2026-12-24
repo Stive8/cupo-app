@@ -56,7 +56,7 @@ export class BusinessesController {
   @Post('admin/:id/review')
   @ApiOperation({ summary: 'Aprueba, devuelve o suspende un negocio' })
   @ApiResponse({ status: 400, description: 'Falta la razón' })
-  @ApiResponse({ status: 403, description: 'Solo quien administra Cupo' })
+  @ApiResponse({ status: 403, description: 'Solo quien administra Reservanza' })
   review(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ReviewBusinessDto,

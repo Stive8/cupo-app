@@ -188,7 +188,7 @@ export const removeExpense = async (id: string) => change('DELETE', `/accounts/e
 export const setStaffShare = async (staffId: string, percentage: number | null) =>
   change('PATCH', `/accounts/staff/${staffId}/share`, { percentage });
 
-/* Cupo Premium */
+/* Reservanza Premium */
 
 export const startPremiumTrial = async (businessId: string) =>
   change<PremiumStatus>('POST', `/premium/business/${businessId}/trial`);

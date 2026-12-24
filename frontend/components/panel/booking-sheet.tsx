@@ -226,7 +226,7 @@ function DetailSheet({
   );
 }
 
-/** Quedó en firme. Si Cupo no le escribe, el negocio le avisa con un toque. */
+/** Quedó en firme. Si Reservanza no le escribe, el negocio le avisa con un toque. */
 function ApprovedSheet({ booking, onClose }: BookingSheetProps) {
   return (
     <Sheet

@@ -4,7 +4,7 @@ import { InfoPage, InfoSection, TextLink } from '@/components/info';
 import { IS_TRIAL } from '@/lib/server/site';
 
 export const metadata: Metadata = {
-  title: 'Ayuda | Cupo',
+  title: 'Ayuda | Reservanza',
   description: 'Respuestas sobre reservar, pagar el anticipo, cambiar la hora y publicar tu negocio.',
 };
 
@@ -39,7 +39,7 @@ export default function HelpPage() {
             contraseña.
           </Question>
           <Question title="¿Cómo sé que el negocio es de verdad?">
-            En los que dicen “Negocio revisado por Cupo”, una persona de nuestro equipo comprobó que
+            En los que dicen “Negocio revisado”, una persona de nuestro equipo comprobó que
             existen, su dirección y su celular. Si ves algo raro,{' '}
             <TextLink href="/contacto">cuéntanos</TextLink>.
           </Question>
@@ -57,7 +57,7 @@ export default function HelpPage() {
           </Question>
           {IS_TRIAL && (
             <Question title="¿Me van a cobrar de verdad?">
-              Cupo no te cobra. Si el negocio pide anticipo, ves su Nequi o su llave Bre-B y se lo
+              Reservanza no te cobra. Si el negocio pide anticipo, ves su Nequi o su llave Bre-B y se lo
               pagas a él: es plata de verdad. Si no lo pide, pagas todo al llegar. Nunca te pedimos
               tarjeta ni cuenta bancaria.
             </Question>
@@ -66,11 +66,11 @@ export default function HelpPage() {
             Mándale el comprobante por WhatsApp, con el botón que sale al reservar. En cuanto el
             negocio confirme que le llegó, tu reserva queda aprobada. Mientras tanto te guardamos la
             hora, máximo 12 horas y nunca después de la hora de tu reserva. Si se te cerró la página,
-            tu reserva sale en la portada de Cupo en el mismo celular, o entra a “Mis reservas”.
+            tu reserva sale en la portada de Reservanza en el mismo celular, o entra a “Mis reservas”.
           </Question>
           <Question title="¿Cuánto tiempo tengo para pagar?">
             Si le pagas directo al negocio, hazlo apenas reserves: él puede soltar la hora si no ve
-            el pago. Si pagas dentro de Cupo, tienes 15 minutos. Con un mismo celular puedes tener
+            el pago. Si pagas dentro de Reservanza, tienes 15 minutos. Con un mismo celular puedes tener
             hasta 3 reservas por pagar o por confirmar.
           </Question>
           <Question title="¿Cuánto tiempo puedo reservar, y con cuánta anticipación?">
@@ -114,7 +114,7 @@ export default function HelpPage() {
       <InfoSection title="Tengo un negocio">
         <div className="border-t">
           <Question title="¿Me sirve si hoy no manejo reservas?">
-            Sí. Pones tu horario y Cupo te arma la agenda. A quien llega sin avisar lo anotas tú, y
+            Sí. Pones tu horario y Reservanza te arma la agenda. A quien llega sin avisar lo anotas tú, y
             los demás pueden apartar solos. <TextLink href="/para-negocios">Mira cómo empezar</TextLink>.
           </Question>
           <Question title="¿Por qué revisan mi negocio antes de publicarlo?">
@@ -131,7 +131,7 @@ export default function HelpPage() {
             tus canchas o tus servicios, tu horario y tus precios. Recibir reservas también es gratis,
             sin límite.
           </Question>
-          <Question title="¿Qué es Cupo Premium?">
+          <Question title="¿Qué es Reservanza Premium?">
             Un plan opcional de $19.900 al mes por negocio. Aparta horas fijas cada semana, compara tus
             cuentas mes a mes y las descarga para Excel, y te muestra qué clientes dejaron de venir. Lo
             pruebas 30 días gratis desde Mi negocio, en Tu plan. Si no sigues, vuelves al plan gratis

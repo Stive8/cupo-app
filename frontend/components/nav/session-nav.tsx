@@ -8,7 +8,7 @@ import { OutsidePanel } from './outside-panel';
 const LINK =
   'inline-flex min-h-11 items-center rounded-lg px-2 font-semibold max-[359px]:px-1.5 whitespace-nowrap outline-none hover:bg-white/15 focus-visible:ring-3 focus-visible:ring-white/60';
 
-/** Quien administra Cupo solo ve su agenda si también tiene un negocio. */
+/** Quien administra Reservanza solo ve su agenda si también tiene un negocio. */
 async function hasAgenda(session: Session): Promise<boolean> {
   if (session.role !== 'admin') return session.role !== 'customer';
   const businesses = await listManagedBusinesses(session.token).catch(() => []);

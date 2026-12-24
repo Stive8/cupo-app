@@ -851,9 +851,9 @@ export function DepositStep({
           </span>
         </Option>
         <Option disabled className={row}>
-          <span className="titulo-3">Cupo se encarga. Próximamente</span>
+          <span className="titulo-3">Reservanza se encarga. Próximamente</span>
           <span className="text-muted-foreground">
-            Pagan dentro de Cupo y la reserva se aprueba sola. No revisas nada ni escribes a nadie.
+            Pagan dentro de Reservanza y la reserva se aprueba sola. No revisas nada ni escribes a nadie.
           </span>
         </Option>
       </div>
@@ -902,7 +902,7 @@ function DirectPaymentFields({ draft, change }: StepProps) {
         <h2 className="titulo-2">¿A dónde te pagan el anticipo?</h2>
         <p className="mt-2 text-muted-foreground">
           Escribe tu Nequi, tu llave Bre-B o los dos. Llega directo a tu cuenta, sin pasar por
-          Cupo, y solo lo ve quien aparta una hora.
+          Reservanza, y solo lo ve quien aparta una hora.
         </p>
       </div>
       <TextField

@@ -4,7 +4,7 @@ import { LogoImage } from '@/components/nav/logo';
 import { AcceptForm } from './accept-form';
 
 export const metadata: Metadata = {
-  title: 'Invitación | Cupo',
+  title: 'Invitación | Reservanza',
   // El enlace es la llave de acceso: no debe viajar a otros sitios ni aparecer en buscadores.
   referrer: 'no-referrer',
   robots: { index: false },

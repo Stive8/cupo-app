@@ -148,7 +148,7 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
   );
 }
 
-/** Dónde cae la reserva en el día: el bloque ámbar es el cupo que ya es suyo. */
+/** Dónde cae la reserva en el día: el bloque ámbar es la hora que ya es suya. */
 function PlaceInDay({ booking: { startTime, endTime } }: { booking: OwnBooking }) {
   const day = dayKey(startTime);
   const [start, end] = [minuteOf(startTime, day) / 60, minuteOf(endTime, day) / 60];

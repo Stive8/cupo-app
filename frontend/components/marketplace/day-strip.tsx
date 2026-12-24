@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 
 const HOUR_MS = 60 * 60 * 1000;
 
-/** Se distinguen por la forma, no solo por el color: bloque si hay cupo, raya si no. */
+/** Se distinguen por la forma, no solo por el color: bloque si hay espacio, raya si no. */
 const LOOK = {
   free: 'h-4.5 rounded bg-cupo',
   busy: 'h-1 rounded-full bg-busy',
@@ -19,7 +19,7 @@ export function DayStrip({ day: { startTime, hours } }: { day: DayOutline }) {
   return (
     <div
       role="img"
-      aria-label={`Abre de ${opens} a ${closes}, con cupo en ${plural(free, 'hora', 'horas')}`}
+      aria-label={`Abre de ${opens} a ${closes}, con espacio en ${plural(free, 'hora', 'horas')}`}
     >
       <div className="flex h-4.5 items-center gap-[3px]">
         {hours.map((hour, i) => (

@@ -52,7 +52,7 @@ export class PhoneAuthService {
     try {
       await this.notificationsService.sendWhatsApp(
         phone,
-        `Tu código de Cupo es ${code}. Vence en ${CODE_MINUTES} minutos. No lo compartas con nadie.`,
+        `Tu código de Reservanza es ${code}. Vence en ${CODE_MINUTES} minutos. No lo compartas con nadie.`,
       );
     } catch (error) {
       // En las pruebas nadie se queda sin poder reservar porque Twilio lo rechace.

@@ -8,7 +8,7 @@ import { apiFetch } from '@/lib/server/api';
 import { getSession } from '@/lib/server/session';
 import type { OwnBooking } from '@/lib/types/api';
 
-export const metadata: Metadata = { title: 'Mis reservas | Cupo' };
+export const metadata: Metadata = { title: 'Mis reservas | Reservanza' };
 
 export default async function MyBookingsPage() {
   const session = await getSession();

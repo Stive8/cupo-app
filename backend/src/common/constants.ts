@@ -23,7 +23,7 @@ export const APP_TIME_ZONE = 'America/Bogota';
 /** Colombia no tiene horario de verano, por eso el desfase es fijo. */
 export const APP_UTC_OFFSET = '-05:00';
 
-/** Cupo Premium, por negocio y por mes. */
+/** Reservanza Premium, por negocio y por mes. */
 export const PREMIUM_PRICE_CENTS = 1_990_000;
 export const PREMIUM_TRIAL_DAYS = 30;
 /** Un cliente frecuente que no ha vuelto en estos días dejó de venir. */

@@ -42,7 +42,7 @@ export function PremiumTeaser({ children, className }: { children: ReactNode; cl
       <p className="text-[17px]">{children}</p>
       {isOwner && (
         <GoLink href={`/panel/${businessId}/premium`} className={actionClass('primary')}>
-          Conocer Cupo Premium
+          Conocer Reservanza Premium
         </GoLink>
       )}
     </div>
@@ -64,7 +64,7 @@ export function PremiumNotice({
   const left = days < 1 ? 'hoy' : days === 1 ? 'mañana' : `en ${plural(days, 'día', 'días')}`;
   return (
     <p className="rounded-boton bg-notice px-4 py-3 text-notice-foreground">
-      Tu Cupo Premium termina {left}, el {formatDate(until)}. Tus reservas y tus datos siguen igual.{' '}
+      Tu Reservanza Premium termina {left}, el {formatDate(until)}. Tus reservas y tus datos siguen igual.{' '}
       <GoLink
         href={`/panel/${businessId}/premium`}
         className="font-semibold underline underline-offset-[3px]"

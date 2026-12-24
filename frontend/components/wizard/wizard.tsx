@@ -257,7 +257,7 @@ export function Wizard({ userId, cities }: { userId: string; cities: City[] }) {
 function Intro() {
   return (
     <>
-      <Question title="Que se sepa que hay cupo" />
+      <Question title="Que se vean tus horas libres" />
       <StartSteps level="h2" />
     </>
   );

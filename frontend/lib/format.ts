@@ -1,4 +1,4 @@
-// Todo Cupo opera en hora de Colombia, sin importar dónde corra el servidor
+// Todo Reservanza opera en hora de Colombia, sin importar dónde corra el servidor
 // ni en qué país esté el celular del cliente.
 const TIME_ZONE = 'America/Bogota';
 const UTC_OFFSET = '-05:00';

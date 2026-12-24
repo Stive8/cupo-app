@@ -57,7 +57,7 @@ export function RecoverForm() {
         <h1 className="titulo-1">
           ¿Olvidaste tu contraseña?
         </h1>
-        <p>Escribe el correo con el que entras a Cupo y te damos un código para cambiarla.</p>
+        <p>Escribe el correo con el que entras a Reservanza y te damos un código para cambiarla.</p>
         <TextField
           label="Correo"
           type="email"

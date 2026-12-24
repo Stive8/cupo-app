@@ -29,7 +29,7 @@ export function Customers({
 }: {
   business: ManagedBusiness;
   customers: CustomerSummary[];
-  /** Los que dejaron de venir; null sin Cupo Premium. */
+  /** Los que dejaron de venir; null sin Reservanza Premium. */
   lapsed: LapsedCustomer[] | null;
   now: string;
 }) {

@@ -140,7 +140,7 @@ export function RoundButton({ className, ...props }: ComponentProps<'button'>) {
   );
 }
 
-/** Una hora con cupo. Con `aria-pressed`, la elegida. */
+/** Una hora libre. Con `aria-pressed`, la elegida. */
 export function HourTile({ className, ...props }: ComponentProps<'button'>) {
   return <button type="button" className={cn('hora', className)} {...props} />;
 }

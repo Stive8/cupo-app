@@ -34,7 +34,9 @@ export function ContactDetails({ contact }: { contact: Contact }) {
   return (
     <div className="flex flex-col gap-3">
       {details}
-      <Note>Son datos de ejemplo mientras Cupo está en pruebas: todavía no reciben mensajes.</Note>
+      <Note>
+        Son datos de ejemplo mientras Reservanza está en pruebas: todavía no reciben mensajes.
+      </Note>
     </div>
   );
 }

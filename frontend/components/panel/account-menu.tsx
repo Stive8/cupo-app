@@ -66,7 +66,7 @@ export function AccountMenu({
             {isOwner && (
               <Item href={`/panel/${current.id}/premium`}>
                 <SparkleIcon className={ICON} aria-hidden="true" />
-                Cupo Premium
+                Reservanza Premium
               </Item>
             )}
             <Item href="/ayuda">

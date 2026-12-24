@@ -1,15 +1,14 @@
 import type { ComponentProps } from 'react';
 import Link from 'next/link';
-import { BLOCK, RING, WORD } from '@/lib/logo';
+import { BLOCK, CHECK, LOGO_BOX, WORD } from '@/lib/logo';
 
-/** El día es un anillo con un espacio abierto, y el bloque ámbar es el cupo que lo llena. */
+/** El bloque ámbar es una hora libre, y el chulo la deja apartada. */
 export function LogoImage(props: ComponentProps<'svg'>) {
   return (
-    // La "p" baja un poco del símbolo.
-    <svg viewBox="0 0 237 56" overflow="visible" role="img" aria-label="Cupo" {...props}>
-      <path d={RING} fill="none" stroke="currentColor" strokeWidth="13" />
+    <svg viewBox={LOGO_BOX} overflow="visible" role="img" aria-label="Reservanza" {...props}>
+      <path {...CHECK} stroke="currentColor" />
       <rect {...BLOCK} className="fill-cupo" />
-      <path d={WORD} transform="translate(69 -0.3) scale(0.884)" fill="currentColor" />
+      <path {...WORD} fill="currentColor" />
     </svg>
   );
 }
@@ -21,7 +20,7 @@ export function Logo({ href }: { href: string }) {
       href={href}
       className="inline-flex min-h-11 shrink-0 items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-current/50"
     >
-      <LogoImage className="h-6.5 w-auto" />
+      <LogoImage className="h-6.5 w-auto max-[359px]:h-5" />
     </Link>
   );
 }
