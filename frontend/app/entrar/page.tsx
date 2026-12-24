@@ -1,14 +1,16 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { PhoneForm } from './phone-form';
+import { getChannels } from '@/lib/server/channels';
+import { CodeLogin } from './code-login';
 
-export const metadata: Metadata = { title: 'Entra con tu celular | Cupo' };
+export const metadata: Metadata = { title: 'Entra a tus reservas | Cupo' };
 
-export default function PhoneLoginPage() {
+export default async function CodeLoginPage() {
+  const { codes } = await getChannels();
   return (
     <div className="mx-auto max-w-md px-5 py-10">
       <Suspense>
-        <PhoneForm />
+        <CodeLogin channel={codes} />
       </Suspense>
     </div>
   );

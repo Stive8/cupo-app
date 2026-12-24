@@ -834,7 +834,7 @@ export function DepositStep({
         >
           <span className="letrero-3">Sin anticipo</span>
           <span className="text-muted-foreground">
-            Quien reserva confirma con un código en su celular y te paga todo al llegar.
+            Quien reserva confirma con un código y te paga todo al llegar.
           </span>
         </Option>
         <Option

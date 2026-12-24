@@ -14,6 +14,7 @@ import {
   withoutRehearsal,
   lateNightNote,
 } from '@/lib/booking-text';
+import { noticeOf } from '@/lib/channels';
 import {
   dayKey,
   formatCents,
@@ -24,11 +25,11 @@ import {
   formatTimeRange,
 } from '@/lib/format';
 import { getBookingByLink } from '@/lib/server/bookings';
-import { sendsWhatsApp } from '@/lib/server/channels';
+import { getChannels } from '@/lib/server/channels';
 import { IS_TRIAL } from '@/lib/server/site';
 import type { OwnBooking } from '@/lib/types/api';
 import { CancelBooking } from './cancel-booking';
-import { CorrectPhone } from './correct-phone';
+import { CorrectContact } from './correct-contact';
 import { KeepFresh } from './keep-fresh';
 import { SendReceipt } from './send-receipt';
 import { ShareBooking } from './share-booking';
@@ -143,6 +144,7 @@ export default async function BookingPage({ params }: { params: Promise<{ link: 
 
 /** Le paga al negocio, y es él quien dice si le llegó. */
 async function InReview({ booking }: { booking: OwnBooking }) {
+  const notice = noticeOf(await getChannels(), booking);
   return (
     <>
       <KeepFresh />
@@ -150,7 +152,8 @@ async function InReview({ booking }: { booking: OwnBooking }) {
         Págale el anticipo de {formatCents(booking.depositCents)} a {booking.businessName} y mándale
         el comprobante. ¿Ya lo hiciste? Solo espera a que lo confirme.
       </p>
-      <SendReceipt booking={booking} sendsWhatsApp={await sendsWhatsApp()} />
+      <SendReceipt booking={booking} notice={notice} />
+      <CorrectEmail booking={booking} notice={notice} />
       <Link href={`/r/${booking.link}/pagar`} className={actionClass('secondary')}>
         Ver a dónde pagar
       </Link>
@@ -185,9 +188,26 @@ function Contact({ booking }: { booking: OwnBooking }) {
   );
 }
 
+/** Por si lo escribió mal: ahí le llegan los avisos y con él encuentra su reserva. */
+function CorrectEmail({ booking, notice }: { booking: OwnBooking; notice: string | null }) {
+  const { email } = booking.customer;
+  if (!email || !booking.canCorrectEmail) return null;
+  const sends = notice === 'por correo';
+  return (
+    <CorrectContact
+      kind="email"
+      link={booking.link}
+      value={email}
+      label={sends ? 'Te avisamos al correo' : 'Tu correo es'}
+      resends={sends && booking.status === 'confirmed'}
+    />
+  );
+}
+
 async function Ready({ booking }: { booking: OwnBooking }) {
-  const { phone } = booking.customer;
-  const whatsapp = await sendsWhatsApp();
+  const { phone, email } = booking.customer;
+  const channels = await getChannels();
+  const notice = noticeOf(channels, booking);
   return (
     <>
       <p>
@@ -203,12 +223,28 @@ async function Ready({ booking }: { booking: OwnBooking }) {
           `Hasta el ${formatMoment(booking.changeUntil)} puedes cambiarla, o cancelar y que te devuelvan el anticipo.`}
       </p>
       {phone && booking.canCorrectPhone && (
-        <CorrectPhone link={booking.link} phone={formatPhone(phone)} sendsWhatsApp={whatsapp} />
+        <CorrectContact
+          kind="phone"
+          link={booking.link}
+          value={formatPhone(phone)}
+          label={channels.whatsapp ? 'Te llega por WhatsApp al' : 'Reservaste con el'}
+          resends={channels.whatsapp}
+        />
       )}
-      {!whatsapp && (
+      {booking.canCorrectEmail ? (
+        <CorrectEmail booking={booking} notice={notice} />
+      ) : (
+        notice === 'por correo' && (
+          <p>
+            Te enviamos la confirmación a <strong className="break-words">{email}</strong>. Si no la
+            ves, mira en spam.
+          </p>
+        )
+      )}
+      {!notice && (
         <Note>
-          Todavía no enviamos mensajes. Guarda esta página, o vuelve a verla en “Mis reservas” con
-          tu celular.
+          Todavía no enviamos mensajes. Guarda esta página, o vuelve a verla en “Mis reservas” con tu{' '}
+          {channels.codes === 'email' && email ? 'correo' : 'celular'}.
         </Note>
       )}
       <div className="flex flex-col gap-2.5">

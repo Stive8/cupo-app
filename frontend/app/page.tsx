@@ -13,7 +13,7 @@ import { hideBookingGuide } from './actions';
 
 const HOW_TO_BOOK = [
   { title: 'Toca una hora amarilla', text: 'Es un cupo libre. Para ver más horas, abre el negocio.' },
-  { title: 'Deja tu nombre y tu celular', text: 'No creas cuenta ni contraseña.' },
+  { title: 'Deja tu nombre, celular y correo', text: 'No creas cuenta ni contraseña.' },
   {
     title: 'Guarda tu reserva',
     text: 'Desde ella cambias la hora, cancelas o la compartes.',

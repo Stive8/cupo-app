@@ -17,16 +17,22 @@ export async function cancelBooking(link: string, refundCents: number, keptCents
   return result;
 }
 
-/** Al corregir el celular cambia el enlace, y el anterior deja de servir. */
-export async function correctPhone(link: string, customerPhone: string) {
-  const result = await publicRequest<{ link: string }>('POST', `${path(link)}/phone`, {
-    customerPhone,
-  });
+/** Al corregir el celular o el correo cambia el enlace, y el anterior deja de servir. */
+async function correct(link: string, field: 'phone' | 'email', body: object) {
+  const result = await publicRequest<{ link: string }>('POST', `${path(link)}/${field}`, body);
   if (result.ok) {
     await replaceRemembered(link, result.data.link);
     redirect(`/r/${result.data.link}`);
   }
   return result;
+}
+
+export async function correctPhone(link: string, customerPhone: string) {
+  return correct(link, 'phone', { customerPhone });
+}
+
+export async function correctEmail(link: string, customerEmail: string) {
+  return correct(link, 'email', { customerEmail });
 }
 
 export async function moveBooking(link: string, serviceId: string, startTime: string) {

@@ -19,7 +19,7 @@ export default function ContactPage() {
         <InfoList>
           <li>
             Ver, cambiar o cancelar una reserva: ábrela desde su enlace o entra a{' '}
-            <TextLink href="/entrar">Mis reservas</TextLink> con tu celular.
+            <TextLink href="/entrar">Mis reservas</TextLink> con tu correo.
           </li>
           <li>
             Saber si te devuelven el anticipo: está en{' '}
@@ -32,7 +32,7 @@ export default function ContactPage() {
       </InfoSection>
       <InfoSection title="Si nos escribes por una reserva">
         <p>
-          Dinos el nombre del negocio, el día, la hora y el celular con el que reservaste. No nos
+          Dinos el nombre del negocio, el día, la hora y el correo o el celular con el que reservaste. No nos
           mandes el enlace de tu reserva ni el código para entrar: con ellos cualquiera podría
           cambiarla.
         </p>

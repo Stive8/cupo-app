@@ -6,7 +6,8 @@ import { bookedName } from '@/lib/booking-text';
 import { dayKey, formatCents, formatRelativeDay, formatTime, formatTimeRange } from '@/lib/format';
 import { apiFetch, ApiError } from '@/lib/server/api';
 import { getBookingByLink } from '@/lib/server/bookings';
-import { sendsWhatsApp } from '@/lib/server/channels';
+import { noticeOf } from '@/lib/channels';
+import { getChannels } from '@/lib/server/channels';
 import type { InitiatePaymentResult } from '@/lib/types/api';
 import { simulatePayment } from '../actions';
 import { SendReceipt } from '../send-receipt';
@@ -41,7 +42,7 @@ export default async function PayPage({ params }: { params: Promise<{ link: stri
       {payment.direct ? (
         <>
           <DirectPay account={payment.direct} amountCents={payment.amountCents} />
-          <SendReceipt booking={booking} sendsWhatsApp={await sendsWhatsApp()} />
+          <SendReceipt booking={booking} notice={noticeOf(await getChannels(), booking)} />
         </>
       ) : payment.simulated ? (
         <>

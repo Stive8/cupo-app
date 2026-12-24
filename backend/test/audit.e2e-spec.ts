@@ -362,7 +362,11 @@ describe('Audit (e2e)', () => {
 
     it('says whether WhatsApp messages really go out', async () => {
       const res = await api('get', '/notifications/channels').expect(200);
-      expect(res.body.data).toEqual({ whatsapp: false });
+      expect(res.body.data).toEqual({
+        whatsapp: false,
+        email: false,
+        codes: 'whatsapp',
+      });
     });
   });
 

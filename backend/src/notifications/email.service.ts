@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
+import { APP_NAME } from '../common/constants';
 
 const BREVO_URL = 'https://api.brevo.com/v3/smtp/email';
 const TIMEOUT_MS = 10_000;
@@ -78,7 +79,7 @@ export class EmailService {
         Accept: 'application/json',
       },
       body: JSON.stringify({
-        sender: { name: 'Cupo', email: this.brevoFrom },
+        sender: { name: APP_NAME, email: this.brevoFrom },
         to: [{ email: to }],
         subject,
         htmlContent: toHtml(text),

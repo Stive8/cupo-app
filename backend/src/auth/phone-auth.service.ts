@@ -8,18 +8,15 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, IsNull, Not } from 'typeorm';
 import { Booking } from '../bookings/entities/booking.entity';
+import { codeChannel } from '../common/code-channel';
 import { lockContact } from '../common/lock-contact';
 import { isTestMode } from '../common/test-mode';
-import { NotificationsService } from '../notifications/notifications.service';
+import { WhatsAppService } from '../notifications/whatsapp.service';
 import { User, UserRole } from '../users/entities/user.entity';
 import { AuthService } from './auth.service';
 import { VerifyPhoneDto } from './dto/phone.dto';
 import { PhoneCode } from './entities/phone-code.entity';
-import {
-  CODE_MINUTES,
-  OneTimeCodesService,
-  WRONG_CODE,
-} from './one-time-codes.service';
+import { OneTimeCodesService, WRONG_CODE } from './one-time-codes.service';
 
 /** Entrada de quien reserva: celular y un código, sin contraseña. */
 @Injectable()
@@ -30,13 +27,14 @@ export class PhoneAuthService {
     private readonly config: ConfigService,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly authService: AuthService,
-    private readonly notificationsService: NotificationsService,
+    private readonly whatsApp: WhatsAppService,
     private readonly codes: OneTimeCodesService,
   ) {}
 
-  /** En modo de pruebas, y sin WhatsApp configurado, el código vuelve en la respuesta. */
+  /** En modo de pruebas, y si no puede salir por WhatsApp, el código vuelve en la respuesta. */
   async sendCode(phone: string): Promise<{ testCode: string | null }> {
-    const canSend = this.notificationsService.canSendWhatsApp(phone);
+    this.assertInUse();
+    const canSend = this.whatsApp.canSendCodeTo(phone);
     if (!canSend && !isTestMode(this.config)) {
       throw new ServiceUnavailableException(
         'Por ahora no podemos enviar códigos. Abre tu reserva con el enlace que te enviamos',
@@ -50,12 +48,9 @@ export class PhoneAuthService {
     if (!canSend) return { testCode: code };
 
     try {
-      await this.notificationsService.sendWhatsApp(
-        phone,
-        `Tu código de Cupo es ${code}. Vence en ${CODE_MINUTES} minutos. No lo compartas con nadie.`,
-      );
+      await this.whatsApp.sendCode(phone, code);
     } catch (error) {
-      // En las pruebas nadie se queda sin poder reservar porque Twilio lo rechace.
+      // En las pruebas nadie se queda sin poder reservar porque Meta lo rechace.
       if (!isTestMode(this.config)) throw error;
       this.logger.error(`No salió el código: ${(error as Error).message}`);
       return { testCode: code };
@@ -65,6 +60,7 @@ export class PhoneAuthService {
 
   /** Entra con el código. La primera vez crea la cuenta. */
   async verify({ phone, code }: VerifyPhoneDto) {
+    this.assertInUse();
     const user = await this.dataSource.transaction(async (manager) => {
       await lockContact(manager, phone);
       if (!(await this.codes.use(manager, PhoneCode, phone, code))) return null;
@@ -74,6 +70,18 @@ export class PhoneAuthService {
       throw new UnauthorizedException(WRONG_CODE);
     }
     return this.authService.buildAuthResponse(user);
+  }
+
+  /**
+   * Mientras los códigos van al correo, nadie comprueba celulares: el código saldría
+   * en pantalla y con un celular ajeno se verían sus reservas.
+   */
+  private assertInUse(): void {
+    if (codeChannel(this.config) !== 'whatsapp') {
+      throw new ServiceUnavailableException(
+        'Ahora el código llega al correo. Vuelve a cargar la página',
+      );
+    }
   }
 
   /**

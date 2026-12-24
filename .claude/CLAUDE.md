@@ -5,7 +5,7 @@
 - Base de datos: PostgreSQL + TypeORM
 - Frontend: Next.js (fase 2)
 - Pagos: Wompi (PSE + tarjeta)
-- Notificaciones: Twilio WhatsApp + correo (Brevo mientras no haya dominio propio, después Resend)
+- Notificaciones: WhatsApp por la Cloud API de Meta + correo (Brevo mientras no haya dominio propio, después Resend)
 
 ## Arquitectura
 - Monolito modular NestJS — un módulo por dominio
@@ -77,29 +77,35 @@ backend/src/
 - Las ciudades salen de la lista del DANE; se guarda el código, nunca texto libre
 - Recordatorios se programan al CONFIRMAR reserva, no al crearla
 - Reseñas solo si la reserva está en estado 'completed'
-- Una reserva sin pagar vence en `bookings.expires_at` y libera la hora: 15 minutos si se paga por la app, y si el anticipo es directo, 12 horas y nunca después de empezar (`holdUntil`). Máximo 3 sin pagar por celular. Las que ya pasaron sin que el negocio respondiera no cuentan
-- Reservar no pide cuenta: nombre y celular. La reserva se maneja con un enlace privado (`/r/<enlace>`, firmado con `JWT_SECRET`, no se guarda); al corregir el celular cambia el enlace y el anterior deja de servir. Solo se corrige si pagó anticipo: sin anticipo ese celular ya se comprobó con el código
+- Una reserva sin pagar vence en `bookings.expires_at` y libera la hora: 15 minutos si se paga por la app, y si el anticipo es directo, 12 horas y nunca después de empezar (`holdUntil`). Máximo 3 sin pagar por celular o correo. Las que ya pasaron sin que el negocio respondiera no cuentan
+- Reservar no pide cuenta: nombre, celular y correo. La reserva se maneja con un enlace privado (`/r/<enlace>`, firmado con `JWT_SECRET`, no se guarda); al corregir el celular o el correo cambia el enlace y el anterior deja de servir. Solo se corrigen si pagó anticipo: sin anticipo ya se comprobó con el código
 - Barberías: la agenda es de cada barbero, no del servicio. Cada uno tiene los servicios que hace y los días que descansa, y sigue el horario del negocio. Un barbero no entra a la app
 - En barbería se reserva una cita de un servicio, que puede empezar cada 30 minutos. El cliente elige barbero o "Cualquiera", y se le asigna uno libre que haga ese servicio. El precio es el mismo todo el día
 - El negocio pasa una cita a otro barbero a la misma hora, si está libre y hace ese servicio. Cerrar un rato o el día es por barbero o para todos, y no toca las citas hechas
-- Cualquier negocio puede no pedir anticipo (`deposit_percentage` 0). Entonces el cliente confirma con un código de 6 dígitos en el celular, máximo 3 reservas próximas sin anticipo por celular en cada negocio, y puede cambiar o cancelar gratis hasta que empiece
+- Cualquier negocio puede no pedir anticipo (`deposit_percentage` 0). Entonces el cliente confirma con un código de 6 dígitos, máximo 3 reservas próximas sin anticipo por celular o correo en cada negocio, y puede cambiar o cancelar gratis hasta que empiece
 - El cliente pide un tipo de cancha y se le asigna cualquiera libre, o elige una
 - El cliente cancela hasta que empiece. Con más de 24h le devuelven el anticipo; con menos, el negocio se queda solo con el anticipo pagado por la app: lo cobrado aparte se devuelve. El dueño cancela hasta que empiece y siempre devuelve todo
 - Al reservar se manda el precio que vio el cliente (`totalCents`) y al cancelar lo que se le dijo que perdía (`keptCents`): si ya no coinciden, el servidor responde 409 y no hace nada
 - No se borra un negocio con devoluciones pendientes
 - Cada cosa que le pasa a una reserva queda en `booking_events`, en la misma transacción del cambio (`BookingEventsService.record`): si se agrega una acción nueva, se registra ahí. No guarda datos del cliente. El dueño y el encargado ven el de cada reserva; el de todo el negocio (`/panel/<negocio>/negocio/historial`), solo el dueño
 - La reserva guarda por dónde llegó (`source`): portada, enlace del negocio o anotada por él. La portada se marca en la pestaña (`frontend/lib/visit.ts`); ante la duda cuenta como enlace, a favor del negocio. Lo dice el navegador, así que hay que comprobarlo mejor antes de cobrar comisión con ese dato
-- Quien reserva ve el celular del negocio (`businesses.phone`) para escribirle por WhatsApp. Sin Twilio, la app no promete mensajes. Los avisos al negocio llegan al celular del dueño y, si no tiene, al del negocio
+- Quien reserva ve el celular del negocio (`businesses.phone`) para escribirle por WhatsApp. La app solo promete los avisos que salen (`noticeOf` en `frontend/lib/channels.ts`). Los avisos al negocio llegan al celular del dueño y, si no tiene, al del negocio
 - Dentro de una transacción, toda consulta usa su `manager`: pedir otra conexión ahí bloquea la app con muchas reservas a la vez
 - Con anticipo, el cliente cambia la hora hasta 24h antes; en canchas, solo entre canchas iguales, y nunca a una que valga menos de lo que ya pagó
-- "Mis reservas" se abre con el celular y un código de 6 dígitos (10 minutos, 5 intentos, un solo uso). Solo un celular verificado así muestra sus reservas. Sin Twilio y en modo de pruebas, el código sale en pantalla
+- Los códigos de quien reserva llegan al correo (decidido por Brayhan el 2026-12-23, mientras se puede conectar WhatsApp o SMS, que es más fácil para el usuario). Se cambia con `CODE_CHANNEL=whatsapp` en el backend (`common/code-channel.ts`): la web lo lee de `/notifications/channels` y pide el celular en vez del correo. Con el correo, las rutas `/auth/phone/*` responden 503
+- "Mis reservas" se abre con el correo y un código de 6 dígitos (10 minutos, 5 intentos, un solo uso), y muestra solo las reservas hechas con ese correo, nunca las de un celular escrito sin comprobar. Las de antes de pedir correo se abren con su enlace. El código solo sale en pantalla en modo de pruebas y sin correo configurado; si el envío falla, no
+- El correo de quien reserva va en `users.booking_email`, aparte de `users.email`, que es el de entrar con contraseña: un dueño puede reservar con su mismo correo
+- Los avisos al cliente salen por correo con el enlace privado, y también por WhatsApp cuando se conecte. Al que falta por venir, el negocio le recuerda con "Recordarle por WhatsApp", desde su propio número
 - La portada recuerda la última reserva hecha en ese navegador (`lib/server/last-booking.ts`): guarda el enlace privado en una cookie que el código de la página no puede leer, y se borra con "Quitar de aquí" o al cerrar sesión
 - Las ayudas de la primera vez (`components/guide.tsx`) son de tres pasos, se cierran y no vuelven. La del negocio se va sola con la primera reserva
 - Con correo y contraseña solo se registran los negocios. Su sesión dura 30 días, también la del encargado; la de quien reserva y la de quien administra, lo que diga `JWT_EXPIRES_IN` (24 h)
 - Un negocio nuevo queda en revisión (`pending`): su equipo usa la agenda, pero nadie más lo ve ni le reserva hasta que quien administra Cupo compruebe a mano que existe y lo apruebe en `/admin`. Ahí también se le dice qué le falta, o se suspende con una razón que ve el dueño; las reservas hechas siguen en pie. Los correos salen de `BusinessReviewsService`
 - Si cambia de nombre, celular, dirección o ciudad pierde el "Negocio revisado por Cupo" (`reviewed_at`) y vuelve a salir por revisar, sin dejar de recibir reservas
 - El tipo de cancha puede ser fútbol de 2 a 15 (`football_7`) o uno propio con nombre (`custom:Vóley playa`): `KIND_PATTERN` en el backend y `kindFrom` en `frontend/lib/courts.ts`
-- `WHATSAPP_TEST_PHONES`: en la prueba gratis de Twilio, la app solo les escribe a esos celulares y a los demás no les promete mensajes
+- `WHATSAPP_TEST_PHONES`: con el número de prueba de Meta (máximo 5 celulares), la app solo les escribe a esos y a los demás no les promete mensajes
+- WhatsApp solo deja escribir primero con plantillas aprobadas: están en `notifications/whatsapp-templates.ts` y el backend crea al arrancar las que falten. Para cambiar un texto se le pone otro nombre a la plantilla. El correo usa el mismo texto
+- Los códigos por WhatsApp usan la plantilla `cupo_codigo`, que Meta solo aprueba con el negocio verificado y límite de 2.000 clientes al día. `canSendCodeTo` mira si ya está aprobada
+- El webhook de Meta (`/notifications/whatsapp`, firmado con `WHATSAPP_APP_SECRET`) marca los avisos no entregados y responde solo, máximo una vez por hora, que nadie lee ese número, con el enlace de la reserva
 - Contraseña olvidada (`/recuperar`): código de 6 dígitos al correo, con los mismos límites que el del celular. Sin correo configurado y en modo de pruebas, sale en pantalla: quien sepa el correo de un negocio puede entrar, así que hay que conectar el correo antes de abrir a desconocidos. Cambiarla cierra las sesiones abiertas
 - Al cancelar una reserva pagada, el pago pasa a 'refund_pending' hasta que el dueño marca la devolución
 - En canchas, un servicio equivale a una cancha: sus turnos duran lo mismo que el servicio y van seguidos
@@ -107,7 +113,7 @@ backend/src/
 - Todas las horas se guardan con zona (timestamptz) y se muestran en America/Bogota
 - Las páginas de información (`/privacidad`, `/terminos`, `/cancelaciones`, `/ayuda`, `/contacto`, `/quienes-somos`) explican estas reglas: si una cambia, se cambia también ahí. Los datos de contacto salen de `CONTACT_*` en `frontend/.env.local`, nunca del código. Antes de cobrar de verdad, `IS_TRIAL` pasa a false en `frontend/lib/server/site.ts`
 - El negocio elige entre tres formas de anticipo (decidido por Brayhan el 2026-12-23): sin anticipo, y no se le pide ninguna cuenta; manual, con su Nequi o su llave Bre-B obligatoria; o que Cupo se encargue (Wompi), que hoy sale como "Próximamente". Un negocio nuevo empieza sin anticipo
-- Anticipo manual o directo (`businesses.direct_payment`): el cliente le paga al negocio sin pasar por la app y le manda el comprobante por WhatsApp. No hay botón de "Ya pagué": al reservar se crea el pago `direct` en `pending`, y el negocio responde si le llegó. Si dice que sí queda aprobada; si no, se cancela (`payment_rejected`). Mientras tanto el cliente puede soltarla, y el negocio no puede cancelarla sin responder. Si vence sin respuesta se les avisa a los dos y la pregunta sigue en "Te falta": con un sí se recupera si la hora sigue libre; si no, queda por devolver. Sin Twilio, al aprobar se le ofrece al negocio avisarle por WhatsApp con el mensaje escrito
+- Anticipo manual o directo (`businesses.direct_payment`): el cliente le paga al negocio sin pasar por la app y le manda el comprobante por WhatsApp. No hay botón de "Ya pagué": al reservar se crea el pago `direct` en `pending`, y el negocio responde si le llegó. Si dice que sí queda aprobada; si no, se cancela (`payment_rejected`). Mientras tanto el cliente puede soltarla, y el negocio no puede cancelarla sin responder. Si vence sin respuesta se les avisa a los dos y la pregunta sigue en "Te falta": con un sí se recupera si la hora sigue libre; si no, queda por devolver. Si al cliente no le llega ningún aviso, al aprobar se le ofrece al negocio avisarle por WhatsApp con el mensaje escrito
 - La cuenta la cambia y la ve solo el dueño, y quien tiene una reserva por pagar; el encargado solo responde si llegó. Nunca sale en rutas públicas (`select: false`): ahí solo va `hasDirectPayment`. No se quita mientras haya un anticipo por responder (409)
 - El anticipo directo es plata de verdad aunque `IS_TRIAL` sea true, y cuenta como anticipo al cancelar (`DEPOSIT_PROVIDERS`). Sin cuenta puesta y sin Wompi conectado (`WOMPI_PUBLIC_KEY` y `WOMPI_INTEGRITY_SECRET`) no se pide anticipo, aunque haya quedado un porcentaje: `BusinessesService.findDeposit`. Al conectar Wompi hay que ofrecer la tercera opción del anticipo y cambiar los textos que dicen que no se pide
 - Pago simulado: `PAYMENTS_SIMULATED=true` en el .env del backend (se ignora en producción). Para ensayarlo hacen falta además las dos llaves de Wompi, aunque sean inventadas
@@ -178,6 +184,7 @@ Todos los endpoints retornan:
 ### users
 id UUID PK, email NULLABLE, password_hash NULLABLE, full_name, phone,
 password_changed_at TIMESTAMPTZ,  ← una sesión anterior a esa hora no sirve
+booking_email NULLABLE,  ← correo con el que reserva, comprobado con un código
 phone_verified_at TIMESTAMPTZ,  ← quien entra con celular no tiene correo ni contraseña
 role ENUM('customer','business_owner','business_staff','admin'),
 created_at, deleted_at
@@ -185,6 +192,10 @@ created_at, deleted_at
 ### phone_codes
 id UUID PK, phone, code_hash, attempts INT, expires_at, created_at, deleted_at  ← deleted_at al usarlo
 ← Códigos para entrar con el celular
+
+### email_codes
+Igual que `phone_codes`, con email en vez de phone
+← Códigos de quien reserva mientras llegan al correo
 
 ### password_codes
 Igual que `phone_codes`, con email en vez de phone
@@ -241,7 +252,7 @@ category ENUM('rent','utilities','maintenance','staff','other'),
 amount_cents INT, created_at, deleted_at
 
 ### bookings
-id UUID PK, user_id FK NULLABLE, customer_name, customer_phone,  ← user_id solo en reservas viejas hechas con cuenta
+id UUID PK, user_id FK NULLABLE, customer_name, customer_phone, customer_email NULLABLE,  ← user_id solo en reservas viejas hechas con cuenta
 by_business BOOL,  ← la apartó el negocio, no el cliente
 series_id UUID NULLABLE,  ← hora fija de cada semana; null si es suelta
 source ENUM('marketplace','link','business') NULLABLE,  ← por dónde llegó; null en las viejas
@@ -256,7 +267,7 @@ cancellation_reason ENUM('customer','business','expired','payment_rejected')
 
 ### booking_events
 id UUID PK, booking_id FK,
-type ENUM('created','payment_reported','paid','moved','phone_corrected','collected','collect_undone','no_show','no_show_undone','cancelled','refunded','refund_undone'),
+type ENUM('created','payment_reported','paid','moved','phone_corrected','email_corrected','collected','collect_undone','no_show','no_show_undone','cancelled','refunded','refund_undone'),
 actor ENUM('customer','business','system'), user_id FK NULLABLE,  ← quién del negocio
 details JSONB, created_at, deleted_at
 ← Historial de cada reserva: solo se agrega
@@ -295,7 +306,7 @@ rating INT CHECK(1-5), comment TEXT, created_at
 registro → tipo de negocio → nombre y ubicación → canchas (duración, horario, precio) o barbería (servicios con precio, barberos, horario) → anticipo → revisión de Cupo → publicado
 
 ### Reserva de usuario
-portada por ciudad y categoría → qué (tipo de cancha o servicio) → cuándo (duración o barbero, día, hora) → nombre y celular → pagar depósito, o código si no hay anticipo → reserva lista, con enlace privado
+portada por ciudad y categoría → qué (tipo de cancha o servicio) → cuándo (duración o barbero, día, hora) → nombre, celular y correo → pagar depósito, o código si no hay anticipo → reserva lista, con enlace privado
 
 ### Cancelación
 cliente abre su enlace → ve cuánto le devuelven → cancela → la hora queda libre → notificar negocio

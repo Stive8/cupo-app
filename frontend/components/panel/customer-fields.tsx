@@ -1,5 +1,5 @@
 import { TextField } from '@/components/kit';
-import { useSendsWhatsApp } from '@/components/whatsapp-provider';
+import { useChannels } from '@/components/channels-provider';
 import { formatPhone, isPhone, plainText } from '@/lib/format';
 import type { CustomerSummary } from '@/lib/types/api';
 
@@ -26,7 +26,7 @@ export function CustomerFields({
   customers: CustomerSummary[];
   onChange: (value: CustomerData) => void;
 }) {
-  const sendsWhatsApp = useSendsWhatsApp();
+  const { whatsapp } = useChannels();
   const query = plainText(name);
   const suggestions =
     query.length < 2
@@ -64,7 +64,7 @@ export function CustomerFields({
       )}
       <TextField
         label="Celular"
-        hint={sendsWhatsApp ? 'para recordarle por WhatsApp' : 'opcional'}
+        hint={whatsapp ? 'para recordarle por WhatsApp' : 'opcional'}
         type="tel"
         inputMode="tel"
         autoComplete="off"

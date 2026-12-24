@@ -267,6 +267,7 @@ export interface BookingEvent {
     | 'paid'
     | 'moved'
     | 'phone_corrected'
+    | 'email_corrected'
     | 'collected'
     | 'collect_undone'
     | 'no_show'
@@ -312,6 +313,8 @@ export interface OwnBooking extends BookingView {
   canCancel: boolean;
   /** Si lo comprobó con un código, el celular no se cambia. */
   canCorrectPhone: boolean;
+  /** Lo mismo con el correo, si dejó uno. */
+  canCorrectEmail: boolean;
   /** Lo que le devuelven si cancela ahora. */
   cancelRefundCents: number;
   /** El anticipo que pierde si cancela ahora. */
